@@ -26,9 +26,10 @@ import { NavbarComponent } from '../../../shared/components/navbar/navbar.compon
               View your past subscription payments
             </p>
           </div>
-          <button
+          <a
             routerLink="/tts"
-            class="p-2 -mt-2 rounded-xl text-primary-400 hover:text-primary-600 dark:hover:text-primary-200 hover:bg-white dark:hover:bg-primary-900 border border-transparent hover:border-primary-200 dark:hover:border-primary-700 transition-all group shadow-sm hover:shadow-md shrink-0"
+            aria-label="Back to Studio"
+            class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center p-2 -mt-2 rounded-xl text-primary-400 hover:text-primary-600 dark:hover:text-primary-200 hover:bg-white dark:hover:bg-primary-900 border border-transparent hover:border-primary-200 dark:hover:border-primary-700 transition-colors shadow-sm shrink-0"
             title="Back to Studio"
           >
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -39,20 +40,20 @@ import { NavbarComponent } from '../../../shared/components/navbar/navbar.compon
                 d="M6 18L18 6M6 6l12 12"
               ></path>
             </svg>
-          </button>
+          </a>
         </div>
 
         <!-- Navigation Tabs -->
         <div class="flex border-b border-primary-200 dark:border-primary-800 gap-6 mb-4">
           <a
             routerLink="/settings/plan"
-            class="pb-3 text-sm font-medium text-primary-500 hover:text-primary-800 dark:text-primary-400 dark:hover:text-white transition-colors"
+            class="pb-3 min-h-[44px] inline-flex items-center text-sm font-medium text-primary-500 hover:text-primary-800 dark:text-primary-400 dark:hover:text-white transition-colors"
           >
             Plan & Tiers
           </a>
           <a
             routerLink="/settings/payments"
-            class="pb-3 text-sm font-bold border-b-2 border-brand-blue text-brand-blue transition-colors"
+            class="pb-3 min-h-[44px] inline-flex items-center text-sm font-bold border-b-2 border-[#6366F1] text-[#6366F1] dark:text-indigo-400 transition-colors"
           >
             Payment History
           </a>
@@ -60,7 +61,7 @@ import { NavbarComponent } from '../../../shared/components/navbar/navbar.compon
 
         <!-- History Table -->
         <div
-          class="bg-white dark:bg-primary-900 rounded-xl border border-primary-200 dark:border-primary-700 shadow-xl overflow-hidden animate-slide-up"
+          class="bg-white dark:bg-primary-900 rounded-xl border border-primary-200 dark:border-primary-700 shadow-xl overflow-hidden motion-safe:animate-slide-up"
         >
           <div class="overflow-x-auto max-h-150 custom-scrollbar">
             <table class="w-full text-left border-separate border-spacing-0">
@@ -226,7 +227,7 @@ import { NavbarComponent } from '../../../shared/components/navbar/navbar.compon
                   }
                 } @else {
                   @for (i of [1, 2, 3, 4, 5]; track i) {
-                    <tr class="animate-pulse">
+                    <tr class="motion-safe:animate-pulse">
                       <td
                         class="px-4 py-5 border-b border-r border-primary-100 dark:border-primary-800"
                       >

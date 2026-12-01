@@ -10,6 +10,7 @@ import PDFKit
 
 struct PaymentReceiptSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @Environment(AppState.self) private var appState
     
     let item: PaymentHistoryItem
@@ -44,8 +45,8 @@ struct PaymentReceiptSheet: View {
                         HapticManager.shared.selection()
                         dismiss()
                     }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitHeadline)
+                    .foregroundColor(Color.speakitAccentText)
                 }
             }
             .task {
@@ -71,9 +72,11 @@ struct PaymentReceiptSheet: View {
                                         preview: SharePreview("SpeakIT Receipt \(item.receiptNumber)", image: Image(systemName: "doc.text.fill"))
                                     ) {
                                         Image(systemName: "square.and.arrow.up")
-                                            .font(.system(size: 15, weight: .semibold))
-                                            .foregroundColor(Color.speakitPrimary)
+                                            .font(.speakitHeadline)
+                                            .foregroundColor(Color.speakitAccentText)
+                                            .frame(minWidth: SpeakITSpacing.minTouchTarget, minHeight: SpeakITSpacing.minTouchTarget)
                                     }
+                                    .accessibilityLabel("Share PDF Receipt")
                                 }
                             }
                     }
@@ -95,20 +98,20 @@ struct PaymentReceiptSheet: View {
                     .frame(width: 64, height: 64)
                 
                 Image(systemName: statusIcon)
-                    .font(.system(size: 32))
+                    .font(.speakitTitleLarge)
                     .foregroundColor(statusColor)
             }
             
             Text(item.statusTitle)
-                .font(.system(size: 20, weight: .bold))
+                .font(.speakitTitleSection.weight(.bold))
                 .foregroundColor(Color.speakitTextPrimary)
             
             Text(item.formattedAmount)
-                .font(.system(size: 34, weight: .heavy))
+                .font(.speakitTitleLarge.weight(.heavy))
                 .foregroundColor(Color.speakitTextPrimary)
             
             Text(item.statusDescription)
-                .font(.system(size: 12))
+                .font(.speakitCaption)
                 .foregroundColor(Color.speakitTextSecondary)
         }
         .padding(.vertical, 8)
@@ -121,11 +124,11 @@ struct PaymentReceiptSheet: View {
             // Receipt Number & Status Banner
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("RECEIPT NUMBER")
-                        .font(.system(size: 10, weight: .bold))
+                    Text("Receipt Number")
+                        .font(.speakitCaptionSmall.weight(.bold))
                         .foregroundColor(Color.speakitTextTertiary)
                     Text(item.receiptNumber)
-                        .font(.system(size: 14, weight: .bold, design: .monospaced))
+                        .font(.speakitMonoBadge.weight(.bold))
                         .foregroundColor(Color.speakitTextPrimary)
                 }
                 
@@ -133,7 +136,7 @@ struct PaymentReceiptSheet: View {
                 
                 let statusColor: Color = item.isSuccess ? Color.speakitSuccess : (item.isPending ? Color.speakitWarning : Color.speakitError)
                 Text(item.status)
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.speakitCaptionSmall.weight(.bold))
                     .foregroundColor(statusColor)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
@@ -161,30 +164,35 @@ struct PaymentReceiptSheet: View {
                 if let _ = item.razorpayOrderId {
                     let orderTitle = item.isAppleStoreKit ? "Apple Transaction ID" : "Order Reference"
                     let displayId = item.displayTransactionId
-                    HStack(alignment: .top) {
+                    HStack(alignment: .center) {
                         Text(orderTitle)
-                            .font(.system(size: 13))
+                            .font(.speakitCaption)
                             .foregroundColor(Color.speakitTextSecondary)
                         Spacer()
                         Button(action: {
                             UIPasteboard.general.string = displayId
                             HapticManager.shared.success()
                             copiedOrderId = true
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                                copiedOrderId = false
+                            Task {
+                                try? await Task.sleep(for: .seconds(2))
+                                await MainActor.run {
+                                    copiedOrderId = false
+                                }
                             }
                         }) {
                             HStack(spacing: 4) {
                                 Text(displayId)
-                                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                                    .font(.speakitMonoBadge)
                                     .foregroundColor(Color.speakitTextPrimary)
                                     .lineLimit(1)
                                 
                                 Image(systemName: copiedOrderId ? "checkmark" : "doc.on.doc")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(copiedOrderId ? Color.speakitSuccess : Color.speakitPrimary)
+                                    .font(.speakitCaptionSmall)
+                                    .foregroundColor(copiedOrderId ? Color.speakitSuccess : Color.speakitAccentText)
                             }
+                            .frame(minHeight: SpeakITSpacing.minTouchTarget)
                         }
+                        .accessibilityLabel(copiedOrderId ? "Copied reference" : "Copy \(orderTitle)")
                     }
                 }
                 
@@ -198,21 +206,21 @@ struct PaymentReceiptSheet: View {
             VStack(spacing: 8) {
                 HStack {
                     Text("\(item.displayPlanName) Plan Membership")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.speakitCaption.weight(.medium))
                         .foregroundColor(Color.speakitTextPrimary)
                     Spacer()
                     Text(item.formattedAmount)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.speakitCaption.weight(.semibold))
                         .foregroundColor(Color.speakitTextPrimary)
                 }
                 
                 HStack {
                     Text("Taxes & Fees")
-                        .font(.system(size: 12))
+                        .font(.speakitCaption)
                         .foregroundColor(Color.speakitTextSecondary)
                     Spacer()
                     Text("Included")
-                        .font(.system(size: 12))
+                        .font(.speakitCaption)
                         .foregroundColor(Color.speakitTextSecondary)
                 }
                 
@@ -221,12 +229,12 @@ struct PaymentReceiptSheet: View {
                 
                 HStack {
                     Text(item.isSuccess ? "Total Paid" : (item.isPending ? "Amount Due" : "Amount"))
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.speakitHeadline)
                         .foregroundColor(Color.speakitTextPrimary)
                     Spacer()
                     Text(item.formattedAmount)
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundColor(Color.speakitPrimary)
+                        .font(.speakitHeadline)
+                        .foregroundColor(Color.speakitAccentText)
                 }
                 .padding(.top, 4)
             }
@@ -238,7 +246,6 @@ struct PaymentReceiptSheet: View {
             RoundedRectangle(cornerRadius: 18)
                 .stroke(Color.speakitBorder, lineWidth: 1)
         )
-        .shadow(color: Color.black.opacity(0.04), radius: 10, y: 4)
     }
     
     // MARK: - Share Section (Single PDF Export or Apple StoreKit Notice)
@@ -248,16 +255,16 @@ struct PaymentReceiptSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: "applelogo")
-                        .font(.system(size: 22))
+                        .font(.speakitTitleSection)
                         .foregroundColor(Color.speakitTextPrimary)
                     
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Apple In-App Purchase")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.speakitSecondary.weight(.semibold))
                             .foregroundColor(Color.speakitTextPrimary)
                         
                         Text(item.invoiceNote ?? "Invoices for App Store purchases are sent to your Apple ID email. You can view your purchase history in your Apple account settings.")
-                            .font(.system(size: 13))
+                            .font(.speakitCaption)
                             .foregroundColor(Color.speakitTextSecondary)
                             .lineSpacing(2)
                             .fixedSize(horizontal: false, vertical: true)
@@ -275,18 +282,18 @@ struct PaymentReceiptSheet: View {
                 Button(action: {
                     HapticManager.shared.selection()
                     if let url = URL(string: "https://apps.apple.com/account/subscriptions") {
-                        UIApplication.shared.open(url)
+                        openURL(url)
                     }
                 }) {
                     HStack(spacing: 8) {
                         Image(systemName: "arrow.up.forward.app.fill")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.speakitSecondary.weight(.semibold))
                         Text("Manage in Apple Account")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.speakitSecondary.weight(.semibold))
                     }
-                    .foregroundColor(Color.speakitPrimary)
+                    .foregroundColor(Color.speakitAccentText)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 48)
+                    .frame(minHeight: SpeakITSpacing.buttonHeight)
                     .background(Color.speakitPrimary.opacity(0.1))
                     .cornerRadius(12)
                 }
@@ -300,16 +307,15 @@ struct PaymentReceiptSheet: View {
                     ) {
                         HStack(spacing: 8) {
                             Image(systemName: "arrow.down.doc.fill")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.speakitHeadline)
                             Text("Export PDF Receipt")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.speakitHeadline)
                         }
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 50)
+                        .frame(minHeight: SpeakITSpacing.buttonHeight)
                         .background(Color.speakitPrimary)
-                        .cornerRadius(14)
-                        .shadow(color: Color.speakitPrimary.opacity(0.3), radius: 8, y: 3)
+                        .cornerRadius(SpeakITSpacing.buttonRadius)
                     }
                     
                     Button(action: {
@@ -318,24 +324,24 @@ struct PaymentReceiptSheet: View {
                     }) {
                         HStack(spacing: 6) {
                             Image(systemName: "eye.fill")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.speakitCaption.weight(.semibold))
                             Text("Preview PDF Document")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.speakitSecondary.weight(.semibold))
                         }
-                        .foregroundColor(Color.speakitPrimary)
+                        .foregroundColor(Color.speakitAccentText)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 44)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
                         .background(Color.speakitBadgeBackground)
-                        .cornerRadius(12)
+                        .cornerRadius(SpeakITSpacing.buttonRadius)
                     }
                 } else {
                     ProgressView("Generating PDF...")
                         .frame(maxWidth: .infinity)
-                        .frame(height: 50)
+                        .frame(minHeight: SpeakITSpacing.buttonHeight)
                 }
                 
                 Text("Exports a single, official vector PDF invoice document matching your transaction details.")
-                    .font(.system(size: 11))
+                    .font(.speakitCaptionSmall)
                     .foregroundColor(Color.speakitTextTertiary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 16)
@@ -347,11 +353,11 @@ struct PaymentReceiptSheet: View {
     private func receiptRow(title: String, value: String) -> some View {
         HStack {
             Text(title)
-                .font(.system(size: 13))
+                .font(.speakitCaption)
                 .foregroundColor(Color.speakitTextSecondary)
             Spacer()
             Text(value)
-                .font(.system(size: 13, weight: .medium))
+                .font(.speakitCaption.weight(.medium))
                 .foregroundColor(Color.speakitTextPrimary)
         }
     }

@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { getPasswordRequirements } from '../../utils/form.utils';
 
@@ -8,20 +8,29 @@ import { getPasswordRequirements } from '../../utils/form.utils';
   imports: [CommonModule],
   template: `
     <div
-      class="fixed inset-0 z-200 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in"
-      (click)="closed.emit()"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="password-policy-title"
+      class="fixed inset-0 z-200 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm motion-safe:animate-fade-in"
     >
+      <button
+        type="button"
+        aria-label="Close password policy modal"
+        class="fixed inset-0 z-0 w-full h-full cursor-default"
+        (click)="closed.emit()"
+      ></button>
       <div
-        class="bg-white dark:bg-primary-900 rounded-2xl p-6 w-full max-w-xs border border-primary-200 dark:border-primary-700 shadow-2xl animate-scale-up"
-        (click)="$event.stopPropagation()"
+        class="relative z-10 bg-white dark:bg-primary-900 rounded-2xl p-6 w-full max-w-xs border border-primary-200 dark:border-primary-700 shadow-2xl motion-safe:animate-scale-up"
       >
         <div class="flex items-center justify-between mb-4">
-          <h3 class="text-sm font-bold text-primary-900 dark:text-white tracking-wider">
+          <h3 id="password-policy-title" class="text-sm font-bold text-primary-900 dark:text-white tracking-wider">
             Password Policy
           </h3>
           <button
+            type="button"
+            aria-label="Close password policy modal"
             (click)="closed.emit()"
-            class="p-1 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800 transition-colors"
+            class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] -mr-2 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800 transition-colors"
           >
             <svg
               class="w-4 h-4 text-primary-400"
@@ -83,8 +92,9 @@ import { getPasswordRequirements } from '../../utils/form.utils';
           }
         </div>
         <button
+          type="button"
           (click)="closed.emit()"
-          class="w-full mt-6 py-2 bg-brand-blue text-white text-xs font-bold rounded-xl shadow-lg active:scale-95 transition-all"
+          class="w-full mt-6 py-2.5 min-h-[44px] bg-[#6366F1] hover:bg-[#4F46E5] text-white text-sm font-bold rounded-xl shadow-sm active:scale-95 transition-colors"
         >
           Got it
         </button>
@@ -95,6 +105,11 @@ import { getPasswordRequirements } from '../../utils/form.utils';
 export class PasswordPolicyModalComponent {
   @Input() password: string | null | undefined = '';
   @Output() closed = new EventEmitter<void>();
+
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    this.closed.emit();
+  }
 
   getRequirements(pass: string | null | undefined) {
     return getPasswordRequirements(pass);

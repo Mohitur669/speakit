@@ -32,7 +32,7 @@ import { FormsModule } from '@angular/forms';
               'border-green-500 dark:border-green-500 focus:ring-green-500/50 focus:border-green-500 border-2': hasSuccess,
               'border-primary-200 dark:border-primary-700': !hasError && !hasSuccess
             }"
-            class="w-12 h-12 rounded-xl bg-primary-50 dark:bg-primary-800 border text-primary-900 dark:text-white text-center font-bold text-lg focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all shadow-sm"
+            class="w-12 h-12 rounded-xl bg-primary-50 dark:bg-primary-800 border text-primary-900 dark:text-white text-center font-bold text-lg focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors shadow-sm"
           />
         }
       </div>

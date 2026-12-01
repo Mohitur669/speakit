@@ -23,6 +23,7 @@ struct ContactSubmissionResponse: Codable {
 struct ContactSupportSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppState.self) private var appState
     
     @State private var firstName: String = ""
@@ -72,11 +73,11 @@ struct ContactSupportSheet: View {
                     // Header
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Get in Touch")
-                            .font(.system(size: 26, weight: .bold))
+                            .font(.speakitTitleLarge)
                             .foregroundColor(Color.speakitTextPrimary)
                         
                         Text("Need technical assistance, billing help, or have product feedback? Reach out and our team will be notified directly.")
-                            .font(.system(size: 14, weight: .regular))
+                            .font(.speakitSecondary)
                             .foregroundColor(Color.speakitTextSecondary)
                     }
                     .padding(.top, 8)
@@ -119,7 +120,7 @@ struct ContactSupportSheet: View {
                     // In-App Inquiry Form
                     VStack(alignment: .leading, spacing: 16) {
                         Text("SEND A MESSAGE")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.speakitCaptionSmall.weight(.bold))
                             .foregroundColor(Color.speakitTextTertiary)
                             .tracking(0.5)
                         
@@ -127,37 +128,37 @@ struct ContactSupportSheet: View {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("First Name")
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(.speakitCaption.weight(.semibold))
                                     .foregroundColor(Color.speakitTextPrimary)
                                 
                                 TextField("First name", text: $firstName)
                                     .padding(.horizontal, 14)
-                                    .frame(height: 46)
+                                    .frame(minHeight: SpeakITSpacing.inputHeight)
                                     .background(Color.speakitCard)
                                     .cornerRadius(12)
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 12)
                                             .stroke(Color.speakitBorder, lineWidth: 1)
                                     )
-                                    .font(.system(size: 14))
+                                    .font(.speakitSecondary)
                                     .foregroundColor(Color.speakitTextPrimary)
                             }
                             
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("Last Name")
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(.speakitCaption.weight(.semibold))
                                     .foregroundColor(Color.speakitTextPrimary)
                                 
                                 TextField("Last name", text: $lastName)
                                     .padding(.horizontal, 14)
-                                    .frame(height: 46)
+                                    .frame(minHeight: SpeakITSpacing.inputHeight)
                                     .background(Color.speakitCard)
                                     .cornerRadius(12)
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 12)
                                             .stroke(Color.speakitBorder, lineWidth: 1)
                                     )
-                                    .font(.system(size: 14))
+                                    .font(.speakitSecondary)
                                     .foregroundColor(Color.speakitTextPrimary)
                             }
                         }
@@ -166,14 +167,14 @@ struct ContactSupportSheet: View {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 Text("Email Address")
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(.speakitCaption.weight(.semibold))
                                     .foregroundColor(Color.speakitTextPrimary)
                                 
                                 Spacer()
                                 
                                 Text("Editable")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundColor(Color.speakitPrimary)
+                                    .font(.speakitCaptionSmall.weight(.medium))
+                                    .foregroundColor(Color.speakitAccentText)
                             }
                             
                             TextField("your.email@example.com", text: $email)
@@ -182,67 +183,57 @@ struct ContactSupportSheet: View {
                                 .textContentType(.emailAddress)
                                 .autocorrectionDisabled(true)
                                 .padding(.horizontal, 14)
-                                .frame(height: 46)
+                                .frame(minHeight: SpeakITSpacing.inputHeight)
                                 .background(Color.speakitCard)
                                 .cornerRadius(12)
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 12)
                                         .stroke(Color.speakitBorder, lineWidth: 1)
                                 )
-                                .font(.system(size: 14))
+                                .font(.speakitSecondary)
                                 .foregroundColor(Color.speakitTextPrimary)
                             
                             Text("Pre-filled from your profile. You can edit this if you lost access to your email or need replies sent elsewhere.")
-                                .font(.system(size: 11))
+                                .font(.speakitCaptionSmall)
                                 .foregroundColor(Color.speakitTextSecondary)
                         }
                         
                         // Topic Selector
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Topic")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.speakitCaption.weight(.semibold))
                                 .foregroundColor(Color.speakitTextPrimary)
                             
-                            SpeakITDropdownContainer {
+                            Menu {
+                                ForEach(topicOptions, id: \.key) { option in
+                                    Button {
+                                        selectedTopicKey = option.key
+                                    } label: {
+                                        if selectedTopicKey == option.key {
+                                            Label(option.label, systemImage: "checkmark")
+                                        } else {
+                                            Text(option.label)
+                                        }
+                                    }
+                                }
+                            } label: {
                                 HStack {
                                     Text(selectedTopicLabel)
-                                        .font(.system(size: 14, weight: .medium))
+                                        .font(.speakitSecondary.weight(.medium))
                                         .foregroundColor(Color.speakitTextPrimary)
                                     Spacer()
                                     Image(systemName: "chevron.up.chevron.down")
-                                        .font(.system(size: 11, weight: .semibold))
+                                        .font(.speakitCaptionSmall.weight(.semibold))
                                         .foregroundColor(Color.speakitTextTertiary)
                                 }
                                 .padding(.horizontal, 14)
-                                .frame(height: 46)
+                                .frame(minHeight: SpeakITSpacing.inputHeight)
                                 .background(Color.speakitCard)
                                 .cornerRadius(12)
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 12)
                                         .stroke(Color.speakitBorder, lineWidth: 1)
                                 )
-                            } content: { isPresented in
-                                ScrollView {
-                                    VStack(alignment: .leading, spacing: 0) {
-                                        ForEach(topicOptions, id: \.key) { option in
-                                            SpeakITDropdownOptionRow(
-                                                title: option.label,
-                                                isSelected: selectedTopicKey == option.key,
-                                                accentColor: Color.speakitPrimary
-                                            ) {
-                                                selectedTopicKey = option.key
-                                                isPresented.wrappedValue = false
-                                            }
-                                            if option.key != topicOptions.last?.key {
-                                                Divider().padding(.horizontal, 10).opacity(0.3)
-                                            }
-                                        }
-                                    }
-                                    .padding(.vertical, 4)
-                                }
-                                .frame(minWidth: 220)
-                                .frame(maxHeight: 280)
-                                .background(Color.speakitCardSurface)
                             }
                         }
                         
@@ -250,21 +241,21 @@ struct ContactSupportSheet: View {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 Text("Message")
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(.speakitCaption.weight(.semibold))
                                     .foregroundColor(Color.speakitTextPrimary)
                                 
                                 Spacer()
                                 
                                 let charCount = messageText.trimmingCharacters(in: .whitespacesAndNewlines).count
                                 Text("\(charCount)/5000 (min 10)")
-                                    .font(.system(size: 11, weight: .medium))
+                                    .font(.speakitCaptionSmall.weight(.medium))
                                     .foregroundColor(charCount >= 10 ? Color.speakitTextTertiary : Color.speakitDestructive)
                             }
                             
                             ZStack(alignment: .topLeading) {
                                 if messageText.isEmpty {
                                     Text("Type your message, issue details, or questions here...")
-                                        .font(.system(size: 14, weight: .regular))
+                                        .font(.speakitSecondary)
                                         .foregroundColor(Color.speakitTextTertiary)
                                         .padding(.horizontal, 14)
                                         .padding(.vertical, 12)
@@ -272,7 +263,7 @@ struct ContactSupportSheet: View {
                                 
                                 TextEditor(text: $messageText)
                                     .scrollContentBackground(.hidden)
-                                    .font(.system(size: 14, weight: .regular))
+                                    .font(.speakitSecondary)
                                     .foregroundColor(Color.speakitTextPrimary)
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 8)
@@ -303,7 +294,6 @@ struct ContactSupportSheet: View {
                         RoundedRectangle(cornerRadius: 20)
                             .stroke(Color.speakitBorder, lineWidth: 1)
                     )
-                    .shadow(color: Color.black.opacity(0.04), radius: 8, y: 3)
                 }
                 .padding(.horizontal, SpeakITSpacing.screenMargin)
                 .padding(.bottom, 36)
@@ -312,13 +302,13 @@ struct ContactSupportSheet: View {
             .navigationTitle("Contact Support")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         HapticManager.shared.selection()
                         dismiss()
                     }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitHeadline)
+                    .foregroundColor(Color.speakitAccentText)
                 }
             }
             .onAppear {
@@ -354,14 +344,10 @@ struct ContactSupportSheet: View {
         
         let encodedSubject = subject.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
         if let url = URL(string: "mailto:\(to)?subject=\(encodedSubject)") {
-            if UIApplication.shared.canOpenURL(url) {
-                UIApplication.shared.open(url, options: [:], completionHandler: nil)
-            } else {
-                openURL(url) { success in
-                    if !success {
-                        UIPasteboard.general.string = to
-                        showTemporarySuccess("\(to) copied to clipboard")
-                    }
+            openURL(url) { success in
+                if !success {
+                    UIPasteboard.general.string = to
+                    showTemporarySuccess("\(to) copied to clipboard")
                 }
             }
         }
@@ -379,30 +365,31 @@ struct ContactSupportSheet: View {
                         .frame(width: 40, height: 40)
                     
                     Image(systemName: icon)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(Color.speakitPrimary)
+                        .font(.speakitHeadline)
+                        .foregroundColor(Color.speakitAccentText)
                 }
                 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.speakitSecondary.weight(.bold))
                         .foregroundColor(Color.speakitTextPrimary)
                     Text(detail)
-                        .font(.system(size: 12, weight: .regular))
+                        .font(.speakitCaption)
                         .foregroundColor(Color.speakitTextSecondary)
                 }
                 
                 Spacer()
                 
                 Text(actionTitle)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitCaption.weight(.semibold))
+                    .foregroundColor(Color.speakitAccentText)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(Color.speakitBadgeBackground)
                     .clipShape(Capsule())
             }
             .padding(14)
+            .frame(minHeight: SpeakITSpacing.minTouchTarget)
             .background(Color.speakitCardSurface)
             .cornerRadius(16)
             .overlay(
@@ -451,8 +438,7 @@ struct ContactSupportSheet: View {
             } catch {
                 await MainActor.run {
                     self.isSubmitting = false
-                    let msg = error.localizedDescription
-                    self.showTemporaryError(msg.isEmpty ? "Failed to send message. Please try again." : msg)
+                    self.showTemporaryError(error.userFriendlyMessage)
                     HapticManager.shared.error()
                 }
             }
@@ -461,15 +447,24 @@ struct ContactSupportSheet: View {
     
     private func showTemporarySuccess(_ message: String) {
         dismissTimerTask?.cancel()
-        withAnimation {
+        if reduceMotion {
             self.successBanner = message
             self.errorBanner = nil
+        } else {
+            withAnimation {
+                self.successBanner = message
+                self.errorBanner = nil
+            }
         }
         dismissTimerTask = Task {
             try? await Task.sleep(nanoseconds: 4_500_000_000) // 4.5 seconds auto-timeout
             await MainActor.run {
-                withAnimation {
+                if reduceMotion {
                     self.successBanner = nil
+                } else {
+                    withAnimation {
+                        self.successBanner = nil
+                    }
                 }
             }
         }
@@ -477,15 +472,24 @@ struct ContactSupportSheet: View {
     
     private func showTemporaryError(_ message: String) {
         dismissTimerTask?.cancel()
-        withAnimation {
+        if reduceMotion {
             self.errorBanner = message
             self.successBanner = nil
+        } else {
+            withAnimation {
+                self.errorBanner = message
+                self.successBanner = nil
+            }
         }
         dismissTimerTask = Task {
             try? await Task.sleep(nanoseconds: 4_500_000_000) // 4.5 seconds auto-timeout
             await MainActor.run {
-                withAnimation {
+                if reduceMotion {
                     self.errorBanner = nil
+                } else {
+                    withAnimation {
+                        self.errorBanner = nil
+                    }
                 }
             }
         }
@@ -493,9 +497,14 @@ struct ContactSupportSheet: View {
     
     private func clearBanners() {
         dismissTimerTask?.cancel()
-        withAnimation {
+        if reduceMotion {
             self.successBanner = nil
             self.errorBanner = nil
+        } else {
+            withAnimation {
+                self.successBanner = nil
+                self.errorBanner = nil
+            }
         }
     }
 }

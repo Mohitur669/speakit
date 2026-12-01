@@ -37,9 +37,10 @@ import { ToastService } from '../../../core/services/toast.service';
               Update your account details and security preferences.
             </p>
           </div>
-          <button
+          <a
             routerLink="/tts"
-            class="p-2 -mt-2 rounded-xl text-primary-400 hover:text-primary-600 dark:hover:text-primary-200 hover:bg-white dark:hover:bg-primary-900 border border-transparent hover:border-primary-200 dark:hover:border-primary-700 transition-all group shadow-sm hover:shadow-md"
+            aria-label="Back to Studio"
+            class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center p-2 -mt-2 rounded-xl text-primary-400 hover:text-primary-600 dark:hover:text-primary-200 hover:bg-white dark:hover:bg-primary-900 border border-transparent hover:border-primary-200 dark:hover:border-primary-700 transition-colors shadow-sm"
             title="Back to Studio"
           >
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -50,7 +51,7 @@ import { ToastService } from '../../../core/services/toast.service';
                 d="M6 18L18 6M6 6l12 12"
               ></path>
             </svg>
-          </button>
+          </a>
         </div>
 
         <div
@@ -74,23 +75,10 @@ import { ToastService } from '../../../core/services/toast.service';
                 </app-profile-form>
               </div>
 
-              <!--
-              <div>
-                <app-password-form
-                  [(currentPassword)]="currentPassword"
-                  [(newPassword)]="newPassword"
-                  [(confirmPassword)]="confirmPassword"
-                  (showPolicyModal)="showPolicyModal.set($event)"
-                >
-                </app-password-form>
-              </div>
-              -->
-              
-
-
               @if (error()) {
                 <div
-                  class="p-4 rounded-xl bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm animate-fade-in"
+                  role="alert"
+                  class="p-4 rounded-xl bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm motion-safe:animate-fade-in"
                 >
                   {{ error() }}
                 </div>
@@ -99,47 +87,12 @@ import { ToastService } from '../../../core/services/toast.service';
               <div
                 class="flex items-center justify-end gap-4 pt-4 border-t border-primary-100 dark:border-primary-800"
               >
-                <button
-                  type="button"
+                <a
                   routerLink="/tts"
-                  class="px-6 py-3 rounded-xl bg-primary-100 dark:bg-primary-800 text-primary-700 dark:text-primary-200 font-bold hover:bg-primary-200 dark:hover:bg-primary-700 transition-all active:scale-95 shadow-sm"
+                  class="inline-flex items-center justify-center min-h-[44px] px-6 py-3 rounded-xl bg-primary-100 dark:bg-primary-800 text-primary-700 dark:text-primary-200 font-bold hover:bg-primary-200 dark:hover:bg-primary-700 transition-colors active:scale-95 shadow-sm"
                 >
                   Cancel
-                </button>
-                <!--
-                <button
-                  type="submit"
-                  [disabled]="
-                    loading() ||
-                    !currentPassword ||
-                    usernameTaken() ||
-                    emailTaken() ||
-                    phoneTaken() ||
-                    (newPassword &&
-                      (!isPasswordValid(newPassword) || newPassword !== confirmPassword))
-                  "
-                  class="px-8 py-3 rounded-xl bg-brand-blue hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold shadow-lg shadow-brand-blue/20 transition-all active:scale-95"
-                >
-                  {{ loading() ? 'Saving Changes...' : 'Save Changes' }}
-                </button>
-                -->
-                <!--
-                <button
-                  type="submit"
-                  [disabled]="
-                    loading() ||
-                    !currentPassword ||
-                    usernameTaken() ||
-                    emailTaken() ||
-                    phoneTaken() ||
-                    (newPassword &&
-                      (!isPasswordValid(newPassword) || newPassword !== confirmPassword))
-                  "
-                  class="px-8 py-3 rounded-xl bg-brand-blue hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold shadow-lg shadow-brand-blue/20 transition-all active:scale-95"
-                >
-                  {{ loading() ? 'Saving Changes...' : 'Save Changes' }}
-                </button>
-                -->
+                </a>
                 <button
                   type="submit"
                   [disabled]="
@@ -151,7 +104,7 @@ import { ToastService } from '../../../core/services/toast.service';
                     (phoneNumber && phoneTaken()) ||
                     !hasChanges()
                   "
-                  class="px-8 py-3 rounded-xl bg-brand-blue hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold shadow-lg shadow-brand-blue/20 transition-all active:scale-95"
+                  class="min-h-[44px] px-8 py-3 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold shadow-sm transition-colors active:scale-95"
                 >
                   Proceed
                 </button>

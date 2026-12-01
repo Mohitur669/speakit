@@ -94,8 +94,8 @@ struct HistoryDetailView: View {
                     Button("Done") {
                         dismiss()
                     }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitBody.weight(.semibold))
+                    .foregroundColor(Color.speakitAccentText)
                 }
             }
             .alert("Delete Generation", isPresented: $showDeleteConfirmation) {
@@ -123,17 +123,18 @@ struct HistoryDetailView: View {
                         .frame(width: 44, height: 44)
                     
                     Image(systemName: item.engineType == "STT" ? "mic.fill" : "waveform")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(Color.speakitPrimary)
+                        .font(.speakitHeadline)
+                        .foregroundColor(Color.speakitAccentText)
                 }
+                .accessibilityHidden(true)
                 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.voiceName ?? (item.engineType == "STT" ? "Speech-to-Text" : "Speech Synthesis"))
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.speakitHeadline)
                         .foregroundColor(Color.speakitTextPrimary)
                     
                     Text(item.timeAgoFormatted)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.speakitCaption.weight(.medium))
                         .foregroundColor(Color.speakitTextSecondary)
                 }
                 
@@ -148,9 +149,9 @@ struct HistoryDetailView: View {
             HStack {
                 HStack(spacing: 4) {
                     Image(systemName: "character.cursor.ibeam")
-                        .font(.system(size: 11))
+                        .font(.speakitCaptionSmall)
                     Text("\(item.characterCount) characters")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.speakitCaption.weight(.medium))
                 }
                 .foregroundColor(Color.speakitTextSecondary)
                 
@@ -176,7 +177,7 @@ struct HistoryDetailView: View {
                 ZStack {
                     Circle()
                         .fill(Color.speakitPrimary)
-                        .frame(width: 40, height: 40)
+                        .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
                     
                     if isLoadingAudio {
                         ProgressView()
@@ -184,7 +185,7 @@ struct HistoryDetailView: View {
                             .scaleEffect(0.8)
                     } else {
                         Image(systemName: isPlayingThisItem ? "pause.fill" : "play.fill")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.speakitSecondary.weight(.bold))
                             .foregroundColor(.white)
                             .offset(x: isPlayingThisItem ? 0 : 1.5)
                     }
@@ -209,16 +210,17 @@ struct HistoryDetailView: View {
                 )
                 .tint(Color.speakitPrimary)
                 .disabled(!isLoadedForThisItem || playerManager.duration <= 0)
+                .accessibilityLabel("Audio playback position")
                 
                 HStack {
                     Text(formatTime(isLoadedForThisItem ? playerManager.currentTime : 0))
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.speakitCaptionSmall.weight(.medium).monospacedDigit())
                         .foregroundColor(Color.speakitTextTertiary)
                     
                     Spacer()
                     
                     Text(formatTime(isLoadedForThisItem ? playerManager.duration : 0))
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.speakitCaptionSmall.weight(.medium).monospacedDigit())
                         .foregroundColor(Color.speakitTextTertiary)
                 }
             }
@@ -227,9 +229,9 @@ struct HistoryDetailView: View {
             if let shareURL = activeAudioShareURL {
                 ShareLink(item: shareURL) {
                     Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(Color.speakitPrimary)
-                        .frame(width: 36, height: 36)
+                        .font(.speakitBody.weight(.semibold))
+                        .foregroundColor(Color.speakitAccentText)
+                        .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
                         .background(Color.speakitBadgeBackground)
                         .clipShape(Circle())
                 }
@@ -237,9 +239,9 @@ struct HistoryDetailView: View {
             } else {
                 ShareLink(item: item.displayText, subject: Text("SpeakIT Audio Transcript")) {
                     Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(Color.speakitPrimary)
-                        .frame(width: 36, height: 36)
+                        .font(.speakitBody.weight(.semibold))
+                        .foregroundColor(Color.speakitAccentText)
+                        .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
                         .background(Color.speakitBadgeBackground)
                         .clipShape(Circle())
                 }
@@ -260,9 +262,9 @@ struct HistoryDetailView: View {
     private var fullTextCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(item.engineType == "STT" ? "TRANSCRIPT" : "FULL TEXT")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(Color.speakitTextTertiary)
+                Text(item.engineType == "STT" ? "Transcript" : "Full Text")
+                    .font(.speakitCaption.weight(.semibold))
+                    .foregroundColor(Color.speakitTextSecondary)
                 
                 Spacer()
                 
@@ -271,20 +273,19 @@ struct HistoryDetailView: View {
                 }) {
                     HStack(spacing: 4) {
                         Image(systemName: copiedToClipboard ? "checkmark" : "doc.on.doc")
-                            .font(.system(size: 11, weight: .semibold))
                         Text(copiedToClipboard ? "Copied" : "Copy Text")
-                            .font(.system(size: 11, weight: .semibold))
                     }
-                    .foregroundColor(copiedToClipboard ? Color.speakitSuccess : Color.speakitPrimary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
+                    .font(.speakitCaption.weight(.semibold))
+                    .foregroundColor(copiedToClipboard ? Color.speakitSuccess : Color.speakitAccentText)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: SpeakITSpacing.minTouchTarget)
                     .background(Color.speakitBadgeBackground)
                     .clipShape(Capsule())
                 }
             }
             
             Text(item.displayText)
-                .font(.system(size: 15, weight: .regular))
+                .font(.speakitBody)
                 .foregroundColor(Color.speakitTextPrimary)
                 .lineSpacing(5)
                 .textSelection(.enabled)
@@ -308,11 +309,11 @@ struct HistoryDetailView: View {
             HStack {
                 HStack(spacing: 6) {
                     Image(systemName: "character.book.closed.fill")
-                        .font(.system(size: 12))
-                        .foregroundColor(Color.speakitPrimary)
-                    Text("TRANSLITERATION")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(Color.speakitTextTertiary)
+                        .font(.speakitCaption)
+                        .foregroundColor(Color.speakitAccentText)
+                    Text("Transliteration")
+                        .font(.speakitCaption.weight(.semibold))
+                        .foregroundColor(Color.speakitTextSecondary)
                 }
                 
                 Spacer()
@@ -324,21 +325,19 @@ struct HistoryDetailView: View {
                 }) {
                     HStack(spacing: 4) {
                         Image(systemName: "doc.on.doc")
-                            .font(.system(size: 11, weight: .semibold))
                         Text("Copy")
-                            .font(.system(size: 11, weight: .semibold))
                     }
-                    .foregroundColor(Color.speakitPrimary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
+                    .font(.speakitCaption.weight(.semibold))
+                    .foregroundColor(Color.speakitAccentText)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: SpeakITSpacing.minTouchTarget)
                     .background(Color.speakitBadgeBackground)
                     .clipShape(Capsule())
                 }
             }
             
             Text(text)
-                .font(.system(size: 14, weight: .regular, design: .serif))
-                .italic()
+                .font(.speakitSecondary.italic())
                 .foregroundColor(Color.speakitTextPrimary)
                 .lineSpacing(4)
                 .textSelection(.enabled)
@@ -358,31 +357,15 @@ struct HistoryDetailView: View {
     
     // MARK: - 4. Delete Generation Button
     private var deleteButton: some View {
-        Button(action: {
+        SpeakITButton(
+            title: "Delete from History",
+            icon: "trash",
+            style: .destructive,
+            isLoading: isDeleting,
+            isEnabled: !isDeleting
+        ) {
             showDeleteConfirmation = true
-        }) {
-            HStack(spacing: 8) {
-                if isDeleting {
-                    ProgressView()
-                        .tint(Color.speakitDestructive)
-                } else {
-                    Image(systemName: "trash")
-                        .font(.system(size: 14, weight: .semibold))
-                }
-                Text("Delete from History")
-                    .font(.system(size: 14, weight: .semibold))
-            }
-            .foregroundColor(Color.speakitDestructive)
-            .frame(maxWidth: .infinity)
-            .frame(height: 48)
-            .background(Color.speakitDestructiveLight.opacity(0.4))
-            .cornerRadius(14)
-            .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(Color.speakitDestructive.opacity(0.3), lineWidth: 1)
-            )
         }
-        .disabled(isDeleting)
     }
     
     // MARK: - Actions
@@ -458,8 +441,7 @@ struct HistoryDetailView: View {
             } catch {
                 await MainActor.run {
                     self.isLoadingAudio = false
-                    print("Failed to load on-demand audio for history item \(item.id): \(error)")
-                    self.errorMessage = "Unable to play audio: \(error.localizedDescription)"
+                    self.errorMessage = error.userFriendlyMessage
                     HapticManager.shared.error()
                 }
             }
@@ -489,15 +471,22 @@ struct HistoryDetailView: View {
     private func deleteItem() {
         isDeleting = true
         Task {
-            let ids: [Int64] = [item.id]
-            let bodyData = try? JSONEncoder().encode(ids)
-            let _: EmptyResponse? = try? await HTTPClient.shared.request(.deleteHistory, method: "DELETE", body: bodyData)
-            
-            await MainActor.run {
-                isDeleting = false
-                HapticManager.shared.success()
-                onDelete?(item)
-                dismiss()
+            do {
+                let ids: [Int64] = [item.id]
+                let bodyData = try JSONEncoder().encode(ids)
+                let _: EmptyResponse = try await HTTPClient.shared.request(.deleteHistory, method: "DELETE", body: bodyData)
+                await MainActor.run {
+                    isDeleting = false
+                    HapticManager.shared.success()
+                    onDelete?(item)
+                    dismiss()
+                }
+            } catch {
+                await MainActor.run {
+                    isDeleting = false
+                    errorMessage = error.userFriendlyMessage
+                    HapticManager.shared.error()
+                }
             }
         }
     }

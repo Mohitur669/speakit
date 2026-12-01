@@ -45,6 +45,7 @@ struct ConversationBubble: Identifiable {
     let originalText: String
     var translatedText: String
     var isTranslating: Bool = false
+    var translationError: String? = nil
     var speakerGender: SpeakerGender = .female
     var speakerVoiceIdentifier: String? = nil
     let timestamp: Date = Date()
@@ -276,12 +277,14 @@ final class LocalSpeechSpeaker: NSObject, AVSpeechSynthesizerDelegate {
 
 struct LiveTranscriptionView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var liveService = SarvamLiveSTTService()
     
     @State private var studioMode: LiveStudioMode = .conversation
     @State private var showClearConfirmation: Bool = false
     @State private var copiedToClipboard: Bool = false
     @State private var bannerMessage: String? = nil
+    @State private var saveErrorMessage: String? = nil
     
     // Conversation Mode States & Editable Speaker Names
     @State private var isConversationSessionStarted: Bool = false
@@ -309,6 +312,7 @@ struct LiveTranscriptionView: View {
     // Previous Sessions Hub & Duplicate Save Guard
     @State private var previousLiveSessions: [HistoryItem] = []
     @State private var isLoadingPreviousSessions: Bool = false
+    @State private var previousSessionsError: String? = nil
     @State private var currentSessionId: Int64? = nil
     @State private var currentSessionUuid: String = UUID().uuidString
     @State private var lastPersistedTranscript: String? = nil
@@ -340,39 +344,41 @@ struct LiveTranscriptionView: View {
             // Header Row (Matches TTSStudioView and STTStudioView design language)
             HStack(alignment: .center) {
                 Text("Live Studio")
-                    .font(.system(size: 30, weight: .bold))
+                    .font(.speakitTitleLarge)
                     .foregroundColor(Color.speakitTextPrimary)
                 
                 Spacer()
                 
-                // Real-time Live Quota Badge
-                let remaining = appState.currentUser?.remainingCharacters ?? 1450
-                SpeakITQuotaBadge(text: "\(remaining.formatted()) left")
-                    .accessibilityIdentifier("live.quota")
-                    .contentTransition(.numericText())
-                    .animation(.easeInOut(duration: 0.25), value: remaining)
+                // Real-time Live Quota Badge (shown only when user quota is loaded)
+                if let remaining = appState.currentUser?.remainingCharacters {
+                    SpeakITQuotaBadge(text: "\(remaining.formatted()) left")
+                        .accessibilityIdentifier("live.quota")
+                        .accessibilityLabel("\(remaining.formatted()) characters remaining")
+                        .contentTransition(.numericText())
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: remaining)
+                }
                 
-                // Phase 4: Voice Bridge entry point — pushes LiveVoiceBridgeView (gated by VOICE_BRIDGE_FLAG)
+                // Voice Bridge entry point — pushes LiveVoiceBridgeView (gated by VOICE_BRIDGE_FLAG)
                 if appState.isVoiceBridgeEnabled {
                     NavigationLink(destination: LiveVoiceBridgeView()) {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(Color.speakitPrimary)
-                            .padding(.leading, 6)
+                        Image(systemName: "waveform.and.person.filled")
+                            .font(.speakitHeadline)
+                            .foregroundColor(Color.speakitAccentText)
+                            .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityLabel("Voice Bridge")
                 }
                 
                 if canExport {
                     exportMenuButton
-                        .padding(.leading, 4)
                 }
             }
             .padding(.horizontal, SpeakITSpacing.screenMargin)
             .padding(.top, 8)
             .padding(.bottom, 12)
             
-            // Top Mode Switcher: Solo Dictation vs Face-to-Face
+            // Top Mode Switcher: Face-to-Face vs Solo Dictation
             modeSwitcherBar
                 .padding(.horizontal, SpeakITSpacing.screenMargin)
                 .padding(.bottom, 10)
@@ -398,6 +404,15 @@ struct LiveTranscriptionView: View {
             }
         }
         .background(Color.speakitScreenBackground.ignoresSafeArea())
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+            }
+        }
         .alert("Clear Live Session", isPresented: $showClearConfirmation) {
             Button("Cancel", role: .cancel) {}
             Button("Clear", role: .destructive) {
@@ -452,7 +467,7 @@ struct LiveTranscriptionView: View {
             Text("Your current conversation will be saved to your Activity history logs.")
         }
         .speakITToast(message: $liveService.errorMessage, style: .error, bottomPadding: 90)
-        .speakITToast(message: $bannerMessage, style: .info, bottomPadding: 90)
+        .speakITToast(successMessage: $bannerMessage, errorMessage: $saveErrorMessage, bottomPadding: 90)
         .onAppear {
             Task {
                 await fetchPreviousLiveSessions()
@@ -469,11 +484,18 @@ struct LiveTranscriptionView: View {
     private var exportMenuButton: some View {
         Menu {
             Button(action: {
-                persistCurrentSessionHistory()
-                withAnimation {
-                    bannerMessage = "Live session saved to Activity history."
+                Task {
+                    let saved = await saveCurrentSessionAsync()
+                    await MainActor.run {
+                        if saved {
+                            bannerMessage = "Live session saved to Activity history."
+                            HapticManager.shared.success()
+                        } else {
+                            saveErrorMessage = "Unable to save live session. Check your connection and try again."
+                            HapticManager.shared.error()
+                        }
+                    }
                 }
-                HapticManager.shared.success()
             }) {
                 Label("Save to History", systemImage: "square.and.arrow.down")
             }
@@ -495,13 +517,12 @@ struct LiveTranscriptionView: View {
             }
         } label: {
             Image(systemName: "ellipsis.circle")
-                .font(.system(size: 20, weight: .semibold))
+                .font(.speakitTitleSection)
                 .foregroundColor(Color.speakitTextSecondary)
-                .frame(width: 36, height: 36)
-                .background(Color.speakitCardSurface)
-                .clipShape(Circle())
-                .overlay(Circle().stroke(Color.speakitBorder, lineWidth: 1))
+                .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
+                .contentShape(Rectangle())
         }
+        .accessibilityLabel("Session actions")
     }
     
     private var canExport: Bool {
@@ -524,149 +545,107 @@ struct LiveTranscriptionView: View {
     
     // MARK: - 1. Top Mode Switcher Bar
     private var modeSwitcherBar: some View {
-        HStack(spacing: 0) {
+        Picker("Live Mode", selection: $studioMode) {
             ForEach(LiveStudioMode.allCases) { mode in
-                let isSelected = studioMode == mode
-                Button(action: {
-                    HapticManager.shared.selection()
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                        studioMode = mode
-                    }
-                    if liveService.isRecording {
-                        liveService.stopSession()
-                    }
-                    if mode == .conversation && !currentUserPlan.allowsLiveTranslation {
-                        bannerMessage = "Face-to-Face Conversation requires Pro Plus."
-                    }
-                }) {
-                    HStack(spacing: 6) {
-                        Image(systemName: mode == .solo ? "waveform.badge.mic" : "person.2.wave.2.fill")
-                            .font(.system(size: 13, weight: .semibold))
-                        Text(mode.rawValue)
-                            .font(.system(size: 13, weight: isSelected ? .bold : .medium))
-                    }
-                    .foregroundColor(isSelected ? Color.speakitPrimary : Color.speakitTextSecondary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 38)
-                    .background(isSelected ? Color.speakitCardSurface : Color.clear)
-                    .cornerRadius(19)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 19)
-                            .stroke(isSelected ? Color.speakitBorder : Color.clear, lineWidth: 1)
-                    )
-                    .shadow(color: isSelected ? Color.black.opacity(0.06) : Color.clear, radius: 4, x: 0, y: 2)
-                }
+                Text(mode.rawValue).tag(mode)
             }
         }
-        .padding(3)
-        .background(Color.speakitCard)
-        .cornerRadius(22)
-        .overlay(
-            RoundedRectangle(cornerRadius: 22)
-                .stroke(Color.speakitBorder, lineWidth: 1)
-        )
+        .pickerStyle(.segmented)
+        .onChange(of: studioMode) { _, newMode in
+            HapticManager.shared.selection()
+            if liveService.isRecording {
+                liveService.stopSession()
+            }
+            if newMode == .conversation && !currentUserPlan.allowsLiveTranslation {
+                bannerMessage = "Face-to-Face Conversation requires Pro Plus."
+            }
+        }
     }
     
     // MARK: - 2. Solo Header Strip
     private var soloHeaderControlsStrip: some View {
         HStack(spacing: 10) {
-            // Mode Dropdown Menu: Transcribe vs Translate
-            SpeakITDropdownContainer {
+            // Mode Menu: Transcribe vs Translate
+            Menu {
+                Button(action: {
+                    HapticManager.shared.selection()
+                    liveService.mode = "transcribe"
+                }) {
+                    if liveService.mode == "transcribe" {
+                        Label("Transcribe (Speech-to-text)", systemImage: "checkmark")
+                    } else {
+                        Text("Transcribe (Speech-to-text)")
+                    }
+                }
+
+                Button(action: {
+                    if !currentUserPlan.allowsLiveTranslation {
+                        HapticManager.shared.warning()
+                        appState.showPaywallSheet = true
+                        bannerMessage = "Live Translation requires Pro Plus or Enterprise."
+                    } else {
+                        HapticManager.shared.selection()
+                        liveService.mode = "translate"
+                    }
+                }) {
+                    let label = "Translate\(currentUserPlan.allowsLiveTranslation ? "" : " (Pro Plus)")"
+                    if liveService.mode == "translate" {
+                        Label(label, systemImage: "checkmark")
+                    } else {
+                        Text(label)
+                    }
+                }
+            } label: {
                 HStack(spacing: 6) {
                     Image(systemName: liveService.mode == "translate" ? "character.bubble" : "waveform")
-                        .font(.system(size: 12, weight: .semibold))
                     Text(liveService.mode == "translate" ? "Translate" : "Transcribe")
-                        .font(.system(size: 12, weight: .semibold))
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .bold))
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.speakitCaptionSmall.weight(.bold))
                 }
+                .font(.speakitCaption.weight(.semibold))
                 .foregroundColor(Color.speakitTextPrimary)
                 .padding(.horizontal, 14)
-                .padding(.vertical, 8)
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
                 .background(Color.speakitCardSurface)
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(Color.speakitBorder, lineWidth: 1))
-            } content: { isPresented in
-                VStack(alignment: .leading, spacing: 0) {
-                    SpeakITDropdownOptionRow(
-                        title: "Transcribe",
-                        subtitle: "Speech-to-text only",
-                        icon: "waveform",
-                        isSelected: liveService.mode == "transcribe"
-                    ) {
-                        liveService.mode = "transcribe"
-                        isPresented.wrappedValue = false
-                    }
-
-                    Divider().padding(.horizontal, 10).opacity(0.3)
-
-                    SpeakITDropdownOptionRow(
-                        title: "Translate\(currentUserPlan.allowsLiveTranslation ? "" : " (Pro Plus)")",
-                        subtitle: "Real-time speech translation",
-                        icon: "character.bubble",
-                        isSelected: liveService.mode == "translate"
-                    ) {
-                        if !currentUserPlan.allowsLiveTranslation {
-                            HapticManager.shared.warning()
-                            appState.showPaywallSheet = true
-                            bannerMessage = "Live Translation requires Pro Plus or Enterprise."
-                        } else {
-                            liveService.mode = "translate"
-                        }
-                        isPresented.wrappedValue = false
-                    }
-                }
-                .padding(.vertical, 4)
-                .frame(minWidth: 190)
-                .background(Color.speakitCardSurface)
             }
             .disabled(liveService.isRecording)
+            .accessibilityLabel("Live mode: \(liveService.mode == "translate" ? "Translate" : "Transcribe")")
             
             Spacer()
             
             // Language Picker Menu
-            SpeakITDropdownContainer {
-                HStack(spacing: 5) {
-                    Image(systemName: "globe")
-                        .font(.system(size: 12, weight: .semibold))
-                    Text(availableLanguages.first(where: { $0.code == liveService.languageCode })?.name ?? "Language")
-                        .font(.system(size: 12, weight: .semibold))
-                        .lineLimit(1)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .bold))
-                }
-                .foregroundColor(Color.speakitPrimary)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(Color.speakitBadgeBackground)
-                .clipShape(Capsule())
-                .overlay(Capsule().stroke(Color.speakitPrimary.opacity(0.15), lineWidth: 1))
-            } content: { isPresented in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(availableLanguages, id: \.code) { item in
-                            SpeakITDropdownOptionRow(
-                                title: item.name,
-                                icon: "globe",
-                                isSelected: liveService.languageCode == item.code,
-                                accentColor: Color.speakitPrimary
-                            ) {
-                                liveService.languageCode = item.code
-                                isPresented.wrappedValue = false
-                            }
-
-                            if item.code != availableLanguages.last?.code {
-                                Divider().padding(.horizontal, 10).opacity(0.3)
-                            }
+            Menu {
+                ForEach(availableLanguages, id: \.code) { item in
+                    Button(action: {
+                        HapticManager.shared.selection()
+                        liveService.languageCode = item.code
+                    }) {
+                        if liveService.languageCode == item.code {
+                            Label(item.name, systemImage: "checkmark")
+                        } else {
+                            Text(item.name)
                         }
                     }
-                    .padding(.vertical, 4)
                 }
-                .frame(minWidth: 170)
-                .frame(maxHeight: 300)
-                .background(Color.speakitCardSurface)
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "globe")
+                    Text(availableLanguages.first(where: { $0.code == liveService.languageCode })?.name ?? "Language")
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.speakitCaptionSmall.weight(.bold))
+                }
+                .font(.speakitCaption.weight(.semibold))
+                .foregroundColor(Color.speakitAccentText)
+                .padding(.horizontal, 14)
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                .background(Color.speakitBadgeBackground)
+                .clipShape(Capsule())
             }
             .disabled(liveService.isRecording)
+            .accessibilityLabel("Speech language: \(availableLanguages.first(where: { $0.code == liveService.languageCode })?.name ?? "Language")")
         }
     }
     
@@ -674,37 +653,26 @@ struct LiveTranscriptionView: View {
     private var liveWaveformVisualizer: some View {
         HStack(spacing: 5) {
             ForEach(0..<11, id: \.self) { i in
-                let factor = Float(sin(Double(i) * 0.7 + Double(Date().timeIntervalSince1970 * 5)))
+                let factor = reduceMotion ? 0.5 : Float(sin(Double(i) * 0.7 + Double(Date().timeIntervalSince1970 * 5)))
                 let height = liveService.isRecording
                     ? max(6, CGFloat(liveService.audioLevel * 44 * (0.5 + abs(factor) * 0.6)))
                     : 4
                 
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(
-                        liveService.isRecording
-                            ? LinearGradient(
-                                colors: [Color.speakitPrimary, Color(hex: "818CF8")],
-                                startPoint: .bottom,
-                                endPoint: .top
-                            )
-                            : LinearGradient(
-                                colors: [Color.speakitBorder, Color.speakitBorder],
-                                startPoint: .bottom,
-                                endPoint: .top
-                            )
-                    )
+                    .fill(liveService.isRecording ? Color.speakitPrimary : Color.speakitBorder)
                     .frame(width: 4, height: height)
-                    .animation(.easeOut(duration: 0.12), value: liveService.audioLevel)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: liveService.audioLevel)
             }
         }
         .frame(height: 38)
+        .accessibilityHidden(true)
     }
     
     // MARK: - 4. Live Caption Area (Solo)
     private var transcriptScrollArea: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                LazyVStack(alignment: .leading, spacing: 14) {
                     if liveService.committedSegments.isEmpty && liveService.partialTranscript.isEmpty {
                         soloEmptyState
                     } else {
@@ -712,14 +680,14 @@ struct LiveTranscriptionView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
                                     Text(segment.timeString)
-                                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                        .font(.speakitCaptionSmall.weight(.semibold).monospacedDigit())
                                         .foregroundColor(Color.speakitTextTertiary)
                                     
                                     if segment.isTranslation {
                                         Text("EN")
-                                            .font(.system(size: 8, weight: .bold))
+                                            .font(.speakitCaptionSmall.weight(.bold))
                                             .foregroundColor(.white)
-                                            .padding(.horizontal, 5)
+                                            .padding(.horizontal, 6)
                                             .padding(.vertical, 2)
                                             .background(Color.speakitPrimary)
                                             .clipShape(Capsule())
@@ -731,13 +699,16 @@ struct LiveTranscriptionView: View {
                                         LocalSpeechSpeaker.shared.speak(text: segment.text)
                                     }) {
                                         Image(systemName: "speaker.wave.2")
-                                            .font(.system(size: 13))
-                                            .foregroundColor(Color.speakitPrimary)
+                                            .font(.speakitSecondary)
+                                            .foregroundColor(Color.speakitAccentText)
+                                            .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
+                                            .contentShape(Rectangle())
                                     }
+                                    .accessibilityLabel("Speak segment")
                                 }
                                 
                                 Text(segment.text)
-                                    .font(.system(size: 16, weight: .medium))
+                                    .font(.speakitBody.weight(.medium))
                                     .foregroundColor(Color.speakitTextPrimary)
                                     .lineSpacing(4)
                                     .textSelection(.enabled)
@@ -755,13 +726,14 @@ struct LiveTranscriptionView: View {
                         
                         if !liveService.partialTranscript.isEmpty {
                             HStack(alignment: .top, spacing: 8) {
-                                Circle()
-                                    .fill(Color.speakitPrimary)
-                                    .frame(width: 8, height: 8)
-                                    .padding(.top, 6)
+                                Image(systemName: "waveform")
+                                    .font(.speakitCaption)
+                                    .foregroundColor(Color.speakitAccentText)
+                                    .padding(.top, 4)
+                                    .accessibilityHidden(true)
                                 
                                 Text(liveService.partialTranscript)
-                                    .font(.system(size: 16, weight: .regular))
+                                    .font(.speakitBody)
                                     .foregroundColor(Color.speakitTextPrimary)
                                     .lineSpacing(4)
                                     .italic()
@@ -784,14 +756,22 @@ struct LiveTranscriptionView: View {
             .onChange(of: liveService.committedSegments.count) { oldCount, newCount in
                 if newCount > oldCount, let last = liveService.committedSegments.last {
                     appState.recordCharacterUsage(last.text.count)
-                    withAnimation {
+                    if reduceMotion {
                         proxy.scrollTo(last.id, anchor: .bottom)
+                    } else {
+                        withAnimation {
+                            proxy.scrollTo(last.id, anchor: .bottom)
+                        }
                     }
                 }
             }
             .onChange(of: liveService.partialTranscript) { _, _ in
-                withAnimation {
+                if reduceMotion {
                     proxy.scrollTo("partial", anchor: .bottom)
+                } else {
+                    withAnimation {
+                        proxy.scrollTo("partial", anchor: .bottom)
+                    }
                 }
             }
         }
@@ -807,17 +787,18 @@ struct LiveTranscriptionView: View {
                     .frame(width: 72, height: 72)
                 
                 Image(systemName: "waveform.badge.mic")
-                    .font(.system(size: 32, weight: .semibold))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitTitleLarge)
+                    .foregroundColor(Color.speakitAccentText)
             }
+            .accessibilityHidden(true)
             
             VStack(spacing: 4) {
                 Text(liveService.mode == "translate" ? "Live English Translation" : "Live Speech Transcription")
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.speakitHeadline)
                     .foregroundColor(Color.speakitTextPrimary)
                 
-                Text("Tap the record button below and begin speaking in your natural language. Real-time captions will stream instantly.")
-                    .font(.system(size: 13, weight: .regular))
+                Text("Tap the record button below and speak naturally. Real-time captions stream as you talk.")
+                    .font(.speakitSecondary)
                     .foregroundColor(Color.speakitTextSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
@@ -826,13 +807,13 @@ struct LiveTranscriptionView: View {
             // Plan Quota Badge
             HStack(spacing: 6) {
                 Image(systemName: currentUserPlan.allowsLiveTranscription ? "checkmark.seal.fill" : "lock.fill")
-                    .font(.system(size: 11))
+                    .font(.speakitCaptionSmall)
                 Text(currentUserPlan.allowsLiveTranscription
                      ? "\(currentUserPlan.displayName) Plan: \(currentUserPlan.liveMinutesMonthlyQuota) mins/mo live"
                      : "Free Plan: Upgrade to Pro for Live mode")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.speakitCaptionSmall.weight(.medium))
             }
-            .foregroundColor(currentUserPlan.allowsLiveTranscription ? Color.speakitPrimary : Color.speakitTextSecondary)
+            .foregroundColor(currentUserPlan.allowsLiveTranscription ? Color.speakitAccentText : Color.speakitTextSecondary)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(Color.speakitCardSurface)
@@ -849,19 +830,20 @@ struct LiveTranscriptionView: View {
         VStack(spacing: 12) {
             if liveService.isRecording {
                 HStack(spacing: 6) {
-                    Circle()
-                        .fill(Color.red)
-                        .frame(width: 8, height: 8)
+                    Image(systemName: "record.circle.fill")
+                        .font(.speakitCaptionSmall)
+                        .foregroundColor(Color.speakitDestructive)
+                        .accessibilityHidden(true)
                     Text(formatSeconds(liveService.elapsedSeconds))
-                        .font(.system(size: 13, weight: .bold, design: .monospaced))
+                        .font(.speakitMonoBadge)
                         .foregroundColor(Color.speakitTextPrimary)
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 4)
+                .padding(.vertical, 6)
                 .background(Color.speakitCardSurface)
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(Color.speakitBorder, lineWidth: 1))
-                .transition(.scale.combined(with: .opacity))
+                .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
             }
             
             Button(action: {
@@ -893,11 +875,11 @@ struct LiveTranscriptionView: View {
                 ZStack {
                     if liveService.isRecording {
                         Circle()
-                            .stroke(Color.red.opacity(0.3), lineWidth: 4)
+                            .stroke(Color.speakitDestructive.opacity(0.3), lineWidth: 4)
                             .frame(width: 84, height: 84)
                         
                         Circle()
-                            .fill(Color.red)
+                            .fill(Color.speakitDestructive)
                             .frame(width: 68, height: 68)
                         
                         RoundedRectangle(cornerRadius: 4)
@@ -905,18 +887,11 @@ struct LiveTranscriptionView: View {
                             .frame(width: 22, height: 22)
                     } else {
                         Circle()
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color.speakitPrimary, Color(hex: "4338CA")],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
+                            .fill(Color.speakitPrimary)
                             .frame(width: 68, height: 68)
-                            .shadow(color: Color.speakitPrimary.opacity(0.35), radius: 10, y: 4)
                         
                         Image(systemName: "mic.fill")
-                            .font(.system(size: 26, weight: .semibold))
+                            .font(.speakitTitleSection)
                             .foregroundColor(.white)
                     }
                 }
@@ -944,12 +919,13 @@ struct LiveTranscriptionView: View {
         HStack(spacing: 8) {
             // Live indicator & title
             HStack(spacing: 6) {
-                Circle()
-                    .fill(liveService.isRecording ? Color.red : Color.speakitSuccess)
-                    .frame(width: 8, height: 8)
+                Image(systemName: liveService.isRecording ? "record.circle.fill" : "checkmark.circle.fill")
+                    .font(.speakitCaptionSmall)
+                    .foregroundColor(liveService.isRecording ? Color.speakitDestructive : Color.speakitSuccess)
+                    .accessibilityHidden(true)
                 
                 Text(resolvedSessionTitle)
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.speakitSecondary.weight(.bold))
                     .foregroundColor(Color.speakitTextPrimary)
                     .lineLimit(1)
             }
@@ -962,17 +938,17 @@ struct LiveTranscriptionView: View {
             }) {
                 HStack(spacing: 4) {
                     Image(systemName: "plus")
-                        .font(.system(size: 10, weight: .bold))
                     Text("New")
-                        .font(.system(size: 12, weight: .bold))
                 }
-                .foregroundColor(Color.speakitPrimary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
+                .font(.speakitCaption.weight(.bold))
+                .foregroundColor(Color.speakitAccentText)
+                .padding(.horizontal, 12)
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
                 .background(Color.speakitBadgeBackground)
                 .clipShape(Capsule())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Start new session")
             
             // "End & Save" button
             Button(action: {
@@ -992,21 +968,21 @@ struct LiveTranscriptionView: View {
             }) {
                 HStack(spacing: 4) {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 10, weight: .bold))
                     Text("End")
-                        .font(.system(size: 12, weight: .bold))
                 }
+                .font(.speakitCaption.weight(.bold))
                 .foregroundColor(Color.speakitTextSecondary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
+                .padding(.horizontal, 12)
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
                 .background(Color.speakitCardSurface)
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(Color.speakitBorder, lineWidth: 1))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("End and save session")
         }
         .padding(.horizontal, SpeakITSpacing.screenMargin)
-        .padding(.vertical, 8)
+        .padding(.vertical, 6)
         .background(Color.speakitCardSurface)
         .overlay(
             Rectangle().frame(height: 1).foregroundColor(Color.speakitBorder),
@@ -1017,31 +993,31 @@ struct LiveTranscriptionView: View {
     // MARK: - Face-to-Face Session Setup Launcher
     private var faceToFaceSessionLauncher: some View {
         ScrollView {
-            VStack(spacing: 24) {
+            LazyVStack(spacing: 24) {
 
-                // ── Title ──────────────────────────────────────────────────
+                // Title
                 VStack(spacing: 4) {
                     Text("New Session")
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.speakitTitleSection)
                         .foregroundColor(Color.speakitTextPrimary)
-                    Text("Set up speakers before starting.")
-                        .font(.system(size: 13))
+                    Text("Set up speakers and languages before starting.")
+                        .font(.speakitSecondary)
                         .foregroundColor(Color.speakitTextSecondary)
                 }
                 .padding(.top, 8)
 
-                // ── Grouped Setup Card ─────────────────────────────────────
+                // Grouped Setup Card
                 VStack(spacing: 0) {
 
                     // Session Name row
                     rowContainer {
                         HStack(spacing: 8) {
                             Text("Session Name")
-                                .font(.system(size: 14, weight: .medium))
+                                .font(.speakitSecondary.weight(.medium))
                                 .foregroundColor(Color.speakitTextPrimary)
                             Spacer()
                             TextField("Optional name…", text: $sessionTitle)
-                                .font(.system(size: 13))
+                                .font(.speakitSecondary)
                                 .foregroundColor(Color.speakitTextSecondary)
                                 .multilineTextAlignment(.trailing)
                             
@@ -1050,9 +1026,10 @@ struct LiveTranscriptionView: View {
                                 sessionTitle = generateDefaultSessionName()
                             }) {
                                 Image(systemName: "dice")
-                                    .font(.system(size: 12, weight: .medium))
+                                    .font(.speakitSecondary.weight(.medium))
                                     .foregroundColor(Color.speakitTextTertiary)
-                                    .frame(width: 20, height: 20)
+                                    .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Generate random session name")
@@ -1061,64 +1038,23 @@ struct LiveTranscriptionView: View {
 
                     rowDivider
 
-                    // Speaker 1 row
-                    rowContainer {
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(Color.speakitPrimary)
-                                .frame(width: 8, height: 8)
+                    // Speaker 1 setup
+                    speakerSetupRow(
+                        label: "Speaker 1",
+                        name: $speaker1Name,
+                        side: .personA,
+                        accentColor: Color.speakitAccentText,
+                        languageCode: $personALang,
+                        gender: $speaker1Gender,
+                        voiceId: $speaker1VoiceId
+                    )
 
-                            HStack(spacing: 3) {
-                                TextField("Speaker 1", text: $speaker1Name)
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundColor(Color.speakitTextPrimary)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-
-                                Button(action: {
-                                    tempSpeakerName = speaker1Name
-                                    editingSpeaker = .personA
-                                    showRenameAlert = true
-                                }) {
-                                    Image(systemName: "pencil")
-                                        .font(.system(size: 10, weight: .medium))
-                                        .foregroundColor(Color.speakitTextTertiary)
-                                        .frame(width: 16, height: 16)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                            .frame(maxWidth: 80, alignment: .leading)
-
-                            Spacer(minLength: 2)
-
-                            // Voice filtration (Gender Dropdown & Voice Selector) beside the speaker to the right
-                            genderDropdownMenu(
-                                gender: $speaker1Gender,
-                                accentColor: Color.speakitPrimary,
-                                onChanged: {
-                                    ensureValidVoice(for: speaker1Gender, language: personALang, voiceId: &speaker1VoiceId)
-                                }
-                            )
-
-                            voiceDropdownMenu(
-                                selectedVoiceId: $speaker1VoiceId,
-                                gender: speaker1Gender,
-                                language: personALang,
-                                accentColor: Color.speakitPrimary
-                            )
-
-                            languagePicker(code: $personALang, accentColor: Color.speakitPrimary) {
-                                ensureValidVoice(for: speaker1Gender, language: personALang, voiceId: &speaker1VoiceId)
-                            }
-                        }
-                    }
-
-                    // Swap button — flush between the two speaker rows
+                    // Swap languages row
                     HStack {
                         Spacer()
                         Button(action: {
                             HapticManager.shared.selection()
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                            let performSwap = {
                                 swapRotation += 180
                                 let tmp = personALang
                                 personALang = personBLang
@@ -1126,78 +1062,49 @@ struct LiveTranscriptionView: View {
                                 ensureValidVoice(for: speaker1Gender, language: personALang, voiceId: &speaker1VoiceId)
                                 ensureValidVoice(for: speaker2Gender, language: personBLang, voiceId: &speaker2VoiceId)
                             }
+                            if reduceMotion {
+                                performSwap()
+                            } else {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                    performSwap()
+                                }
+                            }
                         }) {
-                            Image(systemName: "arrow.up.arrow.down")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(Color.speakitPrimary)
-                                .rotationEffect(.degrees(swapRotation))
+                            Label("Swap languages", systemImage: "arrow.up.arrow.down")
+                                .font(.speakitCaption.weight(.semibold))
+                                .foregroundColor(Color.speakitAccentText)
+                                .rotationEffect(reduceMotion ? .zero : .degrees(0))
+                                .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                                .padding(.horizontal, 12)
+                                .contentShape(Rectangle())
                         }
-                        .padding(.horizontal, SpeakITSpacing.screenMargin)
-                        .padding(.vertical, 2)
                         Spacer()
                     }
                     .background(Color.speakitCardSurface)
                     .overlay(Rectangle().frame(height: 0.4).foregroundColor(Color.speakitBorder), alignment: .top)
                     .overlay(Rectangle().frame(height: 0.4).foregroundColor(Color.speakitBorder), alignment: .bottom)
 
-                    // Speaker 2 row
-                    rowContainer {
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(Color.speakitSecondary)
-                                .frame(width: 8, height: 8)
-
-                            HStack(spacing: 3) {
-                                TextField("Speaker 2", text: $speaker2Name)
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundColor(Color.speakitTextPrimary)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-
-                                Button(action: {
-                                    tempSpeakerName = speaker2Name
-                                    editingSpeaker = .personB
-                                    showRenameAlert = true
-                                }) {
-                                    Image(systemName: "pencil")
-                                        .font(.system(size: 10, weight: .medium))
-                                        .foregroundColor(Color.speakitTextTertiary)
-                                        .frame(width: 16, height: 16)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                            .frame(maxWidth: 80, alignment: .leading)
-
-                            Spacer(minLength: 2)
-
-                            // Voice filtration (Gender Dropdown & Voice Selector) beside the speaker to the right
-                            genderDropdownMenu(
-                                gender: $speaker2Gender,
-                                accentColor: Color.speakitSecondary,
-                                onChanged: {
-                                    ensureValidVoice(for: speaker2Gender, language: personBLang, voiceId: &speaker2VoiceId)
-                                }
-                            )
-
-                            voiceDropdownMenu(
-                                selectedVoiceId: $speaker2VoiceId,
-                                gender: speaker2Gender,
-                                language: personBLang,
-                                accentColor: Color.speakitSecondary
-                            )
-
-                            languagePicker(code: $personBLang, accentColor: Color.speakitSecondary) {
-                                ensureValidVoice(for: speaker2Gender, language: personBLang, voiceId: &speaker2VoiceId)
-                            }
-                        }
-                    }
+                    // Speaker 2 setup
+                    speakerSetupRow(
+                        label: "Speaker 2",
+                        name: $speaker2Name,
+                        side: .personB,
+                        accentColor: Color.speakitSecondary,
+                        languageCode: $personBLang,
+                        gender: $speaker2Gender,
+                        voiceId: $speaker2VoiceId
+                    )
                 }
                 .background(Color.speakitCardSurface)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.speakitBorder, lineWidth: 0.5))
 
-                // ── Start CTA ──────────────────────────────────────────────
-                Button(action: {
+                // Start CTA
+                SpeakITButton(
+                    title: "Start Session",
+                    icon: "mic.fill",
+                    style: .primary
+                ) {
                     if let user = appState.currentUser, user.remainingCharacters <= 0 {
                         HapticManager.shared.warning()
                         appState.showPaywallSheet = true
@@ -1215,28 +1122,20 @@ struct LiveTranscriptionView: View {
                         }
                         isConversationSessionStarted = true
                     }
-                }) {
-                    Text("Start Session")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 46)
-                        .background(Color.speakitPrimary)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
 
-                // ── Previous Sessions Section ──────────────────────────────
+                // Previous Sessions Section
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("PREVIOUS SESSIONS")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(Color.speakitTextTertiary)
+                        Text("Previous Sessions")
+                            .font(.speakitCaption.weight(.semibold))
+                            .foregroundColor(Color.speakitTextSecondary)
                         
                         Spacer()
                         
                         if isLoadingPreviousSessions {
                             ProgressView()
-                                .scaleEffect(0.7)
+                                .scaleEffect(0.8)
                         } else {
                             Button(action: {
                                 Task {
@@ -1244,37 +1143,61 @@ struct LiveTranscriptionView: View {
                                 }
                             }) {
                                 Image(systemName: "arrow.clockwise")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(Color.speakitTextTertiary)
+                                    .font(.speakitCaption.weight(.semibold))
+                                    .foregroundColor(Color.speakitTextSecondary)
+                                    .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("Refresh previous sessions")
                         }
                     }
-                    .padding(.top, 8)
+                    .padding(.top, 4)
                     
-                    if previousLiveSessions.isEmpty && !isLoadingPreviousSessions {
+                    if let prevErr = previousSessionsError {
+                        HStack(spacing: 10) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundColor(Color.speakitWarning)
+                            Text(prevErr)
+                                .font(.speakitCaption)
+                                .foregroundColor(Color.speakitTextSecondary)
+                            Spacer()
+                            Button("Retry") {
+                                Task { await fetchPreviousLiveSessions() }
+                            }
+                            .font(.speakitCaption.weight(.bold))
+                            .foregroundColor(Color.speakitAccentText)
+                            .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                        }
+                        .padding(12)
+                        .background(Color.speakitCardSurface)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.speakitBorder, lineWidth: 0.5))
+                    } else if previousLiveSessions.isEmpty && !isLoadingPreviousSessions {
                         HStack {
                             Spacer()
                             VStack(spacing: 6) {
                                 Image(systemName: "bubble.left.and.bubble.right")
-                                    .font(.system(size: 24))
-                                    .foregroundColor(Color.speakitTextTertiary.opacity(0.6))
-                                Text("No previous sessions found")
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(.speakitTitleSection)
+                                    .foregroundColor(Color.speakitTextTertiary)
+                                    .accessibilityHidden(true)
+                                Text("No previous sessions")
+                                    .font(.speakitSecondary.weight(.medium))
                                     .foregroundColor(Color.speakitTextSecondary)
-                                Text("Completed conversations will appear here so you can continue them anytime.")
-                                    .font(.system(size: 11))
+                                Text("Completed conversations appear here so you can continue them anytime.")
+                                    .font(.speakitCaption)
                                     .foregroundColor(Color.speakitTextTertiary)
                                     .multilineTextAlignment(.center)
                             }
                             .padding(.vertical, 20)
+                            .padding(.horizontal, 12)
                             Spacer()
                         }
                         .background(Color.speakitCardSurface)
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.speakitBorder, lineWidth: 0.5))
                     } else {
-                        VStack(spacing: 8) {
+                        LazyVStack(spacing: 8) {
                             ForEach(previousLiveSessions) { item in
                                 Button(action: {
                                     HapticManager.shared.selection()
@@ -1286,45 +1209,45 @@ struct LiveTranscriptionView: View {
                                                 .fill(Color.speakitBadgeBackground)
                                                 .frame(width: 38, height: 38)
                                             Image(systemName: "bubble.left.and.bubble.right.fill")
-                                                .font(.system(size: 13, weight: .bold))
-                                                .foregroundColor(Color.speakitPrimary)
+                                                .font(.speakitSecondary.weight(.bold))
+                                                .foregroundColor(Color.speakitAccentText)
                                         }
+                                        .accessibilityHidden(true)
                                         
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(item.liveChatTitle)
-                                                .font(.system(size: 14, weight: .semibold))
+                                                .font(.speakitSecondary.weight(.semibold))
                                                 .foregroundColor(Color.speakitTextPrimary)
                                                 .lineLimit(1)
                                             
                                             HStack(spacing: 6) {
                                                 Text("\(item.liveChatTurnCount) \(item.liveChatTurnCount == 1 ? "turn" : "turns")")
-                                                    .font(.system(size: 11, weight: .medium))
+                                                    .font(.speakitCaption.weight(.medium))
                                                     .foregroundColor(Color.speakitTextSecondary)
                                                 Text("•")
-                                                    .font(.system(size: 10))
+                                                    .font(.speakitCaptionSmall)
                                                     .foregroundColor(Color.speakitTextTertiary)
                                                 Text(item.formattedDateAndTime)
-                                                    .font(.system(size: 11))
+                                                    .font(.speakitCaption)
                                                     .foregroundColor(Color.speakitTextTertiary)
                                             }
                                         }
                                         
                                         Spacer()
                                         
-                                        // "Continue" pill action
                                         HStack(spacing: 4) {
                                             Text("Continue")
-                                                .font(.system(size: 11, weight: .semibold))
                                             Image(systemName: "arrow.right")
-                                                .font(.system(size: 9, weight: .bold))
                                         }
-                                        .foregroundColor(Color.speakitPrimary)
+                                        .font(.speakitCaption.weight(.semibold))
+                                        .foregroundColor(Color.speakitAccentText)
                                         .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
+                                        .padding(.vertical, 6)
                                         .background(Color.speakitBadgeBackground)
                                         .clipShape(Capsule())
                                     }
                                     .padding(12)
+                                    .frame(minHeight: SpeakITSpacing.minTouchTarget)
                                     .background(Color.speakitCardSurface)
                                     .clipShape(RoundedRectangle(cornerRadius: 14))
                                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.speakitBorder, lineWidth: 0.5))
@@ -1345,7 +1268,64 @@ struct LiveTranscriptionView: View {
 
     // MARK: - Launcher Helpers
 
-    /// A settings-style row container with standard horizontal padding and height.
+    @ViewBuilder
+    private func speakerSetupRow(
+        label: String,
+        name: Binding<String>,
+        side: SpeakerSide,
+        accentColor: Color,
+        languageCode: Binding<String>,
+        gender: Binding<SpeakerGender>,
+        voiceId: Binding<String?>
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "person.wave.2.fill")
+                    .font(.speakitCaption)
+                    .foregroundColor(accentColor)
+                    .accessibilityHidden(true)
+
+                TextField(label, text: name)
+                    .font(.speakitHeadline)
+                    .foregroundColor(Color.speakitTextPrimary)
+
+                Button(action: {
+                    tempSpeakerName = name.wrappedValue
+                    editingSpeaker = side
+                    showRenameAlert = true
+                }) {
+                    Image(systemName: "pencil")
+                        .font(.speakitCaption.weight(.medium))
+                        .foregroundColor(Color.speakitTextTertiary)
+                        .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Rename \(label)")
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    languagePicker(code: languageCode, accentColor: accentColor) {
+                        ensureValidVoice(for: gender.wrappedValue, language: languageCode.wrappedValue, voiceId: &voiceId.wrappedValue)
+                    }
+                    genderDropdownMenu(gender: gender, accentColor: accentColor) {
+                        ensureValidVoice(for: gender.wrappedValue, language: languageCode.wrappedValue, voiceId: &voiceId.wrappedValue)
+                    }
+                    voiceDropdownMenu(
+                        selectedVoiceId: voiceId,
+                        gender: gender.wrappedValue,
+                        language: languageCode.wrappedValue,
+                        accentColor: accentColor
+                    )
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Color.speakitCardSurface)
+    }
+
     @ViewBuilder
     private func rowContainer<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
@@ -1360,71 +1340,42 @@ struct LiveTranscriptionView: View {
             .background(Color.speakitBorder)
     }
 
-    /// Compact language display name (e.g. "Eng...", "Hin...", "Tam...", "Odia", "Auto")
-    /// If length is increasing (> 4 chars), shows first 3 letters followed by "..."
-    /// to guarantee the pill stays on one single line beside the gender and voice selectors.
-    private func compactLanguageName(for code: String) -> String {
-        guard let item = availableLanguages.first(where: { $0.code == code }) else {
-            return code
-        }
-        let name = item.name
-        if name.lowercased().hasPrefix("auto") {
-            return "Auto"
-        }
-        if name.count <= 4 {
-            return name
-        }
-        return "\(name.prefix(3))..."
-    }
-
-    /// Compact language picker pill — tinted with speaker accent colour.
     @ViewBuilder
     private func languagePicker(code: Binding<String>, accentColor: Color, onChanged: (() -> Void)? = nil) -> some View {
-        SpeakITDropdownContainer {
-            HStack(spacing: 3) {
-                Text(compactLanguageName(for: code.wrappedValue))
-                    .font(.system(size: 11, weight: .medium))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 7, weight: .bold))
-            }
-            .foregroundColor(accentColor)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 5)
-            .background(accentColor.opacity(0.12))
-            .clipShape(Capsule())
-        } content: { isPresented in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(availableLanguages, id: \.code) { item in
-                        SpeakITDropdownOptionRow(
-                            title: item.name,
-                            icon: "globe",
-                            isSelected: code.wrappedValue == item.code,
-                            accentColor: accentColor
-                        ) {
-                            code.wrappedValue = item.code
-                            onChanged?()
-                            isPresented.wrappedValue = false
-                        }
-
-                        if item.code != availableLanguages.last?.code {
-                            Divider()
-                                .padding(.horizontal, 10)
-                                .opacity(0.3)
-                        }
+        let langName = availableLanguages.first(where: { $0.code == code.wrappedValue })?.name ?? code.wrappedValue
+        Menu {
+            ForEach(availableLanguages, id: \.code) { item in
+                Button(action: {
+                    HapticManager.shared.selection()
+                    code.wrappedValue = item.code
+                    onChanged?()
+                }) {
+                    if code.wrappedValue == item.code {
+                        Label(item.name, systemImage: "checkmark")
+                    } else {
+                        Text(item.name)
                     }
                 }
-                .padding(.vertical, 4)
             }
-            .frame(minWidth: 170)
-            .frame(maxHeight: 300)
-            .background(Color.speakitCardSurface)
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "globe")
+                Text(langName)
+                    .lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.speakitCaptionSmall)
+            }
+            .font(.speakitCaption.weight(.medium))
+            .foregroundColor(accentColor)
+            .padding(.horizontal, 12)
+            .frame(minHeight: SpeakITSpacing.minTouchTarget)
+            .background(accentColor.opacity(0.12))
+            .clipShape(Capsule())
         }
+        .accessibilityLabel("Language: \(langName)")
     }
     
-    // MARK: - Voice & Gender Filtration Helpers (Matches Translate Page Concept)
+    // MARK: - Voice & Gender Filtration Helpers
     
     private func ensureValidVoice(for gender: SpeakerGender, language: String, voiceId: inout String?) {
         guard let id = voiceId, id != "auto" else { return }
@@ -1434,40 +1385,43 @@ struct LiveTranscriptionView: View {
         }
     }
 
-    /// Compact Gender dropdown menu (♀ Female / ♂ Male) with selection checkmark strictly on the RIGHT
     @ViewBuilder
     private func genderDropdownMenu(
         gender: Binding<SpeakerGender>,
         accentColor: Color,
         onChanged: (() -> Void)? = nil
     ) -> some View {
-        SpeakITDropdownMenu(
-            selection: gender,
-            options: SpeakerGender.allCases,
-            title: { g in "\(g == .female ? "♀" : "♂") \(g.rawValue)" },
-            accentColor: accentColor,
-            minWidth: 140,
-            onSelected: { _ in onChanged?() }
-        ) {
-            HStack(spacing: 3) {
-                Text(gender.wrappedValue == .female ? "♀" : "♂")
-                    .font(.system(size: 10, weight: .bold))
+        Menu {
+            ForEach(SpeakerGender.allCases) { option in
+                Button(action: {
+                    HapticManager.shared.selection()
+                    gender.wrappedValue = option
+                    onChanged?()
+                }) {
+                    if gender.wrappedValue == option {
+                        Label(option.rawValue, systemImage: "checkmark")
+                    } else {
+                        Text(option.rawValue)
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
                 Text(gender.wrappedValue.rawValue)
-                    .font(.system(size: 11, weight: .medium))
                     .lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 7, weight: .bold))
+                    .font(.speakitCaptionSmall)
             }
+            .font(.speakitCaption.weight(.medium))
             .foregroundColor(accentColor)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 5)
+            .padding(.horizontal, 12)
+            .frame(minHeight: SpeakITSpacing.minTouchTarget)
             .background(accentColor.opacity(0.12))
             .clipShape(Capsule())
         }
+        .accessibilityLabel("Voice gender: \(gender.wrappedValue.rawValue)")
     }
 
-    /// Voice dropdown menu filtered by the selected speaker gender with checkmark strictly on the RIGHT
-    /// Implements matching voices + all available voices matching the Translate Page design
     @ViewBuilder
     private func voiceDropdownMenu(
         selectedVoiceId: Binding<String?>,
@@ -1484,145 +1438,88 @@ struct LiveTranscriptionView: View {
         let displayName: String = {
             if let id = selectedVoiceId.wrappedValue, id != "auto",
                let matched = (matchingVoices + otherVoices).first(where: { $0.identifier == id }) {
-                let clean = matched.name.components(separatedBy: " (").first ?? matched.name
-                if clean.count > 5 {
-                    return "\(clean.prefix(4))..."
-                }
-                return clean
+                return matched.name.components(separatedBy: " (").first ?? matched.name
             }
-            return "Auto"
+            return "Auto Voice"
         }()
 
-        SpeakITDropdownContainer {
-            HStack(spacing: 3) {
-                Image(systemName: "waveform")
-                    .font(.system(size: 9, weight: .semibold))
-                Text(displayName)
-                    .font(.system(size: 11, weight: .medium))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 7, weight: .bold))
+        Menu {
+            Button(action: {
+                HapticManager.shared.selection()
+                selectedVoiceId.wrappedValue = nil
+            }) {
+                if currentId == "auto" {
+                    Label("Auto (\(gender.rawValue))", systemImage: "checkmark")
+                } else {
+                    Text("Auto (\(gender.rawValue))")
+                }
             }
+
+            if !matchingVoices.isEmpty {
+                Section("Matching Voices (\(langName))") {
+                    ForEach(matchingVoices, id: \.identifier) { voice in
+                        Button(action: {
+                            HapticManager.shared.selection()
+                            selectedVoiceId.wrappedValue = voice.identifier
+                        }) {
+                            let label = "\(voice.name) — \(LocalSpeechSpeaker.voiceSubtitle(for: voice))"
+                            if currentId == voice.identifier {
+                                Label(label, systemImage: "checkmark")
+                            } else {
+                                Text(label)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if !otherVoices.isEmpty {
+                Section(matchingVoices.isEmpty ? "Available Voices (\(gender.rawValue))" : "Other Available Voices") {
+                    ForEach(otherVoices, id: \.identifier) { voice in
+                        Button(action: {
+                            HapticManager.shared.selection()
+                            selectedVoiceId.wrappedValue = voice.identifier
+                        }) {
+                            let label = "\(voice.name) — \(LocalSpeechSpeaker.voiceSubtitle(for: voice))"
+                            if currentId == voice.identifier {
+                                Label(label, systemImage: "checkmark")
+                            } else {
+                                Text(label)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Divider()
+
+            Button(action: {
+                HapticManager.shared.light()
+                LocalSpeechSpeaker.shared.testVoice(
+                    languageCode: language,
+                    gender: gender,
+                    voiceIdentifier: selectedVoiceId.wrappedValue
+                )
+            }) {
+                Label("Preview Voice", systemImage: "play.circle.fill")
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "waveform")
+                Text(displayName)
+                    .lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.speakitCaptionSmall)
+            }
+            .font(.speakitCaption.weight(.medium))
             .foregroundColor(Color.speakitTextPrimary)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 5)
+            .padding(.horizontal, 12)
+            .frame(minHeight: SpeakITSpacing.minTouchTarget)
             .background(Color.speakitBadgeBackground)
             .clipShape(Capsule())
             .overlay(Capsule().stroke(Color.speakitBorder, lineWidth: 0.5))
-        } content: { isPresented in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    SpeakITDropdownOptionRow(
-                        title: "Auto (\(gender.rawValue))",
-                        subtitle: "Default system voice",
-                        icon: "sparkles",
-                        isSelected: currentId == "auto",
-                        accentColor: accentColor
-                    ) {
-                        selectedVoiceId.wrappedValue = nil
-                        isPresented.wrappedValue = false
-                    }
-
-                    // Matching Voices (for selected language & gender)
-                    if !matchingVoices.isEmpty {
-                        Divider()
-                            .padding(.horizontal, 10)
-                            .opacity(0.4)
-
-                        Text("Matching Voices (\(langName))")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(Color.speakitTextTertiary)
-                            .padding(.horizontal, 14)
-                            .padding(.top, 6)
-                            .padding(.bottom, 2)
-
-                        ForEach(matchingVoices, id: \.identifier) { voice in
-                            SpeakITDropdownOptionRow(
-                                title: voice.name,
-                                subtitle: LocalSpeechSpeaker.voiceSubtitle(for: voice),
-                                icon: "waveform",
-                                isSelected: currentId == voice.identifier,
-                                accentColor: accentColor
-                            ) {
-                                selectedVoiceId.wrappedValue = voice.identifier
-                                isPresented.wrappedValue = false
-                            }
-
-                            if voice.identifier != matchingVoices.last?.identifier {
-                                Divider()
-                                    .padding(.horizontal, 10)
-                                    .opacity(0.3)
-                            }
-                        }
-                    }
-
-                    // All Available Voices (matching gender)
-                    if !otherVoices.isEmpty {
-                        Divider()
-                            .padding(.horizontal, 10)
-                            .opacity(0.4)
-
-                        Text(matchingVoices.isEmpty ? "Available Voices (\(gender.rawValue))" : "Other Available Voices")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(Color.speakitTextTertiary)
-                            .padding(.horizontal, 14)
-                            .padding(.top, 6)
-                            .padding(.bottom, 2)
-
-                        ForEach(otherVoices, id: \.identifier) { voice in
-                            SpeakITDropdownOptionRow(
-                                title: voice.name,
-                                subtitle: LocalSpeechSpeaker.voiceSubtitle(for: voice),
-                                icon: "waveform",
-                                isSelected: currentId == voice.identifier,
-                                accentColor: accentColor
-                            ) {
-                                selectedVoiceId.wrappedValue = voice.identifier
-                                isPresented.wrappedValue = false
-                            }
-
-                            if voice.identifier != otherVoices.last?.identifier {
-                                Divider()
-                                    .padding(.horizontal, 10)
-                                    .opacity(0.3)
-                            }
-                        }
-                    }
-
-                    Divider()
-                        .padding(.horizontal, 10)
-                        .opacity(0.5)
-
-                    Button(action: {
-                        HapticManager.shared.light()
-                        LocalSpeechSpeaker.shared.testVoice(
-                            languageCode: language,
-                            gender: gender,
-                            voiceIdentifier: selectedVoiceId.wrappedValue
-                        )
-                    }) {
-                        HStack(spacing: 8) {
-                            Image(systemName: "play.circle.fill")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(accentColor)
-                            Text("Preview Voice")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(accentColor)
-                            Spacer()
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.vertical, 4)
-            }
-            .frame(minWidth: 220)
-            .frame(maxHeight: 320)
-            .background(Color.speakitCardSurface)
         }
+        .accessibilityLabel("Speaker voice: \(displayName)")
     }
 
     // MARK: - Active Conversation Dialogue View
@@ -1633,7 +1530,7 @@ struct LiveTranscriptionView: View {
             // Conversation Dialogue Scroll
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(spacing: 14) {
+                    LazyVStack(spacing: 14) {
                         ForEach(conversationHistory) { bubble in
                             conversationTurnCard(bubble)
                         }
@@ -1645,15 +1542,16 @@ struct LiveTranscriptionView: View {
                                 if !isSpeakerA { Spacer(minLength: 24) }
                                 VStack(alignment: isSpeakerA ? .leading : .trailing, spacing: 6) {
                                     HStack(spacing: 6) {
-                                        Circle()
-                                            .fill(Color.red)
-                                            .frame(width: 8, height: 8)
-                                        Text("\(isSpeakerA ? speaker1Name : speaker2Name) is speaking...")
-                                            .font(.system(size: 11, weight: .bold))
-                                            .foregroundColor(isSpeakerA ? Color.speakitPrimary : Color.speakitSecondary)
+                                        Image(systemName: "record.circle.fill")
+                                            .font(.speakitCaptionSmall)
+                                            .foregroundColor(Color.speakitDestructive)
+                                            .accessibilityHidden(true)
+                                        Text("\(isSpeakerA ? speaker1Name : speaker2Name) is speaking…")
+                                            .font(.speakitCaptionSmall.weight(.bold))
+                                            .foregroundColor(isSpeakerA ? Color.speakitAccentText : Color.speakitSecondary)
                                     }
-                                    Text(liveSpeech.isEmpty ? "Listening for speech..." : liveSpeech)
-                                        .font(.system(size: 15))
+                                    Text(liveSpeech.isEmpty ? "Listening for speech…" : liveSpeech)
+                                        .font(.speakitBody)
                                         .foregroundColor(liveSpeech.isEmpty ? Color.speakitTextTertiary : Color.speakitTextPrimary)
                                         .italic()
                                 }
@@ -1678,11 +1576,19 @@ struct LiveTranscriptionView: View {
                 }
                 .onChange(of: conversationHistory.count) { _, _ in
                     if let last = conversationHistory.last {
-                        withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+                        if reduceMotion {
+                            proxy.scrollTo(last.id, anchor: .bottom)
+                        } else {
+                            withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+                        }
                     }
                 }
                 .onChange(of: liveService.fullTranscriptText) { _, _ in
-                    withAnimation { proxy.scrollTo("conv-active-turn", anchor: .bottom) }
+                    if reduceMotion {
+                        proxy.scrollTo("conv-active-turn", anchor: .bottom)
+                    } else {
+                        withAnimation { proxy.scrollTo("conv-active-turn", anchor: .bottom) }
+                    }
                 }
             }
             
@@ -1693,14 +1599,12 @@ struct LiveTranscriptionView: View {
     
     private func conversationTurnCard(_ bubble: ConversationBubble) -> some View {
         let isSpeakerA = bubble.speakerSide == .personA
-        let bubbleColor: Color = isSpeakerA ? Color.speakitPrimary : Color.speakitSecondary
+        let bubbleColor: Color = isSpeakerA ? Color.speakitAccentText : Color.speakitSecondary
         let bubbleBg: Color = isSpeakerA
             ? Color.speakitBadgeBackground
             : Color.speakitCard
         let targetLangName = availableLanguages.first(where: { $0.code == bubble.targetLanguage })?.name ?? bubble.targetLanguage
 
-        // Bubble corner radii: pointed corner on the speaker's side (iMessage style)
-        // A = left → bottom-left corner is sharp; B = right → bottom-right corner is sharp
         let tl: CGFloat = isSpeakerA ? 4  : 18
         let tr: CGFloat = isSpeakerA ? 18 : 4
         let bl: CGFloat = 18
@@ -1708,10 +1612,9 @@ struct LiveTranscriptionView: View {
 
         return HStack(alignment: .bottom, spacing: 8) {
             if isSpeakerA {
-                // Avatar — left side
                 avatarCircle(initial: String(bubble.speakerName.prefix(1)), color: bubbleColor)
             } else {
-                Spacer(minLength: 44) // push B bubbles to the right
+                Spacer(minLength: 44)
             }
 
             VStack(alignment: isSpeakerA ? .leading : .trailing, spacing: 4) {
@@ -1719,39 +1622,51 @@ struct LiveTranscriptionView: View {
                 HStack(spacing: 6) {
                     if !isSpeakerA { Spacer() }
                     Text(bubble.speakerName)
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.speakitCaptionSmall.weight(.bold))
                         .foregroundColor(bubbleColor)
                     Text("·")
                         .foregroundColor(Color.speakitTextTertiary)
-                        .font(.system(size: 10))
+                        .font(.speakitCaptionSmall)
                     Text(bubble.timestamp, style: .time)
-                        .font(.system(size: 10))
+                        .font(.speakitCaptionSmall)
                         .foregroundColor(Color.speakitTextTertiary)
                     if isSpeakerA { Spacer() }
                 }
 
                 // Bubble body
                 VStack(alignment: isSpeakerA ? .leading : .trailing, spacing: 6) {
-                    // Original text (dimmer — what was actually said)
                     Text(bubble.originalText)
-                        .font(.system(size: 14))
-                        .foregroundColor(Color.speakitTextPrimary.opacity(0.75))
+                        .font(.speakitSecondary)
+                        .foregroundColor(Color.speakitTextPrimary.opacity(0.85))
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
 
-                    // Translation divider + translated text
                     if bubble.isTranslating {
                         HStack(spacing: 5) {
                             ProgressView()
-                                .scaleEffect(0.65)
+                                .scaleEffect(0.7)
                                 .tint(bubbleColor)
                             Text("Translating to \(targetLangName)…")
-                                .font(.system(size: 12))
+                                .font(.speakitCaption)
                                 .foregroundColor(Color.speakitTextTertiary)
                                 .italic()
                         }
+                    } else if let err = bubble.translationError {
+                        Rectangle()
+                            .fill(Color.speakitDestructive.opacity(0.25))
+                            .frame(height: 1)
+                        HStack(spacing: 8) {
+                            Text(err)
+                                .font(.speakitCaption)
+                                .foregroundColor(Color.speakitDestructive)
+                            Button("Retry") {
+                                retryBubbleTranslation(bubble)
+                            }
+                            .font(.speakitCaption.weight(.bold))
+                            .foregroundColor(Color.speakitAccentText)
+                            .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                        }
                     } else if !bubble.translatedText.isEmpty && bubble.translatedText != bubble.originalText {
-                        // Divider line
                         Rectangle()
                             .fill(bubbleColor.opacity(0.25))
                             .frame(height: 1)
@@ -1759,18 +1674,16 @@ struct LiveTranscriptionView: View {
                         HStack(alignment: .top, spacing: 6) {
                             if !isSpeakerA { Spacer() }
                             VStack(alignment: isSpeakerA ? .leading : .trailing, spacing: 2) {
-                                // Language pill
                                 HStack(spacing: 3) {
                                     Image(systemName: "arrow.right.circle.fill")
-                                        .font(.system(size: 9, weight: .bold))
+                                        .font(.speakitCaptionSmall.weight(.bold))
                                     Text(targetLangName)
-                                        .font(.system(size: 10, weight: .bold))
+                                        .font(.speakitCaptionSmall.weight(.bold))
                                 }
                                 .foregroundColor(bubbleColor)
 
-                                // Translated text — prominent
                                 Text(bubble.translatedText)
-                                    .font(.system(size: 15, weight: .semibold))
+                                    .font(.speakitBody.weight(.semibold))
                                     .foregroundColor(Color.speakitTextPrimary)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .textSelection(.enabled)
@@ -1789,14 +1702,14 @@ struct LiveTranscriptionView: View {
                                 )
                             }) {
                                 Image(systemName: "speaker.wave.2.fill")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(.speakitCaption.weight(.semibold))
                                     .foregroundColor(bubbleColor)
-                                    .frame(width: 30, height: 30)
+                                    .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
                                     .background(bubbleColor.opacity(0.15))
                                     .clipShape(Circle())
                             }
                             .buttonStyle(.plain)
-                            .padding(.top, 2)
+                            .accessibilityLabel("Play translation")
                         }
                     }
                 }
@@ -1811,122 +1724,105 @@ struct LiveTranscriptionView: View {
                         .stroke(bubbleColor.opacity(0.2), lineWidth: 1)
                 )
             }
-            .frame(maxWidth: UIScreen.main.bounds.width * 0.76, alignment: isSpeakerA ? .leading : .trailing)
 
             if !isSpeakerA {
-                // Avatar — right side
                 avatarCircle(initial: String(bubble.speakerName.prefix(1)), color: bubbleColor)
             } else {
                 Spacer(minLength: 44)
             }
         }
         .id(bubble.id)
-        .transition(.asymmetric(
+        .transition(reduceMotion ? .opacity : .asymmetric(
             insertion: .move(edge: isSpeakerA ? .leading : .trailing).combined(with: .opacity),
             removal: .opacity
         ))
     }
 
-    /// Small avatar circle showing the speaker's initial letter.
     private func avatarCircle(initial: String, color: Color) -> some View {
         ZStack {
             Circle()
                 .fill(color.opacity(0.18))
                 .frame(width: 32, height: 32)
             Text(initial.uppercased())
-                .font(.system(size: 14, weight: .bold))
+                .font(.speakitSecondary.weight(.bold))
                 .foregroundColor(color)
         }
+        .accessibilityHidden(true)
     }
 
     // MARK: - Face-to-Face Minimal Animated Mic Button
 
     private struct FaceToFaceMicButton: View {
         let side: SpeakerSide
+        let speakerLabel: String
         let accentColor: Color
         let isActive: Bool
         let action: () -> Void
 
         @State private var isPulsing: Bool = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
             Button(action: {
                 action()
             }) {
                 ZStack {
-                    // Minimal Voice Recorder Ambient Aura (iOS premium breathing ring)
-                    if isActive {
+                    if isActive && !reduceMotion {
                         Circle()
-                            .stroke(Color.red.opacity(isPulsing ? 0.2 : 0.55), lineWidth: 2.5)
+                            .stroke(Color.speakitDestructive.opacity(isPulsing ? 0.2 : 0.55), lineWidth: 2.5)
                             .frame(width: 76, height: 76)
                             .scaleEffect(isPulsing ? 1.16 : 0.98)
 
                         Circle()
-                            .fill(Color.red.opacity(isPulsing ? 0.1 : 0.2))
+                            .fill(Color.speakitDestructive.opacity(isPulsing ? 0.1 : 0.2))
                             .frame(width: 70, height: 70)
                             .scaleEffect(isPulsing ? 1.08 : 0.96)
                     }
 
-                    // Main Mic Circle
                     Circle()
-                        .fill(
-                            isActive
-                                ? LinearGradient(
-                                    colors: [Color.red, Color(hex: "DC2626")],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                                : LinearGradient(
-                                    colors: [accentColor, accentColor.opacity(0.88)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                        )
+                        .fill(isActive ? Color.speakitDestructive : accentColor)
                         .frame(width: 62, height: 62)
-                        .shadow(
-                            color: (isActive ? Color.red : accentColor).opacity(0.35),
-                            radius: isActive ? 10 : 6,
-                            y: 3
-                        )
 
-                    // Voice Recorder Icon / Minimal Waveform
                     if isActive {
-                        // Minimal 3-bar voice recorder waveform
-                        HStack(spacing: 3.5) {
-                            RoundedRectangle(cornerRadius: 2)
+                        if reduceMotion {
+                            RoundedRectangle(cornerRadius: 4)
                                 .fill(.white)
-                                .frame(width: 3.5, height: isPulsing ? 20 : 8)
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(.white)
-                                .frame(width: 3.5, height: isPulsing ? 10 : 24)
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(.white)
-                                .frame(width: 3.5, height: isPulsing ? 22 : 12)
+                                .frame(width: 20, height: 20)
+                        } else {
+                            HStack(spacing: 3.5) {
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(.white)
+                                    .frame(width: 3.5, height: isPulsing ? 20 : 8)
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(.white)
+                                    .frame(width: 3.5, height: isPulsing ? 10 : 24)
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(.white)
+                                    .frame(width: 3.5, height: isPulsing ? 22 : 12)
+                            }
+                            .frame(height: 26)
                         }
-                        .frame(height: 26)
                     } else {
                         Image(systemName: "mic.fill")
-                            .font(.system(size: 24, weight: .semibold))
+                            .font(.speakitTitleSection)
                             .foregroundColor(.white)
                     }
                 }
                 .frame(width: 82, height: 82)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isActive ? "Stop Recording" : "Record \(side == .personA ? "Speaker 1" : "Speaker 2")")
+            .accessibilityLabel(isActive ? "Stop recording \(speakerLabel)" : "Record \(speakerLabel)")
             .onChange(of: isActive) { _, active in
-                if active {
+                if active && !reduceMotion {
                     withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) {
                         isPulsing = true
                     }
                 } else {
-                    withAnimation(.easeInOut(duration: 0.25)) {
-                        isPulsing = false
-                    }
+                    isPulsing = false
                 }
             }
             .onAppear {
-                if isActive {
+                if isActive && !reduceMotion {
                     withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) {
                         isPulsing = true
                     }
@@ -1941,6 +1837,7 @@ struct LiveTranscriptionView: View {
             HStack(spacing: 8) {
                 FaceToFaceMicButton(
                     side: .personA,
+                    speakerLabel: speaker1Name,
                     accentColor: Color.speakitPrimary,
                     isActive: liveService.isRecording && activeSpeaker == .personA
                 ) {
@@ -1948,12 +1845,12 @@ struct LiveTranscriptionView: View {
                 }
                 .frame(maxWidth: .infinity)
 
-                // Spacer matching center swap button width (32pt) to maintain identical vertical center axis
                 Color.clear
-                    .frame(width: 32, height: 1)
+                    .frame(width: 44, height: 1)
 
                 FaceToFaceMicButton(
                     side: .personB,
+                    speakerLabel: speaker2Name,
                     accentColor: Color.speakitSecondary,
                     isActive: liveService.isRecording && activeSpeaker == .personB
                 ) {
@@ -1962,73 +1859,65 @@ struct LiveTranscriptionView: View {
                 .frame(maxWidth: .infinity)
             }
 
-            // Row 2: Speaker Names & Languages with Swap Button at the Middle Height of Speaker & Language
+            // Row 2: Speaker Names & Languages with Swap Button
             HStack(alignment: .center, spacing: 8) {
-                // Speaker 1: Name + Language + Voice/Gender filtration
-                VStack(spacing: 6) {
+                VStack(spacing: 4) {
                     Button(action: {
                         tempSpeakerName = speaker1Name
                         editingSpeaker = .personA
                         showRenameAlert = true
                     }) {
                         Text(speaker1Name)
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundColor(Color.speakitPrimary)
+                            .font(.speakitCaption.weight(.bold))
+                            .foregroundColor(Color.speakitAccentText)
                             .lineLimit(1)
-                            .frame(height: 18)
+                            .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Rename \(speaker1Name)")
 
-                    SpeakITDropdownContainer {
+                    Menu {
+                        ForEach(availableLanguages, id: \.code) { item in
+                            Button(action: {
+                                HapticManager.shared.selection()
+                                personALang = item.code
+                                ensureValidVoice(for: speaker1Gender, language: personALang, voiceId: &speaker1VoiceId)
+                            }) {
+                                if personALang == item.code {
+                                    Label(item.name, systemImage: "checkmark")
+                                } else {
+                                    Text(item.name)
+                                }
+                            }
+                        }
+                    } label: {
                         HStack(spacing: 4) {
                             Text(availableLanguages.first(where: { $0.code == personALang })?.name ?? "Hindi")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.speakitCaptionSmall.weight(.semibold))
                                 .foregroundColor(Color.speakitTextPrimary)
                                 .lineLimit(1)
                             Image(systemName: "chevron.down")
-                                .font(.system(size: 8, weight: .bold))
+                                .font(.speakitCaptionSmall.weight(.bold))
                                 .foregroundColor(Color.speakitTextSecondary)
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
                         .background(Color.speakitBadgeBackground)
                         .clipShape(Capsule())
                         .overlay(
                             Capsule().stroke(Color.speakitBorder.opacity(0.6), lineWidth: 0.5)
                         )
-                    } content: { isPresented in
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 0) {
-                                ForEach(availableLanguages, id: \.code) { item in
-                                    SpeakITDropdownOptionRow(
-                                        title: item.name,
-                                        icon: "globe",
-                                        isSelected: personALang == item.code,
-                                        accentColor: Color.speakitPrimary
-                                    ) {
-                                        personALang = item.code
-                                        ensureValidVoice(for: speaker1Gender, language: personALang, voiceId: &speaker1VoiceId)
-                                        isPresented.wrappedValue = false
-                                    }
-                                    if item.code != availableLanguages.last?.code {
-                                        Divider().padding(.horizontal, 10).opacity(0.3)
-                                    }
-                                }
-                            }
-                            .padding(.vertical, 4)
-                        }
-                        .frame(minWidth: 170)
-                        .frame(maxHeight: 300)
-                        .background(Color.speakitCardSurface)
                     }
                     .disabled(liveService.isRecording)
+                    .accessibilityLabel("\(speaker1Name) language: \(availableLanguages.first(where: { $0.code == personALang })?.name ?? personALang)")
                 }
                 .frame(maxWidth: .infinity)
 
-                // Center Interactive Language Swap Button (centered at the middle height of Speaker Name + Language)
+                // Center Language Swap Button
                 Button(action: {
                     HapticManager.shared.medium()
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.72)) {
+                    let performSwap = {
                         swapRotation += 180
                         let tempLang = personALang
                         personALang = personBLang
@@ -2036,81 +1925,79 @@ struct LiveTranscriptionView: View {
                         ensureValidVoice(for: speaker1Gender, language: personALang, voiceId: &speaker1VoiceId)
                         ensureValidVoice(for: speaker2Gender, language: personBLang, voiceId: &speaker2VoiceId)
                     }
+                    if reduceMotion {
+                        performSwap()
+                    } else {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.72)) {
+                            performSwap()
+                        }
+                    }
                 }) {
                     ZStack {
                         Circle()
                             .fill(Color.speakitCardSurface)
-                            .frame(width: 32, height: 32)
+                            .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
                             .overlay(Circle().stroke(Color.speakitBorder, lineWidth: 1))
-                            .shadow(color: Color.black.opacity(0.04), radius: 2, y: 1)
 
                         Image(systemName: "arrow.left.arrow.right")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(Color.speakitPrimary)
-                            .rotationEffect(.degrees(swapRotation))
+                            .font(.speakitCaption.weight(.bold))
+                            .foregroundColor(Color.speakitAccentText)
+                            .rotationEffect(.degrees(reduceMotion ? 0 : swapRotation))
                     }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Swap Speaker Languages")
+                .accessibilityLabel("Swap speaker languages")
 
-                // Speaker 2: Name + Language + Voice/Gender filtration
-                VStack(spacing: 6) {
+                VStack(spacing: 4) {
                     Button(action: {
                         tempSpeakerName = speaker2Name
                         editingSpeaker = .personB
                         showRenameAlert = true
                     }) {
                         Text(speaker2Name)
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.speakitCaption.weight(.bold))
                             .foregroundColor(Color.speakitSecondary)
                             .lineLimit(1)
-                            .frame(height: 18)
+                            .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Rename \(speaker2Name)")
 
-                    SpeakITDropdownContainer {
+                    Menu {
+                        ForEach(availableLanguages, id: \.code) { item in
+                            Button(action: {
+                                HapticManager.shared.selection()
+                                personBLang = item.code
+                                ensureValidVoice(for: speaker2Gender, language: personBLang, voiceId: &speaker2VoiceId)
+                            }) {
+                                if personBLang == item.code {
+                                    Label(item.name, systemImage: "checkmark")
+                                } else {
+                                    Text(item.name)
+                                }
+                            }
+                        }
+                    } label: {
                         HStack(spacing: 4) {
                             Text(availableLanguages.first(where: { $0.code == personBLang })?.name ?? "English")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.speakitCaptionSmall.weight(.semibold))
                                 .foregroundColor(Color.speakitTextPrimary)
                                 .lineLimit(1)
                             Image(systemName: "chevron.down")
-                                .font(.system(size: 8, weight: .bold))
+                                .font(.speakitCaptionSmall.weight(.bold))
                                 .foregroundColor(Color.speakitTextSecondary)
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
                         .background(Color.speakitSecondary.opacity(0.12))
                         .clipShape(Capsule())
                         .overlay(
                             Capsule().stroke(Color.speakitSecondary.opacity(0.25), lineWidth: 0.5)
                         )
-                    } content: { isPresented in
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 0) {
-                                ForEach(availableLanguages, id: \.code) { item in
-                                    SpeakITDropdownOptionRow(
-                                        title: item.name,
-                                        icon: "globe",
-                                        isSelected: personBLang == item.code,
-                                        accentColor: Color.speakitSecondary
-                                    ) {
-                                        personBLang = item.code
-                                        ensureValidVoice(for: speaker2Gender, language: personBLang, voiceId: &speaker2VoiceId)
-                                        isPresented.wrappedValue = false
-                                    }
-                                    if item.code != availableLanguages.last?.code {
-                                        Divider().padding(.horizontal, 10).opacity(0.3)
-                                    }
-                                }
-                            }
-                            .padding(.vertical, 4)
-                        }
-                        .frame(minWidth: 170)
-                        .frame(maxHeight: 300)
-                        .background(Color.speakitCardSurface)
                     }
                     .disabled(liveService.isRecording)
+                    .accessibilityLabel("\(speaker2Name) language: \(availableLanguages.first(where: { $0.code == personBLang })?.name ?? personBLang)")
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -2244,15 +2131,22 @@ struct LiveTranscriptionView: View {
                     }
                 }
             } catch {
-                print("Face-to-Face translation error: \(error)")
                 await MainActor.run {
                     if let idx = conversationHistory.firstIndex(where: { $0.id == bubbleId }) {
-                        conversationHistory[idx].translatedText = text
                         conversationHistory[idx].isTranslating = false
+                        conversationHistory[idx].translationError = "Translation failed"
                     }
                 }
             }
         }
+    }
+    
+    private func retryBubbleTranslation(_ bubble: ConversationBubble) {
+        if let idx = conversationHistory.firstIndex(where: { $0.id == bubble.id }) {
+            conversationHistory[idx].isTranslating = true
+            conversationHistory[idx].translationError = nil
+        }
+        translateBubble(bubbleId: bubble.id, text: bubble.originalText, from: bubble.speakerLanguage, to: bubble.targetLanguage)
     }
     
     // MARK: - Helper Methods
@@ -2297,16 +2191,60 @@ struct LiveTranscriptionView: View {
         return trimmed.isEmpty ? generateDefaultSessionName() : trimmed
     }
     
+    private struct LiveSessionTurnPayload: Codable {
+        let turnIndex: Int
+        let speakerRole: String
+        let speakerName: String
+        let sourceLanguage: String
+        let originalText: String
+        let targetLanguage: String?
+        let translatedText: String?
+        let characterCount: Int
+    }
+
+    private struct SaveLiveSessionPayload: Codable {
+        let id: Int64?
+        let sessionId: String
+        let sessionType: String
+        let title: String
+        let language: String
+        let mode: String
+        let durationSeconds: Int
+        let transcript: String
+        let characterCount: Int
+        let turns: [LiveSessionTurnPayload]?
+    }
+
     private func persistCurrentSessionHistory(
         sessionId: Int64? = nil,
         sessionUuid: String? = nil,
         bubbles: [ConversationBubble]? = nil,
         explicitTitle: String? = nil
     ) {
-        if studioMode == .conversation {
+        Task {
+            _ = await saveCurrentSessionAsync(
+                sessionId: sessionId,
+                sessionUuid: sessionUuid,
+                bubbles: bubbles,
+                explicitTitle: explicitTitle
+            )
+        }
+    }
+
+    @MainActor
+    private func saveCurrentSessionAsync(
+        sessionId: Int64? = nil,
+        sessionUuid: String? = nil,
+        bubbles: [ConversationBubble]? = nil,
+        explicitTitle: String? = nil
+    ) async -> Bool {
+        let payload: SaveLiveSessionPayload
+        let isConversation = (studioMode == .conversation)
+
+        if isConversation {
             let activeBubbles = bubbles ?? conversationHistory
-            guard !activeBubbles.isEmpty else { return }
-            
+            guard !activeBubbles.isEmpty else { return false }
+
             var lines: [String] = []
             for bubble in activeBubbles {
                 var entry = "[\(bubble.speakerName)] (\(bubble.speakerLanguage)): \(bubble.originalText)"
@@ -2316,240 +2254,100 @@ struct LiveTranscriptionView: View {
                 lines.append(entry)
             }
             let fullText = lines.joined(separator: "\n\n")
-            guard !fullText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-            
-            // Duplicate guard: skip if already persisted or currently saving
-            if fullText == lastPersistedTranscript || isPersistingSession {
-                return
-            }
+            guard !fullText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+            if fullText == lastPersistedTranscript { return true }
+            if isPersistingSession { return false }
+
             isPersistingSession = true
             lastPersistedTranscript = fullText
-            
+
             let totalChars = activeBubbles.reduce(0) { $0 + $1.originalText.count + $1.translatedText.count }
-            let title = explicitTitle ?? resolvedSessionTitle
-            let languages = "\(personALang), \(personBLang)"
-            let targetSessionId = sessionId ?? currentSessionId
-            let targetSessionUuid = sessionUuid ?? currentSessionUuid
-            let duration = liveService.elapsedSeconds
-            
-            Task {
-                struct TurnReq: Codable {
-                    let turnIndex: Int
-                    let speakerRole: String
-                    let speakerName: String
-                    let sourceLanguage: String
-                    let originalText: String
-                    let targetLanguage: String?
-                    let translatedText: String?
-                    let characterCount: Int
-
-                    enum CodingKeys: String, CodingKey {
-                        case turnIndex
-                        case speakerRole
-                        case speakerName
-                        case sourceLanguage
-                        case originalText
-                        case targetLanguage
-                        case translatedText
-                        case characterCount
-                    }
-                }
-
-                struct SaveSessionReq: Codable {
-                    let id: Int64?
-                    let sessionId: String
-                    let sessionType: String
-                    let title: String
-                    let language: String
-                    let mode: String
-                    let durationSeconds: Int
-                    let transcript: String
-                    let characterCount: Int
-                    let turns: [TurnReq]?
-
-                    enum CodingKeys: String, CodingKey {
-                        case id
-                        case sessionId
-                        case sessionType
-                        case title
-                        case language
-                        case mode
-                        case durationSeconds
-                        case transcript
-                        case characterCount
-                        case turns
-                    }
-                }
-
-                let turnReqs = activeBubbles.enumerated().map { idx, bubble in
-                    TurnReq(
-                        turnIndex: idx,
-                        speakerRole: bubble.speakerSide == .personA ? "PERSON_A" : "PERSON_B",
-                        speakerName: bubble.speakerName,
-                        sourceLanguage: bubble.speakerLanguage,
-                        originalText: bubble.originalText,
-                        targetLanguage: bubble.targetLanguage.isEmpty ? nil : bubble.targetLanguage,
-                        translatedText: bubble.translatedText.isEmpty ? nil : bubble.translatedText,
-                        characterCount: bubble.originalText.count + bubble.translatedText.count
-                    )
-                }
-
-                let req = SaveSessionReq(
-                    id: targetSessionId,
-                    sessionId: targetSessionUuid,
-                    sessionType: "CONVERSATION",
-                    title: title,
-                    language: languages,
-                    mode: "conversation",
-                    durationSeconds: duration,
-                    transcript: fullText,
-                    characterCount: totalChars,
-                    turns: turnReqs
+            let turnReqs = activeBubbles.enumerated().map { idx, bubble in
+                LiveSessionTurnPayload(
+                    turnIndex: idx,
+                    speakerRole: bubble.speakerSide == .personA ? "PERSON_A" : "PERSON_B",
+                    speakerName: bubble.speakerName,
+                    sourceLanguage: bubble.speakerLanguage,
+                    originalText: bubble.originalText,
+                    targetLanguage: bubble.targetLanguage.isEmpty ? nil : bubble.targetLanguage,
+                    translatedText: bubble.translatedText.isEmpty ? nil : bubble.translatedText,
+                    characterCount: bubble.originalText.count + bubble.translatedText.count
                 )
-                print("🛰️ [LiveTranscriptionView] Persisting conversation session: id=\(String(describing: targetSessionId)), sessionId=\(targetSessionUuid), title=\(title), chars=\(totalChars), turns=\(turnReqs.count)")
-                if let bodyData = try? JSONEncoder().encode(req) {
-                    struct SessionResp: Codable { let id: Int64?; let sessionId: String?; let message: String? }
-                    let resp: SessionResp? = try? await HTTPClient.shared.request(.saveLiveSession, method: "POST", body: bodyData)
-                    await MainActor.run {
-                        self.isPersistingSession = false
-                        if let returnedId = resp?.id {
-                            print("✅ [LiveTranscriptionView] Persisted conversation session: returnedId=\(returnedId), sessionId=\(resp?.sessionId ?? "nil")")
-                            if self.isConversationSessionStarted {
-                                self.currentSessionId = returnedId
-                                if let returnedUuid = resp?.sessionId, !returnedUuid.isEmpty {
-                                    self.currentSessionUuid = returnedUuid
-                                }
-                            }
-                        }
-                        appState.isHistoryDirty = true
-                    }
-                    await fetchPreviousLiveSessions()
-                } else {
-                    await MainActor.run {
-                        self.isPersistingSession = false
-                    }
-                }
             }
+
+            payload = SaveLiveSessionPayload(
+                id: sessionId ?? currentSessionId,
+                sessionId: sessionUuid ?? currentSessionUuid,
+                sessionType: "CONVERSATION",
+                title: explicitTitle ?? resolvedSessionTitle,
+                language: "\(personALang), \(personBLang)",
+                mode: "conversation",
+                durationSeconds: liveService.elapsedSeconds,
+                transcript: fullText,
+                characterCount: totalChars,
+                turns: turnReqs
+            )
         } else {
-            // Solo Mode
-            let targetSessionId = sessionId ?? currentSessionId
-            let targetSessionUuid = sessionUuid ?? currentSessionUuid
             let fullText = liveService.fullTranscriptText.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !fullText.isEmpty else { return }
-            
-            if fullText == lastPersistedTranscript || isPersistingSession {
-                return
-            }
+            guard !fullText.isEmpty else { return false }
+            if fullText == lastPersistedTranscript { return true }
+            if isPersistingSession { return false }
+
             isPersistingSession = true
             lastPersistedTranscript = fullText
-            
-            let title = explicitTitle ?? "Live Dictation"
+
             let lang = liveService.languageCode
-            let mode = liveService.mode
-            let duration = liveService.elapsedSeconds
             let charCount = fullText.count
-            
-            Task {
-                struct TurnReq: Codable {
-                    let turnIndex: Int
-                    let speakerRole: String
-                    let speakerName: String
-                    let sourceLanguage: String
-                    let originalText: String
-                    let targetLanguage: String?
-                    let translatedText: String?
-                    let characterCount: Int
+            let soloTurn = LiveSessionTurnPayload(
+                turnIndex: 0,
+                speakerRole: "SOLO",
+                speakerName: "Speaker",
+                sourceLanguage: lang,
+                originalText: fullText,
+                targetLanguage: nil,
+                translatedText: nil,
+                characterCount: charCount
+            )
 
-                    enum CodingKeys: String, CodingKey {
-                        case turnIndex
-                        case speakerRole
-                        case speakerName
-                        case sourceLanguage
-                        case originalText
-                        case targetLanguage
-                        case translatedText
-                        case characterCount
-                    }
-                }
+            payload = SaveLiveSessionPayload(
+                id: sessionId ?? currentSessionId,
+                sessionId: sessionUuid ?? currentSessionUuid,
+                sessionType: "SOLO",
+                title: explicitTitle ?? "Live Dictation",
+                language: lang,
+                mode: liveService.mode,
+                durationSeconds: liveService.elapsedSeconds,
+                transcript: fullText,
+                characterCount: charCount,
+                turns: [soloTurn]
+            )
+        }
 
-                struct SaveSessionReq: Codable {
-                    let id: Int64?
-                    let sessionId: String
-                    let sessionType: String
-                    let title: String
-                    let language: String
-                    let mode: String
-                    let durationSeconds: Int
-                    let transcript: String
-                    let characterCount: Int
-                    let turns: [TurnReq]?
-
-                    enum CodingKeys: String, CodingKey {
-                        case id
-                        case sessionId
-                        case sessionType
-                        case title
-                        case language
-                        case mode
-                        case durationSeconds
-                        case transcript
-                        case characterCount
-                        case turns
-                    }
-                }
-
-                let soloTurn = TurnReq(
-                    turnIndex: 0,
-                    speakerRole: "SOLO",
-                    speakerName: "Speaker",
-                    sourceLanguage: lang,
-                    originalText: fullText,
-                    targetLanguage: nil,
-                    translatedText: nil,
-                    characterCount: charCount
-                )
-
-                let req = SaveSessionReq(
-                    id: targetSessionId,
-                    sessionId: targetSessionUuid,
-                    sessionType: "SOLO",
-                    title: title,
-                    language: lang,
-                    mode: mode,
-                    durationSeconds: duration,
-                    transcript: fullText,
-                    characterCount: charCount,
-                    turns: [soloTurn]
-                )
-                print("🛰️ [LiveTranscriptionView] Persisting solo session: id=\(String(describing: targetSessionId)), sessionId=\(targetSessionUuid), title=\(title), chars=\(charCount)")
-                if let bodyData = try? JSONEncoder().encode(req) {
-                    struct SessionResp: Codable { let id: Int64?; let sessionId: String?; let message: String? }
-                    let resp: SessionResp? = try? await HTTPClient.shared.request(.saveLiveSession, method: "POST", body: bodyData)
-                    await MainActor.run {
-                        self.isPersistingSession = false
-                        if let returnedId = resp?.id {
-                            print("✅ [LiveTranscriptionView] Persisted solo session: returnedId=\(returnedId), sessionId=\(resp?.sessionId ?? "nil")")
-                            self.currentSessionId = returnedId
-                            if let returnedUuid = resp?.sessionId, !returnedUuid.isEmpty {
-                                self.currentSessionUuid = returnedUuid
-                            }
-                        }
-                        appState.isHistoryDirty = true
-                    }
-                    await fetchPreviousLiveSessions()
-                } else {
-                    await MainActor.run {
-                        self.isPersistingSession = false
-                    }
+        do {
+            let bodyData = try JSONEncoder().encode(payload)
+            struct SessionResp: Codable { let id: Int64?; let sessionId: String?; let message: String? }
+            let resp: SessionResp = try await HTTPClient.shared.request(.saveLiveSession, method: "POST", body: bodyData)
+            self.isPersistingSession = false
+            if let returnedId = resp.id, (!isConversation || self.isConversationSessionStarted) {
+                self.currentSessionId = returnedId
+                if let returnedUuid = resp.sessionId, !returnedUuid.isEmpty {
+                    self.currentSessionUuid = returnedUuid
                 }
             }
+            appState.isHistoryDirty = true
+            await fetchPreviousLiveSessions()
+            return true
+        } catch {
+            self.isPersistingSession = false
+            self.lastPersistedTranscript = nil
+            return false
         }
     }
-    
-    // MARK: - Previous Sessions Actions
+
     private func fetchPreviousLiveSessions() async {
         await MainActor.run {
             self.isLoadingPreviousSessions = true
+            self.previousSessionsError = nil
         }
         do {
             let response: HistoryPageResponse = try await HTTPClient.shared.request(
@@ -2562,6 +2360,7 @@ struct LiveTranscriptionView: View {
         } catch {
             await MainActor.run {
                 self.isLoadingPreviousSessions = false
+                self.previousSessionsError = error.userFriendlyMessage
             }
         }
     }

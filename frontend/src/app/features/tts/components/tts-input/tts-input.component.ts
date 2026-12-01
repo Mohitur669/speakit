@@ -32,8 +32,8 @@ import { FormsModule } from '@angular/forms';
             >
             <div class="w-12 h-1.5 bg-primary-200 dark:bg-primary-700 rounded-full overflow-hidden">
               <div
-                [ngClass]="text.length > maxChars * 0.9 ? 'bg-red-500' : 'bg-brand-blue'"
-                class="h-full rounded-full transition-all"
+                [ngClass]="text.length > maxChars * 0.9 ? 'bg-red-500' : 'bg-[#6366F1]'"
+                class="h-full rounded-full transition-[width]"
                 [style.width.%]="(text.length / maxChars) * 100"
               ></div>
             </div>
@@ -41,21 +41,24 @@ import { FormsModule } from '@angular/forms';
         </div>
         @if (text) {
           <button
+            type="button"
             (click)="clearText()"
-            class="text-sm sm:text-xs text-primary-500 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
+            class="min-h-[36px] px-2 text-sm sm:text-xs font-medium text-primary-500 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
           >
             Clear
           </button>
         }
       </div>
       <div class="p-4 sm:p-6 flex-1 flex flex-col">
+        <label for="tts-script-input" class="sr-only">Text to synthesize</label>
         <textarea
+          id="tts-script-input"
           [(ngModel)]="text"
           (ngModelChange)="onTextChange($event)"
           placeholder="Enter your text here..."
           rows="12"
           [maxlength]="maxChars"
-          class="flex-1 w-full bg-primary-50 dark:bg-primary-800 text-primary-900 dark:text-white placeholder-primary-400 rounded-xl border border-primary-300 dark:border-primary-700 p-3 sm:p-4 text-base sm:text-sm leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all min-h-[300px]"
+          class="flex-1 w-full bg-primary-50 dark:bg-primary-800 text-primary-900 dark:text-white placeholder-primary-400 rounded-xl border border-primary-300 dark:border-primary-700 p-3 sm:p-4 text-base sm:text-sm leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors min-h-[300px]"
         ></textarea>
       </div>
     </div>

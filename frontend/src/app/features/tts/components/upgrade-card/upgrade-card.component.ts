@@ -6,11 +6,11 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
   imports: [],
   template: `
     <div
-      class="hidden md:block bg-white dark:bg-primary-900 p-4 rounded-xl border border-accent-500/20 transition-all group hover:border-accent-500/50"
+      class="hidden md:block bg-white dark:bg-primary-900 p-4 rounded-xl border border-accent-500/20 transition-colors group hover:border-accent-500/50"
     >
       <div class="flex items-center gap-2.5 mb-3">
         <div
-          class="w-7 h-7 rounded-lg bg-accent-500/10 flex items-center justify-center text-accent-500 shrink-0"
+          class="w-7 h-7 rounded-lg bg-accent-500/10 flex items-center justify-center text-accent-600 dark:text-accent-400 shrink-0"
         >
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
@@ -21,18 +21,19 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
             ></path>
           </svg>
         </div>
-        <h3 class="text-[10px] font-bold text-primary-900 dark:text-white tracking-widest">
+        <h3 class="text-xs font-bold text-primary-900 dark:text-white">
           {{ title }}
         </h3>
       </div>
 
-      <p class="text-[9px] leading-relaxed text-primary-500 dark:text-primary-400 mb-4">
+      <p class="text-xs leading-relaxed text-primary-500 dark:text-primary-400 mb-4">
         {{ description }}
       </p>
 
       <button
+        type="button"
         (click)="upgrade.emit(nextPlan)"
-        class="w-full py-2 px-4 rounded-lg bg-accent-500 hover:bg-accent-600 text-white text-[9px] font-extrabold transition-all active:scale-[0.98]"
+        class="w-full min-h-[40px] py-2 px-4 rounded-lg bg-accent-600 hover:bg-accent-700 text-white text-xs font-bold transition-colors active:scale-[0.98]"
       >
         {{ buttonText }}
       </button>

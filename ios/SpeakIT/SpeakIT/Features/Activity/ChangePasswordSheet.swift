@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import Combine
 
 struct ChangePasswordSheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -18,14 +17,10 @@ struct ChangePasswordSheet: View {
     @State private var otp: String = ""
     
     @State private var step: Int = 1 // 1: Password entry & OTP request, 2: OTP verification
-    @State private var showCurrentPassword: Bool = false
-    @State private var showNewPassword: Bool = false
-    @State private var showConfirmPassword: Bool = false
-    
     @State private var isLoading: Bool = false
     @State private var errorMessage: String? = nil
     @State private var cooldownSeconds: Int = 0
-    @State private var timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    @State private var cooldownTask: Task<Void, Never>? = nil
     
     var body: some View {
         NavigationStack {
@@ -52,10 +47,8 @@ struct ChangePasswordSheet: View {
                     }
                 }
             }
-            .onReceive(timer) { _ in
-                if cooldownSeconds > 0 {
-                    cooldownSeconds -= 1
-                }
+            .onDisappear {
+                cooldownTask?.cancel()
             }
             .speakITToast(message: $errorMessage, style: .error, bottomPadding: 20)
         }
@@ -67,100 +60,58 @@ struct ChangePasswordSheet: View {
     private var step1PasswordsView: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Enter your current password and choose a strong new password.")
-                .font(.system(size: 13))
+                .font(.speakitCaption)
                 .foregroundColor(Color.speakitTextSecondary)
             
             // Current Password
             VStack(alignment: .leading, spacing: 6) {
                 Text("Current Password *")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextSecondary)
                 
-                HStack {
-                    if showCurrentPassword {
-                        TextField("Enter current password", text: $currentPassword)
-                            .autocapitalization(.none)
-                            .disableAutocorrection(true)
-                    } else {
-                        SecureField("Enter current password", text: $currentPassword)
-                    }
-                    
-                    Button(action: { showCurrentPassword.toggle() }) {
-                        Image(systemName: showCurrentPassword ? "eye.slash" : "eye")
-                            .foregroundColor(Color.speakitTextTertiary)
-                    }
-                }
-                .padding(12)
-                .background(Color.speakitCard)
-                .cornerRadius(12)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color.speakitBorder, lineWidth: 1)
+                SpeakITTextField(
+                    placeholder: "Enter current password",
+                    text: $currentPassword,
+                    icon: "lock.fill",
+                    isSecure: true,
+                    textContentType: .password
                 )
             }
             
             // New Password
             VStack(alignment: .leading, spacing: 6) {
                 Text("New Password *")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextSecondary)
                 
-                HStack {
-                    if showNewPassword {
-                        TextField("Enter new password", text: $newPassword)
-                            .autocapitalization(.none)
-                            .disableAutocorrection(true)
-                    } else {
-                        SecureField("Enter new password", text: $newPassword)
-                    }
-                    
-                    Button(action: { showNewPassword.toggle() }) {
-                        Image(systemName: showNewPassword ? "eye.slash" : "eye")
-                            .foregroundColor(Color.speakitTextTertiary)
-                    }
-                }
-                .padding(12)
-                .background(Color.speakitCard)
-                .cornerRadius(12)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color.speakitBorder, lineWidth: 1)
+                SpeakITTextField(
+                    placeholder: "Enter new password",
+                    text: $newPassword,
+                    icon: "lock.fill",
+                    isSecure: true,
+                    textContentType: .newPassword
                 )
             }
             
             // Confirm Password
             VStack(alignment: .leading, spacing: 6) {
                 Text("Confirm New Password *")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextSecondary)
                 
-                HStack {
-                    if showConfirmPassword {
-                        TextField("Confirm new password", text: $confirmPassword)
-                            .autocapitalization(.none)
-                            .disableAutocorrection(true)
-                    } else {
-                        SecureField("Confirm new password", text: $confirmPassword)
-                    }
-                    
-                    Button(action: { showConfirmPassword.toggle() }) {
-                        Image(systemName: showConfirmPassword ? "eye.slash" : "eye")
-                            .foregroundColor(Color.speakitTextTertiary)
-                    }
-                }
-                .padding(12)
-                .background(Color.speakitCard)
-                .cornerRadius(12)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color.speakitBorder, lineWidth: 1)
+                SpeakITTextField(
+                    placeholder: "Confirm new password",
+                    text: $confirmPassword,
+                    icon: "lock.fill",
+                    isSecure: true,
+                    textContentType: .newPassword
                 )
             }
             
             // Checklist
             VStack(alignment: .leading, spacing: 8) {
                 Text("Password Requirements:")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.speakitCaption.weight(.bold))
                     .foregroundColor(Color.speakitTextPrimary)
                 
                 policyRow(title: "At least 8 characters", isMet: newPassword.count >= 8)
@@ -200,22 +151,22 @@ struct ChangePasswordSheet: View {
                         .fill(Color.speakitPrimary.opacity(0.12))
                         .frame(width: 44, height: 44)
                     Image(systemName: "lock.shield.fill")
-                        .foregroundColor(Color.speakitPrimary)
-                        .font(.system(size: 18))
+                        .foregroundColor(Color.speakitAccentText)
+                        .font(.speakitHeadline)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Confirm Password Change")
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.speakitHeadline)
                         .foregroundColor(Color.speakitTextPrimary)
                     Text("Enter the 6-digit OTP code sent to your email.")
-                        .font(.system(size: 13))
+                        .font(.speakitCaption)
                         .foregroundColor(Color.speakitTextSecondary)
                 }
             }
             
             VStack(alignment: .leading, spacing: 6) {
                 Text("Verification Code (OTP) *")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextSecondary)
                 
                 SpeakITTextField(
@@ -232,14 +183,15 @@ struct ChangePasswordSheet: View {
                 }) {
                     if cooldownSeconds > 0 {
                         Text("Resend code in \(cooldownSeconds)s")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.speakitCaption.weight(.medium))
                             .foregroundColor(Color.speakitTextTertiary)
                     } else {
                         Text("Resend Code")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(Color.speakitPrimary)
+                            .font(.speakitCaption.weight(.semibold))
+                            .foregroundColor(Color.speakitAccentText)
                     }
                 }
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
                 .disabled(cooldownSeconds > 0 || isLoading)
                 
                 Spacer()
@@ -270,11 +222,11 @@ struct ChangePasswordSheet: View {
     private func policyRow(title: String, isMet: Bool) -> some View {
         HStack(spacing: 8) {
             Image(systemName: isMet ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 13))
-                .foregroundColor(isMet ? Color.speakitPrimary : Color.speakitTextTertiary)
+                .font(.speakitCaption)
+                .foregroundColor(isMet ? Color.speakitAccentText : Color.speakitTextTertiary)
             
             Text(title)
-                .font(.system(size: 12))
+                .font(.speakitCaption)
                 .foregroundColor(isMet ? Color.speakitTextPrimary : Color.speakitTextSecondary)
         }
     }
@@ -294,13 +246,13 @@ struct ChangePasswordSheet: View {
                 
                 await MainActor.run {
                     self.isLoading = false
-                    self.cooldownSeconds = 60
+                    self.startCooldown()
                     self.step = 2
                 }
             } catch {
                 await MainActor.run {
                     self.isLoading = false
-                    self.errorMessage = error.localizedDescription
+                    self.errorMessage = error.userFriendlyMessage
                 }
             }
         }
@@ -334,7 +286,22 @@ struct ChangePasswordSheet: View {
             } catch {
                 await MainActor.run {
                     self.isLoading = false
-                    self.errorMessage = error.localizedDescription
+                    self.errorMessage = error.userFriendlyMessage
+                }
+            }
+        }
+    }
+    
+    private func startCooldown() {
+        cooldownTask?.cancel()
+        cooldownSeconds = 60
+        cooldownTask = Task {
+            while cooldownSeconds > 0 && !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                if !Task.isCancelled && cooldownSeconds > 0 {
+                    await MainActor.run {
+                        cooldownSeconds -= 1
+                    }
                 }
             }
         }

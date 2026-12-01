@@ -18,51 +18,58 @@ import { NavbarComponent } from '../../../shared/components/navbar/navbar.compon
       <app-navbar></app-navbar>
 
       <div class="flex items-center justify-center px-4 py-16">
-        <div class="w-full max-w-md animate-fade-in">
+        <div class="w-full max-w-md motion-safe:animate-fade-in">
           <div
             class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-700 shadow-xl overflow-hidden"
           >
             <div class="p-8 pb-0">
-              <h1 class="text-2xl font-bold text-primary-900 dark:text-white mb-2">Welcome back</h1>
-              <p class="text-primary-600 dark:text-primary-400">Sign in to your SpeakIT account</p>
+              <h1 class="text-2xl font-bold text-primary-900 dark:text-white mb-2">Sign in to SpeakIT</h1>
+              <p class="text-primary-600 dark:text-primary-400">Enter your credentials to access your voice workspace</p>
             </div>
 
             <div class="p-8">
               <form (submit)="onSubmit()" class="space-y-6">
                 <div>
                   <label
+                    for="login-identifier"
                     class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
                     >Phone, email or username</label
                   >
                   <input
+                    id="login-identifier"
                     [(ngModel)]="username"
                     (input)="username = username.toLowerCase()"
                     name="username"
                     type="text"
+                    autocomplete="username"
                     required
                     placeholder="Enter your phone, email or username"
-                    class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all lowercase"
+                    class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors lowercase"
                   />
                 </div>
 
                 <div>
                   <label
+                    for="login-password"
                     class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
                     >Password</label
                   >
                   <div class="relative">
                     <input
+                      id="login-password"
                       [(ngModel)]="password"
                       name="password"
                       [type]="showPassword() ? 'text' : 'password'"
+                      autocomplete="current-password"
                       required
                       placeholder="••••••••"
-                      class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all"
+                      class="w-full min-h-[44px] pl-4 pr-12 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
                     />
                     <button
                       type="button"
                       (click)="togglePassword()"
-                      class="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-primary-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"
+                      [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+                      class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-primary-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"
                     >
                       @if (!showPassword()) {
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -95,7 +102,7 @@ import { NavbarComponent } from '../../../shared/components/navbar/navbar.compon
                   <div class="flex justify-end mt-2">
                     <a
                       routerLink="/forgot-password"
-                      class="text-xs font-semibold text-brand-blue hover:underline transition-colors"
+                      class="inline-flex items-center min-h-[36px] px-1 text-xs font-semibold text-[#6366F1] dark:text-indigo-400 hover:underline transition-colors"
                       >Forgot password?</a
                     >
                   </div>
@@ -103,6 +110,7 @@ import { NavbarComponent } from '../../../shared/components/navbar/navbar.compon
 
                 @if (error()) {
                   <div
+                    role="alert"
                     class="p-4 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/30"
                   >
                     <p class="text-sm text-red-600 dark:text-red-400 flex items-center gap-2">
@@ -127,7 +135,7 @@ import { NavbarComponent } from '../../../shared/components/navbar/navbar.compon
                 <button
                   type="submit"
                   [disabled]="loading()"
-                  class="w-full py-3 px-6 rounded-xl font-semibold text-white bg-brand-blue hover:bg-brand-blue/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-xl active:scale-[0.98] flex items-center justify-center gap-2"
+                  class="w-full min-h-[44px] py-3 px-6 rounded-xl font-semibold text-white bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm active:scale-[0.98] flex items-center justify-center gap-2"
                 >
                   @if (loading()) {
                     <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
@@ -155,7 +163,7 @@ import { NavbarComponent } from '../../../shared/components/navbar/navbar.compon
                   <div class="w-full border-t border-primary-200 dark:border-primary-700"></div>
                 </div>
                 <div class="relative flex justify-center">
-                  <span class="px-4 text-sm text-primary-400 bg-white dark:bg-primary-900">or</span>
+                  <span class="px-4 text-sm text-primary-500 bg-white dark:bg-primary-900">or</span>
                 </div>
               </div>
 
@@ -164,7 +172,7 @@ import { NavbarComponent } from '../../../shared/components/navbar/navbar.compon
                 <a
                   [routerLink]="['/signup']"
                   [queryParams]="pendingRedirect ? { redirect: pendingRedirect } : {}"
-                  class="font-semibold text-brand-blue hover:text-brand-blue/80 transition-colors"
+                  class="font-semibold text-[#6366F1] dark:text-indigo-400 hover:underline transition-colors"
                   >Create one</a
                 >
               </p>
@@ -172,7 +180,10 @@ import { NavbarComponent } from '../../../shared/components/navbar/navbar.compon
           </div>
 
           <p class="text-center text-sm text-primary-500 mt-6">
-            By signing in, you agree to our Terms of Service and Privacy Policy.
+            By signing in, you agree to our
+            <a routerLink="/terms" class="text-[#6366F1] dark:text-indigo-400 hover:underline">Terms of Service</a>
+            and
+            <a routerLink="/privacy" class="text-[#6366F1] dark:text-indigo-400 hover:underline">Privacy Policy</a>.
           </p>
         </div>
       </div>

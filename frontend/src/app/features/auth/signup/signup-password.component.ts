@@ -23,7 +23,7 @@ import { isPasswordValid } from '../../../shared';
       <app-navbar></app-navbar>
 
       <div class="flex items-center justify-center px-4 py-16">
-        <div class="w-full max-w-md animate-fade-in">
+        <div class="w-full max-w-md motion-safe:animate-fade-in">
           <div
             class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-700 shadow-xl overflow-hidden"
           >
@@ -31,7 +31,8 @@ import { isPasswordValid } from '../../../shared';
               <button
                 type="button"
                 (click)="goBack()"
-                class="p-2 -ml-2 rounded-xl text-primary-400 hover:text-primary-600 dark:hover:text-primary-200 hover:bg-primary-50 dark:hover:bg-primary-800 transition-all"
+                aria-label="Back to previous step"
+                class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center -ml-2 rounded-xl text-primary-500 hover:text-primary-700 dark:hover:text-primary-200 hover:bg-primary-50 dark:hover:bg-primary-800 transition-colors"
                 title="Back to previous step"
               >
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -61,7 +62,8 @@ import { isPasswordValid } from '../../../shared';
 
                 @if (error()) {
                   <div
-                    class="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm animate-fade-in"
+                    role="alert"
+                    class="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm motion-safe:animate-fade-in"
                   >
                     {{ error() }}
                   </div>
@@ -74,7 +76,7 @@ import { isPasswordValid } from '../../../shared';
                     !isPasswordValid(password) ||
                     password !== confirmPassword
                   "
-                  class="w-full mt-6 py-3 px-6 rounded-xl font-semibold text-white bg-brand-blue hover:bg-brand-blue/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-xl active:scale-[0.98] flex items-center justify-center gap-2"
+                  class="w-full mt-6 min-h-[44px] py-3 px-6 rounded-xl font-semibold text-white bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm active:scale-[0.98] flex items-center justify-center gap-2"
                 >
                   @if (loading()) {
                     <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">

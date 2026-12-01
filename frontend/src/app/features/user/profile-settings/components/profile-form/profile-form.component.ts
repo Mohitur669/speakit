@@ -39,44 +39,48 @@ import { CountrySelectorComponent } from '../../../../../shared/components/count
 
       <div class="grid grid-cols-1 gap-6">
         <div>
-          <label class="block text-sm font-semibold text-primary-700 dark:text-primary-300 mb-2"
+          <label for="prof-username" class="block text-sm font-semibold text-primary-700 dark:text-primary-300 mb-2"
             >Username</label
           >
           <input
+            id="prof-username"
             [(ngModel)]="username"
             (input)="onUsernameInput()"
             name="username"
             type="text"
+            autocomplete="username"
             required
-            class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all"
+            class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
             [ngClass]="{ 'border-red-500': usernameTaken }"
           />
           @if (usernameTaken) {
-            <p class="text-xs text-red-500 mt-1">Username is already taken</p>
+            <p class="text-xs text-red-600 dark:text-red-400 mt-1">Username is already taken</p>
           }
         </div>
 
         <div>
-          <label class="block text-sm font-semibold text-primary-700 dark:text-primary-300 mb-2"
+          <label for="prof-email" class="block text-sm font-semibold text-primary-700 dark:text-primary-300 mb-2"
             >Email Address</label
           >
           <input
+            id="prof-email"
             [(ngModel)]="email"
             (input)="onEmailInput()"
             name="email"
             type="email"
+            autocomplete="email"
             required
-            class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all lowercase"
+            class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors lowercase"
             [ngClass]="{ 'border-red-500': emailTaken }"
           />
           @if (emailTaken) {
-            <p class="text-xs text-red-500 mt-1">Email is already taken</p>
+            <p class="text-xs text-red-600 dark:text-red-400 mt-1">Email is already taken</p>
           }
         </div>
 
         <div class="md:col-span-2">
           <div class="flex items-center justify-between mb-2">
-            <label class="block text-sm font-semibold text-primary-700 dark:text-primary-300">
+            <label for="prof-phone" class="block text-sm font-semibold text-primary-700 dark:text-primary-300">
               Phone Number
             </label>
             <span class="text-xs text-primary-500 dark:text-primary-400 font-normal">
@@ -93,20 +97,22 @@ import { CountrySelectorComponent } from '../../../../../shared/components/count
             </app-country-selector>
 
             <input
+              id="prof-phone"
               [(ngModel)]="phoneNumber"
               (input)="onPhoneInput()"
               appOnlyNumbers
               name="phoneNumber"
               type="tel"
+              autocomplete="tel-national"
               inputmode="numeric"
               pattern="[0-9]*"
               placeholder="9876543210"
-              class="flex-1 min-w-0 px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white text-sm placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all"
+              class="flex-1 min-w-0 min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white text-sm placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
               [ngClass]="{ 'border-red-500': phoneTaken }"
             />
           </div>
           @if (phoneTaken) {
-            <p class="text-xs text-red-500 mt-1">Phone number is already taken</p>
+            <p class="text-xs text-red-600 dark:text-red-400 mt-1">Phone number is already taken</p>
           }
         </div>
       </div>

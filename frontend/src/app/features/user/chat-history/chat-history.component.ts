@@ -32,9 +32,10 @@ import {
               View and manage your past Text-to-Speech and Speech-to-Text generations
             </p>
           </div>
-          <button
+          <a
             routerLink="/tts"
-            class="p-2 -mt-2 rounded-xl text-primary-400 hover:text-primary-600 dark:hover:text-primary-200 hover:bg-white dark:hover:bg-primary-900 border border-transparent hover:border-primary-200 dark:hover:border-primary-700 transition-all group shadow-sm hover:shadow-md"
+            aria-label="Back to Studio"
+            class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center p-2 -mt-2 rounded-xl text-primary-400 hover:text-primary-600 dark:hover:text-primary-200 hover:bg-white dark:hover:bg-primary-900 border border-transparent hover:border-primary-200 dark:hover:border-primary-700 transition-colors shadow-sm"
             title="Back to Studio"
           >
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -45,22 +46,26 @@ import {
                 d="M6 18L18 6M6 6l12 12"
               ></path>
             </svg>
-          </button>
+          </a>
         </div>
 
         <!-- Filter Tabs -->
         <div class="flex items-center gap-2 mb-1">
           <button
+            type="button"
             (click)="setFilter('ALL')"
-            [ngClass]="filterType() === 'ALL' ? 'bg-brand-blue text-white shadow-md' : 'bg-white dark:bg-primary-900 text-primary-600 dark:text-primary-400 border border-primary-200 dark:border-primary-700 hover:bg-primary-50 dark:hover:bg-primary-800'"
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+            [attr.aria-pressed]="filterType() === 'ALL'"
+            [ngClass]="filterType() === 'ALL' ? 'bg-[#6366F1] text-white shadow-sm' : 'bg-white dark:bg-primary-900 text-primary-600 dark:text-primary-400 border border-primary-200 dark:border-primary-700 hover:bg-primary-50 dark:hover:bg-primary-800'"
+            class="min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
           >
             All Activity
           </button>
           <button
+            type="button"
             (click)="setFilter('TTS')"
-            [ngClass]="filterType() === 'TTS' ? 'bg-brand-blue text-white shadow-md' : 'bg-white dark:bg-primary-900 text-primary-600 dark:text-primary-400 border border-primary-200 dark:border-primary-700 hover:bg-primary-50 dark:hover:bg-primary-800'"
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
+            [attr.aria-pressed]="filterType() === 'TTS'"
+            [ngClass]="filterType() === 'TTS' ? 'bg-[#6366F1] text-white shadow-sm' : 'bg-white dark:bg-primary-900 text-primary-600 dark:text-primary-400 border border-primary-200 dark:border-primary-700 hover:bg-primary-50 dark:hover:bg-primary-800'"
+            class="min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 100-6 3 3 0 000 6z" />
@@ -68,9 +73,11 @@ import {
             Text-to-Speech
           </button>
           <button
+            type="button"
             (click)="setFilter('STT')"
-            [ngClass]="filterType() === 'STT' ? 'bg-brand-blue text-white shadow-md' : 'bg-white dark:bg-primary-900 text-primary-600 dark:text-primary-400 border border-primary-200 dark:border-primary-700 hover:bg-primary-50 dark:hover:bg-primary-800'"
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
+            [attr.aria-pressed]="filterType() === 'STT'"
+            [ngClass]="filterType() === 'STT' ? 'bg-[#6366F1] text-white shadow-sm' : 'bg-white dark:bg-primary-900 text-primary-600 dark:text-primary-400 border border-primary-200 dark:border-primary-700 hover:bg-primary-50 dark:hover:bg-primary-800'"
+            class="min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 100-6 3 3 0 000 6z" />
@@ -81,7 +88,7 @@ import {
 
         <!-- History Table -->
         <div
-          class="bg-white dark:bg-primary-900 rounded-xl border border-primary-200 dark:border-primary-700 shadow-xl overflow-hidden animate-slide-up"
+          class="bg-white dark:bg-primary-900 rounded-xl border border-primary-200 dark:border-primary-700 shadow-xl overflow-hidden motion-safe:animate-slide-up"
         >
           <div class="overflow-x-auto max-h-150 custom-scrollbar">
             <table class="w-full text-left border-separate border-spacing-0">
@@ -129,6 +136,7 @@ import {
                           type="checkbox"
                           [checked]="selectedIds().has(item.id)"
                           (change)="toggleSelect(item.id)"
+                          aria-label="Select history item"
                           class="w-4 h-4 rounded border-primary-300 text-brand-blue focus:ring-brand-blue/50"
                         />
                       </td>
@@ -170,14 +178,16 @@ import {
                             </p>
                             @if (item.transliteration) {
                               <div class="mt-1 flex items-center gap-1.5 text-[11px] text-primary-500 dark:text-primary-400 italic">
-                                <span class="text-[9px] uppercase tracking-wider font-semibold not-italic px-1 py-0.5 rounded bg-primary-100 dark:bg-primary-800 text-primary-600 dark:text-primary-300">Translit</span>
+                                <span class="text-[11px] font-semibold not-italic px-1.5 py-0.5 rounded bg-primary-100 dark:bg-primary-800 text-primary-600 dark:text-primary-300">Translit</span>
                                 <span class="truncate">"{{ item.transliteration.length > 45 ? (item.transliteration | slice: 0 : 45) + '...' : item.transliteration }}"</span>
                               </div>
                             }
                           </div>
                           <button
+                            type="button"
+                            aria-label="Copy snippet to clipboard"
                             (click)="copyToClipboard(item.fullText || item.textSnippet)"
-                            class="p-1.5 rounded-lg bg-primary-50 dark:bg-primary-800 text-primary-400 hover:text-brand-blue opacity-0 group-hover/text:opacity-100 transition-all shadow-sm shrink-0 cursor-pointer"
+                            class="min-w-[36px] min-h-[36px] flex items-center justify-center p-1.5 rounded-lg bg-primary-50 dark:bg-primary-800 text-primary-400 hover:text-[#6366F1] opacity-0 group-hover/text:opacity-100 focus:opacity-100 transition-opacity shadow-sm shrink-0 cursor-pointer"
                             title="Copy to Clipboard"
                           >
                             <svg
@@ -248,19 +258,19 @@ import {
                               {{ filterType() === 'STT' ? 'Transcriptions will appear here once you record or upload audio in STT Studio.' : 'Generations will appear here once you start using the studio.' }}
                             </p>
                           </div>
-                          <button
+                          <a
                             [routerLink]="filterType() === 'STT' ? '/stt' : '/tts'"
-                            class="mt-2 px-6 py-2 bg-brand-blue text-white font-bold rounded-xl shadow-lg hover:bg-blue-600 transition-all cursor-pointer"
+                            class="mt-2 inline-flex items-center min-h-[44px] px-6 py-2.5 bg-[#6366F1] text-white font-bold rounded-xl shadow-sm hover:bg-[#4F46E5] transition-colors cursor-pointer"
                           >
                             {{ filterType() === 'STT' ? 'Go to STT Studio' : 'Go to Studio' }}
-                          </button>
+                          </a>
                         </div>
                       </td>
                     </tr>
                   }
                 } @else {
                   @for (i of [1, 2, 3, 4, 5]; track i) {
-                    <tr class="animate-pulse">
+                    <tr class="motion-safe:animate-pulse">
                       <td
                         class="px-4 py-5 border-b border-r border-primary-100 dark:border-primary-800"
                       >
@@ -350,10 +360,10 @@ import {
 
         <!-- Action Buttons (Bottom Right) -->
         @if (history().length > 0) {
-          <div class="flex justify-end gap-3 animate-fade-in mt-2">
+          <div class="flex justify-end gap-3 motion-safe:animate-fade-in mt-2">
             <button
               (click)="toggleSelectAll()"
-              class="px-4 py-2 bg-brand-blue hover:bg-blue-600 text-white text-sm font-bold rounded-xl shadow-lg transition-all active:scale-95 flex items-center gap-2"
+              class="min-h-[44px] px-4 py-2 bg-[#6366F1] hover:bg-[#4F46E5] text-white text-sm font-bold rounded-xl shadow-sm transition-colors flex items-center gap-2"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
@@ -368,7 +378,7 @@ import {
             @if (selectedIds().size > 0) {
               <button
                 (click)="deleteSelected()"
-                class="px-4 py-2 bg-red-500 hover:bg-red-600 text-white text-sm font-bold rounded-xl shadow-lg transition-all active:scale-95 flex items-center gap-2"
+                class="min-h-[44px] px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-bold rounded-xl shadow-sm transition-colors flex items-center gap-2"
               >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
@@ -383,7 +393,7 @@ import {
             }
             <button
               (click)="clearAll()"
-              class="px-4 py-2 bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 text-primary-600 dark:text-primary-400 text-sm font-bold rounded-xl hover:bg-primary-50 dark:hover:bg-primary-800 transition-all active:scale-95"
+              class="min-h-[44px] px-4 py-2 bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 text-primary-600 dark:text-primary-400 text-sm font-bold rounded-xl hover:bg-primary-50 dark:hover:bg-primary-800 transition-colors"
             >
               Clear All
             </button>

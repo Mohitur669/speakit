@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 @Component({
@@ -7,12 +7,19 @@ import { CommonModule } from '@angular/common';
   imports: [CommonModule],
   template: `
     <div
-      class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
-      (click)="cancelled.emit()"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-modal-title"
+      class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm motion-safe:animate-fade-in"
     >
+      <button
+        type="button"
+        aria-label="Close confirmation dialog"
+        class="fixed inset-0 z-0 w-full h-full cursor-default"
+        (click)="cancelled.emit()"
+      ></button>
       <div
-        class="bg-white dark:bg-primary-900 rounded-2xl p-6 w-full max-w-sm border border-primary-200 dark:border-primary-700 shadow-2xl animate-scale-up"
-        (click)="$event.stopPropagation()"
+        class="relative z-10 bg-white dark:bg-primary-900 rounded-2xl p-6 w-full max-w-sm border border-primary-200 dark:border-primary-700 shadow-2xl motion-safe:animate-scale-up"
       >
         <!-- Icon & Title -->
         <div class="flex items-center gap-4 mb-4">
@@ -20,7 +27,7 @@ import { CommonModule } from '@angular/common';
             [ngClass]="
               isDanger
                 ? 'bg-red-100 dark:bg-red-900/30 text-red-600'
-                : 'bg-brand-blue/10 text-brand-blue'
+                : 'bg-[#6366F1]/10 text-[#6366F1]'
             "
             class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
           >
@@ -44,7 +51,7 @@ import { CommonModule } from '@angular/common';
             </svg>
           </div>
           <div>
-            <h3 class="text-lg font-bold text-primary-900 dark:text-white">{{ title }}</h3>
+            <h3 id="confirm-modal-title" class="text-lg font-bold text-primary-900 dark:text-white">{{ title }}</h3>
             <p class="text-sm text-primary-500 dark:text-primary-400 mt-1 leading-relaxed">
               {{ message }}
             </p>
@@ -54,19 +61,21 @@ import { CommonModule } from '@angular/common';
         <!-- Actions -->
         <div class="flex flex-col sm:flex-row items-center gap-3 mt-8">
           <button
+            type="button"
             (click)="cancelled.emit()"
-            class="w-full sm:flex-1 py-3 px-4 bg-primary-100 dark:bg-primary-800 hover:bg-primary-200 dark:hover:bg-primary-700 text-primary-700 dark:text-primary-200 text-sm font-bold rounded-xl transition-all active:scale-95"
+            class="w-full sm:flex-1 py-3 px-4 min-h-[44px] bg-primary-100 dark:bg-primary-800 hover:bg-primary-200 dark:hover:bg-primary-700 text-primary-700 dark:text-primary-200 text-sm font-bold rounded-xl transition-colors active:scale-95"
           >
             {{ cancelText }}
           </button>
           <button
+            type="button"
             (click)="confirm.emit()"
             [ngClass]="
               isDanger
-                ? 'bg-red-500 hover:bg-red-600 shadow-red-500/20'
-                : 'bg-brand-blue hover:bg-blue-600 shadow-brand-blue/20'
+                ? 'bg-red-600 hover:bg-red-700'
+                : 'bg-[#6366F1] hover:bg-[#4F46E5]'
             "
-            class="w-full sm:flex-1 py-3 px-4 text-white text-sm font-bold rounded-xl shadow-lg transition-all active:scale-95"
+            class="w-full sm:flex-1 py-3 px-4 min-h-[44px] text-white text-sm font-bold rounded-xl shadow-sm transition-colors active:scale-95"
           >
             {{ confirmText }}
           </button>
@@ -84,4 +93,9 @@ export class ConfirmModalComponent {
 
   @Output() confirm = new EventEmitter<void>();
   @Output() cancelled = new EventEmitter<void>();
+
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    this.cancelled.emit();
+  }
 }

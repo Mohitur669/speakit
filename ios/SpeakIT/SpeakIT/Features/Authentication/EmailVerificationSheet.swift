@@ -75,22 +75,22 @@ struct EmailVerificationSheet: View {
                     .frame(width: 72, height: 72)
                 
                 Image(systemName: "envelope.badge.shield.half.filled")
-                    .font(.system(size: 32))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitTitleLarge)
+                    .foregroundColor(Color.speakitAccentText)
             }
             
             Text("Verify Your Account")
-                .font(.system(size: 22, weight: .bold))
+                .font(.speakitTitleSection.weight(.bold))
                 .foregroundColor(Color.speakitTextPrimary)
             
             Text("We've sent a 6-digit confirmation code to:")
-                .font(.system(size: 14))
+                .font(.speakitSecondary)
                 .foregroundColor(Color.speakitTextSecondary)
                 .multilineTextAlignment(.center)
             
             Text(email)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(Color.speakitPrimary)
+                .font(.speakitSecondary.weight(.semibold))
+                .foregroundColor(Color.speakitAccentText)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
                 .background(Color.speakitPrimary.opacity(0.08))
@@ -123,7 +123,7 @@ struct EmailVerificationSheet: View {
             }
             
             Text("Check your inbox or spam/junk folder for the code.")
-                .font(.system(size: 12))
+                .font(.speakitCaption)
                 .foregroundColor(Color.speakitTextTertiary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 4)
@@ -151,11 +151,12 @@ struct EmailVerificationSheet: View {
             if resendCooldown > 0 {
                 HStack(spacing: 6) {
                     Image(systemName: "clock")
-                        .font(.system(size: 12))
+                        .font(.speakitCaption)
                     Text("Resend code in \(resendCooldown)s")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.speakitCaption.weight(.medium))
                 }
                 .foregroundColor(Color.speakitTextTertiary)
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
             } else {
                 Button(action: {
                     resendVerificationOtp()
@@ -163,15 +164,15 @@ struct EmailVerificationSheet: View {
                     HStack(spacing: 6) {
                         if isResending {
                             ProgressView()
-                                .scaleEffect(0.8)
                         } else {
                             Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.speakitCaption.weight(.semibold))
                         }
                         Text("Resend Code")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.speakitCaption.weight(.semibold))
                     }
-                    .foregroundColor(Color.speakitPrimary)
+                    .foregroundColor(Color.speakitAccentText)
+                    .frame(minHeight: SpeakITSpacing.minTouchTarget)
                 }
                 .disabled(isResending)
             }

@@ -10,11 +10,13 @@ import { CommonModule } from '@angular/common';
       (dragover)="onDragOver($event)"
       (dragleave)="onDragLeave($event)"
       (drop)="onDrop($event)"
-      [class.border-brand-blue]="isDragging()"
-      [class.bg-brand-blue/5]="isDragging()"
-      class="relative group cursor-pointer border-2 border-dashed border-primary-300 dark:border-primary-700 rounded-2xl p-12 text-center transition-all hover:border-brand-blue hover:bg-primary-50 dark:hover:bg-primary-800/30"
+      [class.border-[#6366F1]]="isDragging()"
+      [class.bg-[#6366F1]/5]="isDragging()"
+      class="relative group cursor-pointer border-2 border-dashed border-primary-300 dark:border-primary-700 rounded-2xl p-12 text-center transition-colors hover:border-[#6366F1] hover:bg-primary-50 dark:hover:bg-primary-800/30"
     >
+      <label for="stt-audio-upload" class="sr-only">Upload audio file for transcription</label>
       <input
+        id="stt-audio-upload"
         type="file"
         (change)="onFileSelected($event)"
         accept=".mp3,.wav,.m4a,.ogg"

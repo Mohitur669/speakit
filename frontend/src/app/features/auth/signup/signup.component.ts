@@ -33,7 +33,7 @@ import { CountrySelectorComponent } from '../../../shared/components/country-sel
       <app-navbar></app-navbar>
 
       <div class="flex items-center justify-center px-4 py-16">
-        <div class="w-full max-w-md animate-fade-in">
+        <div class="w-full max-w-md motion-safe:animate-fade-in">
           <div
             class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-700 shadow-xl overflow-hidden"
           >
@@ -42,7 +42,7 @@ import { CountrySelectorComponent } from '../../../shared/components/country-sel
                 Create your account
               </h1>
               <p class="text-primary-600 dark:text-primary-400 text-sm">
-                Start creating professional voiceovers today
+                Start creating voiceovers with SpeakIT
               </p>
             </div>
 
@@ -50,47 +50,54 @@ import { CountrySelectorComponent } from '../../../shared/components/country-sel
               <form (submit)="onSubmit()" class="space-y-5">
                 <div>
                   <label
+                    for="signup-username"
                     class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
                     >Username</label
                   >
                   <input
+                    id="signup-username"
                     [(ngModel)]="username"
                     (input)="onUsernameInput()"
                     name="username"
                     type="text"
+                    autocomplete="username"
                     required
                     placeholder="johndoe"
-                    class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all lowercase"
+                    class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors lowercase"
                     [ngClass]="{ 'border-red-500': usernameTaken() }"
                   />
                   @if (usernameTaken()) {
-                    <p class="text-xs text-red-500 mt-1">Username is already taken</p>
+                    <p class="text-xs text-red-600 dark:text-red-400 mt-1">Username is already taken</p>
                   }
                 </div>
 
                 <div>
                   <label
+                    for="signup-email"
                     class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
                     >Email Address</label
                   >
                   <input
+                    id="signup-email"
                     [(ngModel)]="email"
                     (input)="onEmailInput()"
                     name="email"
                     type="email"
+                    autocomplete="email"
                     required
                     placeholder="you@example.com"
-                    class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all lowercase"
+                    class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors lowercase"
                     [ngClass]="{ 'border-red-500': emailTaken() }"
                   />
                   @if (emailTaken()) {
-                    <p class="text-xs text-red-500 mt-1">Email is already taken</p>
+                    <p class="text-xs text-red-600 dark:text-red-400 mt-1">Email is already taken</p>
                   }
                 </div>
 
                 <div class="relative">
                   <div class="flex items-center justify-between mb-2">
                     <label
+                      for="signup-phone"
                       class="block text-sm font-medium text-primary-700 dark:text-primary-300"
                       >Phone Number</label
                     >
@@ -107,26 +114,29 @@ import { CountrySelectorComponent } from '../../../shared/components/country-sel
                     </app-country-selector>
 
                     <input
+                      id="signup-phone"
                       [(ngModel)]="phoneNumber"
                       (input)="onPhoneInput()"
                       appOnlyNumbers
                       name="phoneNumber"
                       type="tel"
+                      autocomplete="tel-national"
                       inputmode="numeric"
                       pattern="[0-9]*"
                       placeholder="9876543210"
-                      class="flex-1 min-w-0 px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white text-sm placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all"
+                      class="flex-1 min-w-0 min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white text-sm placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
                       [ngClass]="{ 'border-red-500': phoneTaken() }"
                     />
                   </div>
                   @if (phoneTaken()) {
-                    <p class="text-xs text-red-500 mt-1">Phone number is already taken</p>
+                    <p class="text-xs text-red-600 dark:text-red-400 mt-1">Phone number is already taken</p>
                   }
                 </div>
 
                 @if (error()) {
                   <div
-                    class="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm animate-fade-in"
+                    role="alert"
+                    class="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm motion-safe:animate-fade-in"
                   >
                     {{ error() }}
                   </div>
@@ -146,38 +156,20 @@ import { CountrySelectorComponent } from '../../../shared/components/country-sel
                     class="text-xs text-primary-600 dark:text-primary-400 leading-relaxed"
                   >
                     I agree to the
-                    <a routerLink="/terms" class="text-brand-blue font-semibold hover:underline"
+                    <a routerLink="/terms" class="text-[#6366F1] dark:text-indigo-400 font-semibold hover:underline"
                       >Terms of Service</a
                     >
                     and
-                    <a routerLink="/privacy" class="text-brand-blue font-semibold hover:underline"
+                    <a routerLink="/privacy" class="text-[#6366F1] dark:text-indigo-400 font-semibold hover:underline"
                       >Privacy Policy</a
                     >
                     and consent to the processing of my data as per the DPDP Act 2023.
                   </label>
                 </div>
 
-                <!--
-              <button
-                type="submit"
-                [disabled]="
-                  loading() ||
-                  !username ||
-                  !email ||
-                  !phoneNumber ||
-                  usernameTaken() ||
-                  emailTaken() ||
-                  phoneTaken() ||
-                  !acceptedTerms
-                "
-                class="w-full mt-6 py-3 px-6 rounded-xl font-semibold text-white bg-brand-blue hover:bg-brand-blue/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-xl active:scale-[0.98] flex items-center justify-center gap-2"
-              >
-                Next
-              </button>
-              -->
-              <button
-                type="submit"
-                [disabled]="
+                <button
+                  type="submit"
+                  [disabled]="
                   loading() ||
                   !username ||
                   !email ||
@@ -186,7 +178,7 @@ import { CountrySelectorComponent } from '../../../shared/components/country-sel
                   (phoneNumber && phoneTaken()) ||
                   !acceptedTerms
                 "
-                class="w-full mt-6 py-3 px-6 rounded-xl font-semibold text-white bg-brand-blue hover:bg-brand-blue/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-xl active:scale-[0.98] flex items-center justify-center gap-2"
+                class="w-full mt-6 min-h-[44px] py-3 px-6 rounded-xl font-semibold text-white bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm active:scale-[0.98] flex items-center justify-center gap-2"
               >
                 Next
               </button>
@@ -196,7 +188,7 @@ import { CountrySelectorComponent } from '../../../shared/components/country-sel
                   <a
                     [routerLink]="['/login']"
                     [queryParams]="pendingRedirect ? { redirect: pendingRedirect } : {}"
-                    class="text-brand-blue font-bold hover:underline"
+                    class="text-[#6366F1] dark:text-indigo-400 font-bold hover:underline"
                     >Sign in</a
                   >
                 </p>

@@ -32,6 +32,7 @@ private enum BridgeState {
 struct LiveVoiceBridgeView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // STT service for mic capture
     @State private var liveSTT = SarvamLiveSTTService()
@@ -49,7 +50,6 @@ struct LiveVoiceBridgeView: View {
     @State private var bridgeState: BridgeState = .idle
     @State private var lastSpokenText: String = ""
     @State private var showVoicePicker: Bool = false
-    @State private var showLanguagePicker: Bool = false
     @State private var errorMessage: String? = nil
 
     // Waveform animation
@@ -58,8 +58,8 @@ struct LiveVoiceBridgeView: View {
 
     // Available source languages for STT
     private let availableLanguages: [(code: String, name: String)] = [
-        ("en-IN", "English 🇬🇧"),
-        ("hi-IN", "Hindi 🇮🇳"),
+        ("en-IN", "English (India)"),
+        ("hi-IN", "Hindi"),
         ("ta-IN", "Tamil"),
         ("te-IN", "Telugu"),
         ("bn-IN", "Bengali"),
@@ -82,7 +82,7 @@ struct LiveVoiceBridgeView: View {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundColor(Color.speakitWarning)
                             Text("Voice Bridge is currently disabled by system administrator.")
-                                .font(.system(size: 13, weight: .medium))
+                                .font(.speakitSecondary.weight(.medium))
                                 .foregroundColor(Color.speakitTextSecondary)
                         }
                         .padding(12)
@@ -118,8 +118,15 @@ struct LiveVoiceBridgeView: View {
         .onChange(of: liveSTT.errorMessage) { _, err in
             if let err { errorMessage = err }
         }
+        .onChange(of: liveTTS.bytesReceived) { _, bytes in
+            if case .converting = bridgeState, bytes > 0 {
+                bridgeState = .playing
+            }
+        }
         .onReceive(waveformTimer) { _ in
-            waveformPhase += 0.12
+            if isActiveState && !reduceMotion {
+                waveformPhase += 0.12
+            }
         }
         .onDisappear {
             stopBridge()
@@ -132,15 +139,16 @@ struct LiveVoiceBridgeView: View {
     private var headerRow: some View {
         HStack(alignment: .center) {
             Text("Voice Bridge")
-                .font(.system(size: 28, weight: .bold))
+                .font(.speakitTitleLarge)
                 .foregroundColor(Color.speakitTextPrimary)
 
             Spacer()
 
-            let remaining = appState.currentUser?.remainingCharacters ?? 0
-            SpeakITQuotaBadge(text: "\(remaining.formatted()) left")
-                .contentTransition(.numericText())
-                .animation(.easeInOut(duration: 0.25), value: remaining)
+            if let remaining = appState.currentUser?.remainingCharacters {
+                SpeakITQuotaBadge(text: "\(remaining.formatted()) left")
+                    .contentTransition(.numericText())
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: remaining)
+            }
         }
         .padding(.horizontal, SpeakITSpacing.screenMargin)
         .padding(.top, 8)
@@ -157,36 +165,28 @@ struct LiveVoiceBridgeView: View {
                 HStack(spacing: 12) {
                     ZStack {
                         Circle()
-                            .fill(Color.speakitPrimary.opacity(0.12))
+                            .fill(Color.speakitBadgeBackground)
                             .frame(width: 40, height: 40)
                         Image(systemName: "lock.fill")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(Color.speakitPrimary)
+                            .font(.speakitBody.weight(.bold))
+                            .foregroundColor(Color.speakitAccentText)
                     }
+                    .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Pro Plus Required")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.speakitSecondary.weight(.bold))
                             .foregroundColor(Color.speakitTextPrimary)
                         Text("Voice Bridge converts your voice into an AI voice in real time. Upgrade to unlock this feature.")
-                            .font(.system(size: 12))
+                            .font(.speakitCaption)
                             .foregroundColor(Color.speakitTextSecondary)
                     }
                 }
-                Button(action: {
-                    HapticManager.shared.selection()
+                SpeakITButton(
+                    title: "Upgrade to Pro Plus",
+                    icon: "arrow.up.circle.fill",
+                    style: .primary
+                ) {
                     appState.showPaywallSheet = true
-                }) {
-                    HStack {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 13, weight: .bold))
-                        Text("Upgrade to Pro Plus")
-                            .font(.system(size: 13, weight: .bold))
-                    }
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 40)
-                    .background(Color.speakitPrimary)
-                    .cornerRadius(10)
                 }
             }
             .padding(14)
@@ -211,78 +211,72 @@ struct LiveVoiceBridgeView: View {
                 HStack(spacing: 12) {
                     ZStack {
                         Circle()
-                            .fill(Color.speakitPrimary.opacity(0.12))
+                            .fill(Color.speakitBadgeBackground)
                             .frame(width: 38, height: 38)
                         Image(systemName: "waveform.circle.fill")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundColor(Color.speakitPrimary)
+                            .font(.speakitHeadline)
+                            .foregroundColor(Color.speakitAccentText)
                     }
+                    .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("AI Output Voice")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.speakitCaptionSmall.weight(.medium))
                             .foregroundColor(Color.speakitTextTertiary)
                         Text(selectedVoice.name)
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.speakitBody.weight(.semibold))
                             .foregroundColor(Color.speakitTextPrimary)
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.speakitCaption.weight(.semibold))
                         .foregroundColor(Color.speakitTextTertiary)
                 }
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
             Divider()
                 .background(Color.speakitBorder)
 
-            // Source language selector
+            // Source language selector (Native Menu)
             HStack(spacing: 12) {
                 ZStack {
                     Circle()
                         .fill(Color.speakitBadgeBackground)
                         .frame(width: 38, height: 38)
                     Image(systemName: "mic.fill")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(Color.speakitPrimary)
+                        .font(.speakitBody.weight(.bold))
+                        .foregroundColor(Color.speakitAccentText)
                 }
+                .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Microphone Language")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.speakitCaptionSmall.weight(.medium))
                         .foregroundColor(Color.speakitTextTertiary)
-                    SpeakITDropdownContainer {
-                        HStack(spacing: 4) {
-                            Text(availableLanguages.first(where: { $0.code == sourceLanguage })?.name ?? sourceLanguage)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundColor(Color.speakitTextPrimary)
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(Color.speakitTextTertiary)
-                        }
-                    } content: { isPresented in
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 0) {
-                                ForEach(availableLanguages, id: \.code) { lang in
-                                    SpeakITDropdownOptionRow(
-                                        title: lang.name,
-                                        icon: "globe",
-                                        isSelected: sourceLanguage == lang.code,
-                                        accentColor: Color.speakitPrimary
-                                    ) {
-                                        sourceLanguage = lang.code
-                                        isPresented.wrappedValue = false
-                                    }
-
-                                    if lang.code != availableLanguages.last?.code {
-                                        Divider().padding(.horizontal, 10).opacity(0.3)
-                                    }
+                    Menu {
+                        ForEach(availableLanguages, id: \.code) { lang in
+                            Button(action: {
+                                HapticManager.shared.selection()
+                                sourceLanguage = lang.code
+                            }) {
+                                if sourceLanguage == lang.code {
+                                    Label(lang.name, systemImage: "checkmark")
+                                } else {
+                                    Text(lang.name)
                                 }
                             }
-                            .padding(.vertical, 4)
                         }
-                        .frame(minWidth: 180)
-                        .frame(maxHeight: 300)
-                        .background(Color.speakitCardSurface)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(availableLanguages.first(where: { $0.code == sourceLanguage })?.name ?? sourceLanguage)
+                                .font(.speakitBody.weight(.semibold))
+                                .foregroundColor(Color.speakitTextPrimary)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.speakitCaptionSmall.weight(.semibold))
+                                .foregroundColor(Color.speakitTextTertiary)
+                        }
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget, alignment: .leading)
                     }
                 }
                 Spacer()
@@ -302,21 +296,18 @@ struct LiveVoiceBridgeView: View {
     private var waveformCard: some View {
         VStack(spacing: 10) {
             // Status label
-            HStack {
-                Circle()
-                    .fill(statusColor)
-                    .frame(width: 8, height: 8)
-                    .scaleEffect(isActiveState ? 1.3 : 1.0)
-                    .animation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true),
-                               value: isActiveState)
+            HStack(spacing: 6) {
+                Image(systemName: isActiveState ? "record.circle.fill" : "waveform")
+                    .font(.speakitCaptionSmall)
+                    .foregroundColor(statusColor)
+                    .accessibilityHidden(true)
                 Text(statusLabel)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.speakitSecondary.weight(.medium))
                     .foregroundColor(Color.speakitTextSecondary)
                 Spacer()
-                // Bytes received indicator
                 if liveTTS.bytesReceived > 0 {
                     Text("\(liveTTS.bytesReceived / 1024) KB received")
-                        .font(.system(size: 11, weight: .regular))
+                        .font(.speakitCaptionSmall.monospacedDigit())
                         .foregroundColor(Color.speakitTextTertiary)
                 }
             }
@@ -329,6 +320,7 @@ struct LiveVoiceBridgeView: View {
             }
             .frame(height: 52)
             .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
         }
         .padding(14)
         .background(Color.speakitCardSurface)
@@ -344,13 +336,13 @@ struct LiveVoiceBridgeView: View {
         let sttLevel = Double(liveSTT.audioLevel)
         let ttsLevel = Double(liveTTS.audioLevel)
         let combinedLevel = max(sttLevel, ttsLevel)
-        let amplitude: Double = isActiveState ? combinedLevel * 0.7 + 0.15 : 0.08
-        let height = amplitude * (0.5 + 0.5 * sin(phase)) * 44.0 + 4.0
+        let amplitude: Double = isActiveState ? (reduceMotion ? 0.5 : combinedLevel * 0.7 + 0.15) : 0.08
+        let height = amplitude * (reduceMotion ? 0.6 : (0.5 + 0.5 * sin(phase))) * 44.0 + 4.0
 
         return RoundedRectangle(cornerRadius: 2)
             .fill(barColor(for: index))
             .frame(width: 3, height: CGFloat(max(4, height)))
-            .animation(.easeInOut(duration: 0.08), value: height)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.08), value: height)
     }
 
     private func barColor(for index: Int) -> Color {
@@ -369,13 +361,13 @@ struct LiveVoiceBridgeView: View {
         if !lastSpokenText.isEmpty || !liveSTT.fullTranscriptText.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Last spoken")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.speakitCaption.weight(.medium))
                     .foregroundColor(Color.speakitTextTertiary)
 
                 // Partial live transcript
                 if !liveSTT.partialTranscript.isEmpty {
                     Text(liveSTT.partialTranscript)
-                        .font(.system(size: 14))
+                        .font(.speakitSecondary)
                         .foregroundColor(Color.speakitTextSecondary)
                         .italic()
                 }
@@ -383,7 +375,7 @@ struct LiveVoiceBridgeView: View {
                 // Last committed text sent to TTS
                 if !lastSpokenText.isEmpty {
                     Text(lastSpokenText)
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.speakitBody.weight(.medium))
                         .foregroundColor(Color.speakitTextPrimary)
                 }
             }
@@ -437,7 +429,7 @@ struct LiveVoiceBridgeView: View {
 
         // Validate ElevenLabs voice
         let voiceId = selectedVoice.id
-        guard selectedVoice.engine.lowercased() == "elevenlabs" else {
+        guard voiceId != "placeholder", selectedVoice.engine.lowercased() == "elevenlabs" else {
             errorMessage = "Please select an ElevenLabs voice for AI voice output."
             showVoicePicker = true
             return
@@ -477,13 +469,6 @@ struct LiveVoiceBridgeView: View {
 
         bridgeState = .converting
         liveTTS.sendText(text)
-
-        // Transition to playing state with a short delay (TTS latency ~75ms)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            if case .converting = self.bridgeState {
-                self.bridgeState = .playing
-            }
-        }
     }
 
     // MARK: - Computed State Helpers
@@ -525,6 +510,7 @@ private struct VoiceBridgeVoicePickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var voices: [Voice] = []
     @State private var isLoading: Bool = true
+    @State private var loadError: String? = nil
 
     var body: some View {
         NavigationStack {
@@ -532,6 +518,17 @@ private struct VoiceBridgeVoicePickerSheet: View {
                 if isLoading {
                     ProgressView("Loading voices…")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let loadError = loadError {
+                    ContentUnavailableView {
+                        Label("Unable to Load Voices", systemImage: "wifi.slash")
+                    } description: {
+                        Text(loadError)
+                    } actions: {
+                        Button("Retry") {
+                            Task { await loadVoices() }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
                 } else if voices.isEmpty {
                     ContentUnavailableView(
                         "No ElevenLabs Voices",
@@ -550,23 +547,25 @@ private struct VoiceBridgeVoicePickerSheet: View {
                                         .fill(Color.speakitBadgeBackground)
                                         .frame(width: 36, height: 36)
                                     Image(systemName: "waveform")
-                                        .font(.system(size: 14, weight: .bold))
-                                        .foregroundColor(Color.speakitPrimary)
+                                        .font(.speakitSecondary.weight(.bold))
+                                        .foregroundColor(Color.speakitAccentText)
                                 }
+                                .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(voice.name)
-                                        .font(.system(size: 15, weight: .semibold))
+                                        .font(.speakitHeadline)
                                         .foregroundColor(Color.speakitTextPrimary)
-                                    Text("\(voice.gender) · \(voice.languageName)")
-                                        .font(.system(size: 12))
+                                    Text("\(voice.gender.capitalized) · \(voice.languageName)")
+                                        .font(.speakitCaption)
                                         .foregroundColor(Color.speakitTextSecondary)
                                 }
                                 Spacer()
                                 if voice.id == selectedVoice.id {
                                     Image(systemName: "checkmark.circle.fill")
-                                        .foregroundColor(Color.speakitPrimary)
+                                        .foregroundColor(Color.speakitAccentText)
                                 }
                             }
+                            .frame(minHeight: SpeakITSpacing.minTouchTarget)
                         }
                         .buttonStyle(.plain)
                         .listRowBackground(Color.speakitCardSurface)
@@ -581,7 +580,7 @@ private struct VoiceBridgeVoicePickerSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
-                        .foregroundColor(Color.speakitPrimary)
+                        .foregroundColor(Color.speakitAccentText)
                 }
             }
         }
@@ -592,11 +591,13 @@ private struct VoiceBridgeVoicePickerSheet: View {
 
     private func loadVoices() async {
         isLoading = true
+        loadError = nil
         do {
             let allVoices: [Voice] = try await HTTPClient.shared.request(.voices)
             voices = allVoices.filter { $0.engine.lowercased() == "elevenlabs" }
         } catch {
             voices = []
+            loadError = error.userFriendlyMessage
         }
         isLoading = false
     }

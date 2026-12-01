@@ -22,19 +22,18 @@ struct BillingHistorySheet: View {
                 if isLoading {
                     VStack(spacing: 12) {
                         ProgressView()
-                            .scaleEffect(1.2)
                         Text("Loading payment history...")
-                            .font(.system(size: 13))
+                            .font(.speakitCaption)
                             .foregroundColor(Color.speakitTextSecondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let error = errorMessage {
                     VStack(spacing: 16) {
                         Image(systemName: "exclamationmark.triangle")
-                            .font(.system(size: 36))
+                            .font(.speakitTitleLarge)
                             .foregroundColor(Color.speakitError)
                         Text(error)
-                            .font(.system(size: 14))
+                            .font(.speakitSecondary)
                             .foregroundColor(Color.speakitTextSecondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 32)
@@ -42,19 +41,21 @@ struct BillingHistorySheet: View {
                         Button("Retry") {
                             loadHistory()
                         }
-                        .foregroundColor(Color.speakitPrimary)
+                        .font(.speakitHeadline)
+                        .foregroundColor(Color.speakitAccentText)
+                        .frame(minWidth: SpeakITSpacing.minTouchTarget, minHeight: SpeakITSpacing.minTouchTarget)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if items.isEmpty {
                     VStack(spacing: 12) {
                         Image(systemName: "creditcard")
-                            .font(.system(size: 40))
+                            .font(.speakitTitleLarge)
                             .foregroundColor(Color.speakitTextTertiary)
                         Text("No Billing History")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.speakitHeadline)
                             .foregroundColor(Color.speakitTextPrimary)
                         Text("Your subscription payments and invoices will appear here.")
-                            .font(.system(size: 13))
+                            .font(.speakitCaption)
                             .foregroundColor(Color.speakitTextSecondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 40)
@@ -80,7 +81,7 @@ struct BillingHistorySheet: View {
                     Button("Done") {
                         dismiss()
                     }
-                    .foregroundColor(Color.speakitPrimary)
+                    .foregroundColor(Color.speakitAccentText)
                 }
             }
             .task {
@@ -114,7 +115,7 @@ struct BillingHistorySheet: View {
                     let iconName: String = {
                         if item.isCancellation { return "xmark.circle.fill" }
                         if item.isDowngrade { return "arrow.down.circle.fill" }
-                        if item.isUpgrade { return "sparkles" }
+                        if item.isUpgrade { return "arrow.up.circle.fill" }
                         return item.isSuccess ? "checkmark" : (item.isPending ? "clock" : "xmark")
                     }()
                     
@@ -123,7 +124,7 @@ struct BillingHistorySheet: View {
                         .frame(width: 40, height: 40)
                     
                     Image(systemName: iconName)
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.speakitSecondary.weight(.bold))
                         .foregroundColor(circleColor)
                 }
                 
@@ -136,31 +137,31 @@ struct BillingHistorySheet: View {
                     }()
                     
                     Text(rowTitle)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.speakitSecondary.weight(.semibold))
                         .foregroundColor(Color.speakitTextPrimary)
                     
                     Text(item.formattedDate)
-                        .font(.system(size: 11))
+                        .font(.speakitCaptionSmall)
                         .foregroundColor(Color.speakitTextSecondary)
                     
                     if let note = item.invoiceNote, (item.isUpgrade || item.isDowngrade || item.isCancellation) {
                         Text(note)
-                            .font(.system(size: 10))
+                            .font(.speakitCaptionSmall)
                             .foregroundColor(Color.speakitTextTertiary)
                             .lineLimit(1)
                             .truncationMode(.tail)
                     } else if item.isAppleStoreKit {
                         HStack(spacing: 3) {
                             Image(systemName: "applelogo")
-                                .font(.system(size: 9))
+                                .font(.speakitCaptionSmall)
                             Text("Apple StoreKit • \(item.displayTransactionId)")
-                                .font(.system(size: 10, design: .monospaced))
+                                .font(.speakitMonoBadge)
                                 .lineLimit(1)
                         }
                         .foregroundColor(Color.speakitTextTertiary)
                     } else if let orderId = item.razorpayOrderId {
                         Text(orderId)
-                            .font(.system(size: 10, design: .monospaced))
+                            .font(.speakitMonoBadge)
                             .foregroundColor(Color.speakitTextTertiary)
                             .lineLimit(1)
                     }
@@ -170,7 +171,7 @@ struct BillingHistorySheet: View {
                 
                 VStack(alignment: .trailing, spacing: 4) {
                     Text(item.formattedAmount)
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.speakitSecondary.weight(.bold))
                         .foregroundColor(Color.speakitTextPrimary)
                     
                     HStack(spacing: 4) {
@@ -184,21 +185,22 @@ struct BillingHistorySheet: View {
                         let statusColor: Color = {
                             if item.isCancellation { return Color.speakitWarning }
                             if item.isDowngrade { return Color.speakitWarning }
-                            if item.isUpgrade { return Color.speakitPrimary }
+                            if item.isUpgrade { return Color.speakitAccentText }
                             return item.isSuccess ? Color.speakitSuccess : (item.isPending ? Color.speakitWarning : Color.speakitError)
                         }()
                         
                         Text(statusText)
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.speakitCaptionSmall.weight(.bold))
                             .foregroundColor(statusColor)
                         
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.speakitCaptionSmall.weight(.semibold))
                             .foregroundColor(Color.speakitTextTertiary)
                     }
                 }
             }
             .padding(.vertical, 4)
+            .frame(minHeight: SpeakITSpacing.minTouchTarget)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -216,7 +218,7 @@ struct BillingHistorySheet: View {
                 }
             } catch {
                 await MainActor.run {
-                    self.errorMessage = (error as? APIError)?.errorDescription ?? "Failed to load billing history"
+                    self.errorMessage = error.userFriendlyMessage
                     self.isLoading = false
                 }
             }

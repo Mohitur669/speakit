@@ -18,7 +18,7 @@ struct SpeakITHistoryRow: View {
     var onPlay: () -> Void
     
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             if isSelectionMode {
                 // Multiselect Checkbox
                 Button(action: {
@@ -26,12 +26,13 @@ struct SpeakITHistoryRow: View {
                     onSelect?()
                 }) {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundColor(isSelected ? Color.speakitPrimary : Color.speakitTextTertiary)
-                        .frame(width: 36, height: 36)
+                        .font(.speakitTitleSection)
+                        .foregroundColor(isSelected ? Color.speakitAccentText : Color.speakitTextTertiary)
+                        .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isSelected ? "Selected" : "Not selected")
+                .accessibilityLabel(isSelected ? "Deselect \(item.textSnippet)" : "Select \(item.textSnippet)")
             } else if item.engineType == "STT" && item.audioUrl == nil {
                 // Microphone icon for STT items without audio URL
                 Button(action: {
@@ -44,9 +45,11 @@ struct SpeakITHistoryRow: View {
                             .frame(width: 36, height: 36)
                         
                         Image(systemName: "mic.fill")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundColor(Color.speakitPrimary)
+                            .font(.speakitCaption.weight(.bold))
+                            .foregroundColor(Color.speakitAccentText)
                     }
+                    .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("View transcription for \(item.textSnippet)")
@@ -64,76 +67,75 @@ struct SpeakITHistoryRow: View {
                         if isLoading {
                             ProgressView()
                                 .progressViewStyle(CircularProgressViewStyle(tint: Color.speakitPrimary))
-                                .scaleEffect(0.7)
+                                .scaleEffect(0.75)
                         } else if isPlaying {
                             Image(systemName: "pause.fill")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundColor(Color.speakitPrimary)
+                                .font(.speakitCaptionSmall.weight(.bold))
+                                .foregroundColor(Color.speakitAccentText)
                         } else {
                             Image(systemName: "play.fill")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundColor(Color.speakitPrimary)
+                                .font(.speakitCaptionSmall.weight(.bold))
+                                .foregroundColor(Color.speakitAccentText)
                                 .offset(x: 1)
                         }
                     }
+                    .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(isPlaying ? "Pause \(item.textSnippet)" : "Play \(item.textSnippet)")
             }
             
-            // Text snippet & subtitle - tapping opens detail or toggles selection
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.textSnippet)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(Color.speakitTextPrimary)
-                    .lineLimit(1)
-                
-                Text(item.subtitle)
-                    .font(.system(size: 11, weight: .regular))
-                    .foregroundColor(Color.speakitTextSecondary)
-            }
-            .contentShape(Rectangle())
-            .onTapGesture {
+            // Row content button - tapping opens detail or toggles selection
+            Button(action: {
                 if isSelectionMode {
                     HapticManager.shared.selection()
                     onSelect?()
                 } else {
                     onTap?()
                 }
-            }
-            
-            Spacer()
-            
-            // Timestamp (Date and Time in AM/PM directly stamped) and optional chevron
-            HStack(spacing: 6) {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(item.formattedDate)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(Color.speakitTextSecondary)
+            }) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.textSnippet)
+                            .font(.speakitSecondary.weight(.semibold))
+                            .foregroundColor(Color.speakitTextPrimary)
+                            .lineLimit(1)
+                        
+                        Text(item.subtitle)
+                            .font(.speakitCaptionSmall)
+                            .foregroundColor(Color.speakitTextSecondary)
+                    }
                     
-                    Text(item.formattedTime)
-                        .font(.system(size: 10, weight: .regular))
-                        .foregroundColor(Color.speakitTextTertiary)
+                    Spacer()
+                    
+                    HStack(spacing: 6) {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(item.formattedDate)
+                                .font(.speakitCaptionSmall.weight(.semibold))
+                                .foregroundColor(Color.speakitTextSecondary)
+                            
+                            Text(item.formattedTime)
+                                .font(.speakitCaptionSmall)
+                                .foregroundColor(Color.speakitTextTertiary)
+                        }
+                        
+                        if !isSelectionMode {
+                            Image(systemName: "chevron.right")
+                                .font(.speakitCaptionSmall.weight(.semibold))
+                                .foregroundColor(Color.speakitTextTertiary)
+                        }
+                    }
                 }
-                
-                if !isSelectionMode {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(Color.speakitTextTertiary.opacity(0.7))
-                }
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if isSelectionMode {
-                    HapticManager.shared.selection()
-                    onSelect?()
-                } else {
-                    onTap?()
-                }
-            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
         }
-        .padding(.horizontal, 16)
-        .frame(height: 70)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(minHeight: 70)
         .background(isSelected ? Color.speakitBadgeBackground.opacity(0.7) : Color.speakitCardSurface)
         .cornerRadius(14)
         .overlay(

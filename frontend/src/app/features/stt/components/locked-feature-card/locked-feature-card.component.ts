@@ -8,13 +8,13 @@ import { RouterLink } from '@angular/router';
   imports: [RouterLink],
   template: `
     <div
-      class="flex flex-col items-center justify-center p-12 text-center bg-white dark:bg-primary-900 rounded-3xl border border-primary-300 dark:border-primary-700 shadow-xl max-w-2xl mx-auto animate-fade-in"
+      class="flex flex-col items-center justify-center p-12 text-center bg-white dark:bg-primary-900 rounded-3xl border border-primary-300 dark:border-primary-700 shadow-xl max-w-2xl mx-auto motion-safe:animate-fade-in"
     >
       <div
-        class="w-20 h-20 bg-linear-to-br from-brand-blue/10 to-brand-purple/10 rounded-full flex items-center justify-center mb-6"
+        class="w-20 h-20 bg-[#6366F1]/10 rounded-full flex items-center justify-center mb-6"
       >
         <svg
-          class="w-10 h-10 text-brand-blue"
+          class="w-10 h-10 text-[#6366F1] dark:text-indigo-400"
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -36,13 +36,13 @@ import { RouterLink } from '@angular/router';
         International AI.
       </p>
 
-      <button
+      <a
         routerLink="/stt"
         [queryParams]="{ autostart: 'PRO_PLUS' }"
-        class="px-8 py-3.5 bg-brand-blue text-white font-bold rounded-2xl shadow-lg hover:shadow-brand-blue/20 active:scale-[0.98] transition-all"
+        class="inline-flex items-center justify-center min-h-[48px] px-8 py-3.5 bg-[#6366F1] hover:bg-[#4F46E5] text-white font-bold rounded-2xl shadow-sm active:scale-[0.98] transition-colors"
       >
         Upgrade to Unlock
-      </button>
+      </a>
     </div>
   `,
 })

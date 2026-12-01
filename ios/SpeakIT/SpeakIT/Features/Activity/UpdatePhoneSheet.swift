@@ -29,16 +29,16 @@ struct UpdatePhoneSheet: View {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Phone Number (Optional)")
-                            .font(.system(size: 17, weight: .bold))
+                            .font(.speakitHeadline)
                             .foregroundColor(Color.speakitTextPrimary)
                         Text("Add or update your 10-digit mobile number for identification and easy login. Leave blank to remove.")
-                            .font(.system(size: 13))
+                            .font(.speakitCaption)
                             .foregroundColor(Color.speakitTextSecondary)
                     }
                     
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Phone Number")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.speakitCaption.weight(.semibold))
                             .foregroundColor(Color.speakitTextSecondary)
                         
                         SpeakITTextField(
@@ -50,13 +50,13 @@ struct UpdatePhoneSheet: View {
                         
                         HStack {
                             Text(phoneHelperText)
-                                .font(.system(size: 11))
+                                .font(.speakitCaptionSmall)
                                 .foregroundColor(isPhoneLengthValid ? Color.speakitTextTertiary : Color.speakitWarning)
                             Spacer()
                             if !phoneNumber.isEmpty {
                                 Text("\(phoneNumber.count)/10")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundColor(phoneNumber.count == 10 ? Color.speakitPrimary : Color.speakitTextTertiary)
+                                    .font(.speakitCaptionSmall.weight(.medium))
+                                    .foregroundColor(phoneNumber.count == 10 ? Color.speakitAccentText : Color.speakitTextTertiary)
                             }
                         }
                         .padding(.top, 2)
@@ -78,13 +78,13 @@ struct UpdatePhoneSheet: View {
                             }) {
                                 HStack(spacing: 6) {
                                     Image(systemName: "trash")
-                                        .font(.system(size: 13))
+                                        .font(.speakitCaption)
                                     Text("Remove Phone Number")
-                                        .font(.system(size: 13, weight: .semibold))
+                                        .font(.speakitCaption.weight(.semibold))
                                 }
                                 .foregroundColor(Color.speakitDestructive)
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 44)
+                                .frame(minHeight: SpeakITSpacing.minTouchTarget)
                             }
                             .buttonStyle(.plain)
                             .disabled(isLoading)

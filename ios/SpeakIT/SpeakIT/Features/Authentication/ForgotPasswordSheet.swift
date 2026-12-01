@@ -63,15 +63,15 @@ struct ForgotPasswordSheet: View {
                         .fill(Color.speakitPrimary.opacity(0.12))
                         .frame(width: 44, height: 44)
                     Image(systemName: "key.fill")
-                        .foregroundColor(Color.speakitPrimary)
-                        .font(.system(size: 18))
+                        .foregroundColor(Color.speakitAccentText)
+                        .font(.speakitHeadline)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Password Recovery")
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.speakitHeadline)
                         .foregroundColor(Color.speakitTextPrimary)
                     Text("We'll send a 6-digit verification code to your email.")
-                        .font(.system(size: 13))
+                        .font(.speakitCaption)
                         .foregroundColor(Color.speakitTextSecondary)
                 }
             }
@@ -107,15 +107,15 @@ struct ForgotPasswordSheet: View {
                         .fill(Color.speakitPrimary.opacity(0.12))
                         .frame(width: 44, height: 44)
                     Image(systemName: "lock.rotation")
-                        .foregroundColor(Color.speakitPrimary)
-                        .font(.system(size: 18))
+                        .foregroundColor(Color.speakitAccentText)
+                        .font(.speakitHeadline)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Enter Verification Code")
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.speakitHeadline)
                         .foregroundColor(Color.speakitTextPrimary)
                     Text("Sent to \(email)")
-                        .font(.system(size: 13))
+                        .font(.speakitCaption)
                         .foregroundColor(Color.speakitTextSecondary)
                 }
             }
@@ -147,9 +147,11 @@ struct ForgotPasswordSheet: View {
                     requestResetOtp()
                 }) {
                     Text("Resend Code")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(Color.speakitPrimary)
+                        .font(.speakitCaption.weight(.semibold))
+                        .foregroundColor(Color.speakitAccentText)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
                 }
+                .disabled(isLoading)
                 Spacer()
             }
             

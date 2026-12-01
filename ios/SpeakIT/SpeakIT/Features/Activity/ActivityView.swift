@@ -31,7 +31,7 @@ struct ActivityView: View {
         var displayName: String {
             switch self {
             case .all: return "All"
-            case .translate: return "Translate"
+            case .translate: return "Speak"
             case .transcribe: return "Transcribe"
             case .liveChat: return "Live Chat"
             }
@@ -46,7 +46,10 @@ struct ActivityView: View {
     @State private var selectedItemIds: Set<Int64> = []
     @State private var showDeleteSelectedConfirmation: Bool = false
     @State private var isDeletingSelected: Bool = false
+    @State private var isClearingAll: Bool = false
+    @State private var historyLoadError: String? = nil
     @State private var usageAnalytics: UsageAnalytics? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
     // Audio Playback Tracking (Lazy-loading on click)
     @State private var playerManager = AudioPlayerManager.shared
@@ -56,11 +59,11 @@ struct ActivityView: View {
     
     var body: some View {
         ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                LazyVStack(alignment: .leading, spacing: 18) {
                     // Header Row
                     HStack {
                         Text("Activity")
-                            .font(.system(size: 30, weight: .bold))
+                            .font(.speakitTitleLarge)
                             .foregroundColor(Color.speakitTextPrimary)
                         
                         Spacer()
@@ -70,9 +73,10 @@ struct ActivityView: View {
                             appState.selectedTab = 4
                         }) {
                             Image(systemName: "gearshape")
-                                .font(.system(size: 20, weight: .semibold))
+                                .font(.speakitTitleSection)
                                 .foregroundColor(Color.speakitTextSecondary)
-                                .frame(width: 44, height: 44)
+                                .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
+                                .contentShape(Rectangle())
                         }
                         .accessibilityLabel("Profile & Settings")
                         .accessibilityIdentifier("profile.settings")
@@ -80,96 +84,108 @@ struct ActivityView: View {
                     .padding(.top, 8)
                     
                     // Plan & Quota Card
-                    let user = appState.currentUser ?? User.sample
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(user.planType.displayName)
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(Color.speakitPrimary)
-                        
-                        Text("\(user.charactersUsed.formatted()) / \(user.characterLimit.formatted())")
-                            .font(.system(size: 22, weight: .bold))
-                            .foregroundColor(Color.speakitTextPrimary)
-                        
-                        // Progress Bar
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                RoundedRectangle(cornerRadius: 5)
-                                    .fill(Color.speakitBorder)
-                                    .frame(height: 10)
-                                
-                                RoundedRectangle(cornerRadius: 5)
-                                    .fill(Color.speakitPrimary)
-                                    .frame(width: geo.size.width * CGFloat(user.usagePercentage), height: 10)
-                            }
-                        }
-                        .frame(height: 10)
-                        
-                        HStack {
-                            Text("\(user.remainingCharacters.formatted()) remaining")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(Color.speakitTextSecondary)
+                    if let user = appState.currentUser {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(user.planType.displayName)
+                                .font(.speakitCaptionSmall.weight(.bold))
+                                .foregroundColor(Color.speakitAccentText)
                             
-                            Spacer()
+                            Text("\(user.charactersUsed.formatted()) / \(user.characterLimit.formatted())")
+                                .font(.speakitTitleSection.monospacedDigit())
+                                .foregroundColor(Color.speakitTextPrimary)
                             
-                            Text("\(Int(user.usagePercentage * 100))% used")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundColor(Color.speakitPrimary)
-                        }
-                        
-                        // Daily Burn Rate
-                        if let analytics = usageAnalytics {
-                            Divider()
-                                .background(Color.speakitBorder)
-                                .padding(.vertical, 4)
+                            ProgressView(value: min(max(user.usagePercentage, 0), 1))
+                                .tint(Color.speakitPrimary)
                             
                             HStack {
-                                Label("Avg. Usage: \(Int(analytics.burnRatePerDay).formatted()) chars/day", systemImage: "chart.line.uptrend.xyaxis")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(.orange)
+                                Text("\(user.remainingCharacters.formatted()) remaining")
+                                    .font(.speakitCaption.weight(.semibold).monospacedDigit())
+                                    .foregroundColor(Color.speakitTextSecondary)
                                 
                                 Spacer()
                                 
-                                if analytics.daysRemainingInMonth > 0 {
-                                    Text("Renews in \(analytics.daysRemainingInMonth)d")
-                                        .font(.system(size: 11, weight: .medium))
-                                        .foregroundColor(Color.speakitTextSecondary)
+                                Text("\(Int(user.usagePercentage * 100))% used")
+                                    .font(.speakitCaption.weight(.bold).monospacedDigit())
+                                    .foregroundColor(Color.speakitAccentText)
+                            }
+                            
+                            if let analytics = usageAnalytics {
+                                Divider()
+                                    .background(Color.speakitBorder)
+                                    .padding(.vertical, 4)
+                                
+                                HStack {
+                                    Label("Avg. Usage: \(Int(analytics.burnRatePerDay).formatted()) chars/day", systemImage: "chart.line.uptrend.xyaxis")
+                                        .font(.speakitCaptionSmall.weight(.semibold))
+                                        .foregroundColor(Color.speakitWarning)
+                                    
+                                    Spacer()
+                                    
+                                    if analytics.daysRemainingInMonth > 0 {
+                                        Text("Renews in \(analytics.daysRemainingInMonth)d")
+                                            .font(.speakitCaptionSmall.weight(.medium))
+                                            .foregroundColor(Color.speakitTextSecondary)
+                                    }
                                 }
                             }
                         }
+                        .padding(18)
+                        .background(Color.speakitCardSurface)
+                        .cornerRadius(18)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 18)
+                                .stroke(Color.speakitBorder, lineWidth: 1)
+                        )
+                        .accessibilityIdentifier("activity.quota")
+                    } else {
+                        HStack(spacing: 12) {
+                            Text("Account quota unavailable")
+                                .font(.speakitSecondary)
+                                .foregroundColor(Color.speakitTextSecondary)
+                            Spacer()
+                            Button("Refresh") {
+                                Task { await appState.loadCurrentUser() }
+                            }
+                            .font(.speakitSecondary.weight(.semibold))
+                            .foregroundColor(Color.speakitAccentText)
+                            .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                        }
+                        .padding(18)
+                        .background(Color.speakitCardSurface)
+                        .cornerRadius(18)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 18)
+                                .stroke(Color.speakitBorder, lineWidth: 1)
+                        )
+                        .accessibilityIdentifier("activity.quota")
                     }
-                    .padding(18)
-                    .background(Color.speakitCardSurface)
-                    .cornerRadius(18)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 18)
-                            .stroke(Color.speakitBorder, lineWidth: 1)
-                    )
-                    .accessibilityIdentifier("activity.quota")
                     
-                    // Section Header with Edit/Select Toggle and Max History Selector Dropdown
+                    // Section Header with Edit/Select Toggle
                     HStack(spacing: 8) {
                         Text("History")
-                            .font(.system(size: 20, weight: .bold))
+                            .font(.speakitTitleSection)
                             .foregroundColor(Color.speakitTextPrimary)
                         
                         Spacer()
                         
                         if isSelectionMode {
-                            // "Select All" / "Deselect All"
+                            let visibleIds = Set(filteredHistoryItems.map(\.id))
+                            let allVisibleSelected = !visibleIds.isEmpty && visibleIds.isSubset(of: selectedItemIds)
                             Button(action: {
                                 HapticManager.shared.selection()
-                                if selectedItemIds.count == historyItems.count {
-                                    selectedItemIds.removeAll()
+                                if allVisibleSelected {
+                                    selectedItemIds.subtract(visibleIds)
                                 } else {
-                                    selectedItemIds = Set(historyItems.map { $0.id })
+                                    selectedItemIds.formUnion(visibleIds)
                                 }
                             }) {
-                                Text(selectedItemIds.count == historyItems.count ? "Deselect All" : "Select All")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundColor(Color.speakitPrimary)
+                                Text(allVisibleSelected ? "Deselect All" : "Select All")
+                                    .font(.speakitCaption.weight(.semibold))
+                                    .foregroundColor(Color.speakitAccentText)
+                                    .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                                    .contentShape(Rectangle())
                             }
                             
-                            // "Done" button to exit multiselect mode
                             Button(action: {
                                 HapticManager.shared.selection()
                                 withAnimation {
@@ -178,41 +194,45 @@ struct ActivityView: View {
                                 }
                             }) {
                                 Text("Done")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundColor(Color.speakitPrimary)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 4)
+                                    .font(.speakitCaption.weight(.bold))
+                                    .foregroundColor(Color.speakitAccentText)
+                                    .padding(.horizontal, 12)
+                                    .frame(minHeight: SpeakITSpacing.minTouchTarget)
                                     .background(Color.speakitBadgeBackground)
                                     .clipShape(Capsule())
                             }
-                        } else {
-                            if !historyItems.isEmpty {
-                                // "Select" button to enter multiselect mode
-                                Button(action: {
-                                    HapticManager.shared.selection()
-                                    withAnimation {
-                                        isSelectionMode = true
-                                        selectedItemIds.removeAll()
-                                    }
-                                }) {
-                                    Text("Select")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundColor(Color.speakitPrimary)
+                        } else if !filteredHistoryItems.isEmpty {
+                            Button(action: {
+                                HapticManager.shared.selection()
+                                withAnimation {
+                                    isSelectionMode = true
+                                    selectedItemIds.removeAll()
                                 }
-                                
-                                Button(action: {
-                                    showClearConfirmation = true
-                                }) {
-                                    Text("Clear All")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundColor(Color.speakitPrimary)
-                                }
+                            }) {
+                                Text("Select")
+                                    .font(.speakitCaption.weight(.semibold))
+                                    .foregroundColor(Color.speakitAccentText)
+                                    .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                                    .padding(.horizontal, 6)
+                                    .contentShape(Rectangle())
                             }
+                            
+                            Button(action: {
+                                showClearConfirmation = true
+                            }) {
+                                Text("Clear All")
+                                    .font(.speakitCaption.weight(.semibold))
+                                    .foregroundColor(Color.speakitDestructive)
+                                    .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                                    .padding(.horizontal, 6)
+                                    .contentShape(Rectangle())
+                            }
+                            .disabled(isClearingAll)
                         }
                     }
                     .padding(.top, 8)
                     
-                    // Filter Segmented Control: [All, TTS, STT]
+                    // Filter Segmented Control
                     Picker("Filter Activity", selection: $selectedFilter) {
                         ForEach(ActivityFilter.allCases) { filter in
                             Text(filter.displayName).tag(filter)
@@ -228,10 +248,19 @@ struct ActivityView: View {
                         HStack {
                             Spacer()
                             ProgressView("Loading history…")
-                                .font(.system(size: 13, weight: .medium))
+                                .font(.speakitSecondary.weight(.medium))
                                 .foregroundColor(Color.speakitTextSecondary)
                                 .padding(.vertical, 32)
                             Spacer()
+                        }
+                    } else if let loadErr = historyLoadError, historyItems.isEmpty {
+                        SpeakITEmptyState(
+                            icon: "wifi.slash",
+                            title: "Unable to Load History",
+                            description: loadErr,
+                            buttonTitle: "Retry"
+                        ) {
+                            Task { await loadInitialHistory() }
                         }
                     } else if filteredHistoryItems.isEmpty {
                         SpeakITEmptyState(
@@ -270,7 +299,7 @@ struct ActivityView: View {
                                     ProgressView()
                                         .scaleEffect(0.85)
                                     Text("Loading next \(pageSize)…")
-                                        .font(.system(size: 12, weight: .medium))
+                                        .font(.speakitCaption.weight(.medium))
                                         .foregroundColor(Color.speakitTextSecondary)
                                 }
                                 .frame(maxWidth: .infinity)
@@ -285,27 +314,25 @@ struct ActivityView: View {
                                     }) {
                                         HStack(spacing: 6) {
                                             Image(systemName: "arrow.down.circle.fill")
-                                                .font(.system(size: 13, weight: .semibold))
                                             Text("Load More")
-                                                .font(.system(size: 13, weight: .semibold))
                                         }
-                                        .foregroundColor(Color.speakitPrimary)
+                                        .font(.speakitSecondary.weight(.semibold))
+                                        .foregroundColor(Color.speakitAccentText)
                                         .padding(.horizontal, 16)
-                                        .padding(.vertical, 8)
+                                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
                                         .background(Color.speakitBadgeBackground)
                                         .clipShape(Capsule())
                                     }
                                     .buttonStyle(.plain)
                                     
-                                    // Page size selector dropdown beside Load More
                                     pageSizeMenu
                                 }
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)
                             } else if historyItems.count >= pageSize {
                                 HStack(spacing: 12) {
-                                    Text("Showing all \(historyItems.count) generations")
-                                        .font(.system(size: 11, weight: .medium))
+                                    Text("Showing \(historyItems.count) items")
+                                        .font(.speakitCaptionSmall.weight(.medium))
                                         .foregroundColor(Color.speakitTextTertiary)
                                     
                                     pageSizeMenu
@@ -350,16 +377,10 @@ struct ActivityView: View {
             .alert("Clear History", isPresented: $showClearConfirmation) {
                 Button("Cancel", role: .cancel) {}
                 Button("Clear All", role: .destructive) {
-                    historyItems.removeAll()
-                    currentPage = 0
-                    hasMorePages = false
-                    Task {
-                        struct EmptyResponse: Codable {}
-                        let _: EmptyResponse? = try? await HTTPClient.shared.request(.clearAllHistory, method: "DELETE")
-                    }
+                    clearAllHistory()
                 }
             } message: {
-                Text("Are you sure you want to clear your generation logs?")
+                Text("Are you sure you want to permanently clear your generation history?")
             }
             .task(id: selectedFilter) {
                 historyItems.removeAll()
@@ -386,8 +407,8 @@ struct ActivityView: View {
     // MARK: - Multiselect Floating Bar
     private var selectionActionBar: some View {
         HStack(spacing: 12) {
-            Text("\(selectedItemIds.count) of \(historyItems.count) selected")
-                .font(.system(size: 13, weight: .medium))
+            Text("\(selectedItemIds.count) of \(filteredHistoryItems.count) selected")
+                .font(.speakitSecondary.weight(.medium))
                 .foregroundColor(Color.speakitTextSecondary)
             
             Spacer()
@@ -398,24 +419,25 @@ struct ActivityView: View {
                 HStack(spacing: 6) {
                     if isDeletingSelected {
                         ProgressView()
-                            .scaleEffect(0.75)
+                            .tint(.white)
+                            .scaleEffect(0.8)
                     } else {
                         Image(systemName: "trash.fill")
-                            .font(.system(size: 12))
+                            .font(.speakitCaption)
                     }
                     Text(selectedItemIds.isEmpty ? "Delete" : "Delete (\(selectedItemIds.count))")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.speakitSecondary.weight(.bold))
                 }
                 .foregroundColor(selectedItemIds.isEmpty ? Color.speakitTextTertiary : .white)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
                 .background(selectedItemIds.isEmpty ? Color.gray.opacity(0.18) : Color.speakitDestructive)
                 .clipShape(Capsule())
             }
             .disabled(selectedItemIds.isEmpty || isDeletingSelected)
         }
         .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .padding(.vertical, 10)
         .background(Color.speakitCardSurface)
         .cornerRadius(18)
         .shadow(color: Color.black.opacity(0.08), radius: 10, y: 4)
@@ -425,32 +447,32 @@ struct ActivityView: View {
         )
         .padding(.horizontal, SpeakITSpacing.screenMargin)
         .padding(.bottom, 8)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
     }
     
     // MARK: - Page Size Selector Menu
     private var pageSizeMenu: some View {
-        SpeakITDropdownMenu(
-            selection: Binding(
-                get: { pageSize },
-                set: { changePageSize(to: $0) }
-            ),
-            options: pageSizeOptions,
-            title: { "\($0) items" },
-            accentColor: Color.speakitPrimary,
-            minWidth: 140
-        ) {
+        Menu {
+            ForEach(pageSizeOptions, id: \.self) { size in
+                Button(action: { changePageSize(to: size) }) {
+                    if pageSize == size {
+                        Label("\(size) items", systemImage: "checkmark")
+                    } else {
+                        Text("\(size) items")
+                    }
+                }
+            }
+        } label: {
             HStack(spacing: 6) {
                 Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 13, weight: .semibold))
                 Text("\(pageSize) per page")
-                    .font(.system(size: 13, weight: .semibold))
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.speakitCaptionSmall.weight(.bold))
             }
-            .foregroundColor(Color.speakitPrimary)
+            .font(.speakitSecondary.weight(.semibold))
+            .foregroundColor(Color.speakitAccentText)
             .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .frame(minHeight: SpeakITSpacing.minTouchTarget)
             .background(Color.speakitBadgeBackground)
             .clipShape(Capsule())
         }
@@ -483,7 +505,7 @@ struct ActivityView: View {
     private var emptyStateTitle: String {
         switch selectedFilter {
         case .all: return "No Activity Yet"
-        case .translate: return "No Translations"
+        case .translate: return "No Speech Items"
         case .transcribe: return "No Transcriptions"
         case .liveChat: return "No Live Sessions"
         }
@@ -492,120 +514,110 @@ struct ActivityView: View {
     private var emptyStateDescription: String {
         switch selectedFilter {
         case .all: return "Your generated speech, transcriptions, and live conversations will appear here."
-        case .translate: return "Synthesize speech in the Translate tab to view your generation history."
+        case .translate: return "Synthesize speech in the Speak tab to view your generation history."
         case .transcribe: return "Transcribe audio files or speech in the Transcribe tab to see records."
         case .liveChat: return "Start a Face-to-Face conversation in Live mode to save dialogue logs."
         }
     }
     
-    // MARK: - Live Chat History Card (SpeakIT Design System Aligned)
+    // MARK: - Live Chat History Card
     private func liveChatHistoryCard(_ item: HistoryItem) -> some View {
         let isSelected = selectedItemIds.contains(item.id)
         let turns = item.liveChatTurnCount
         
-        return HStack(spacing: 14) {
+        return HStack(spacing: 10) {
             if isSelectionMode {
-                // Multiselect Checkbox
                 Button(action: {
                     HapticManager.shared.selection()
                     toggleSelection(for: item.id)
                 }) {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundColor(isSelected ? Color.speakitPrimary : Color.speakitTextTertiary)
-                        .frame(width: 36, height: 36)
+                        .font(.speakitTitleSection)
+                        .foregroundColor(isSelected ? Color.speakitAccentText : Color.speakitTextTertiary)
+                        .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isSelected ? "Selected" : "Not selected")
+                .accessibilityLabel(isSelected ? "Deselect \(item.liveChatTitle)" : "Select \(item.liveChatTitle)")
             } else {
-                // Live Chat Icon Badge
-                Button(action: {
+                ZStack {
+                    Circle()
+                        .fill(Color.speakitBadgeBackground)
+                        .frame(width: 36, height: 36)
+                    
+                    Image(systemName: "bubble.left.and.bubble.right.fill")
+                        .font(.speakitCaption.weight(.bold))
+                        .foregroundColor(Color.speakitAccentText)
+                }
+                .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
+                .accessibilityHidden(true)
+            }
+            
+            Button(action: {
+                if isSelectionMode {
+                    HapticManager.shared.selection()
+                    toggleSelection(for: item.id)
+                } else {
                     HapticManager.shared.light()
                     selectedLiveChatItem = item
-                }) {
-                    ZStack {
-                        Circle()
-                            .fill(Color.speakitBadgeBackground)
-                            .frame(width: 36, height: 36)
+                }
+            }) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.liveChatTitle)
+                            .font(.speakitSecondary.weight(.semibold))
+                            .foregroundColor(Color.speakitTextPrimary)
+                            .lineLimit(1)
                         
-                        Image(systemName: "bubble.left.and.bubble.right.fill")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundColor(Color.speakitPrimary)
+                        HStack(spacing: 6) {
+                            Text("\(turns) \(turns == 1 ? "turn" : "turns")")
+                                .font(.speakitCaptionSmall.weight(.medium))
+                                .foregroundColor(Color.speakitTextSecondary)
+                            
+                            Text("•")
+                                .font(.speakitCaptionSmall)
+                                .foregroundColor(Color.speakitTextTertiary)
+                            
+                            Text("Live Session")
+                                .font(.speakitCaptionSmall.weight(.bold))
+                                .foregroundColor(Color.speakitAccentText)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.speakitBadgeBackground)
+                                .clipShape(Capsule())
+                        }
+                    }
+                    
+                    Spacer()
+                    
+                    HStack(spacing: 6) {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(item.formattedDate)
+                                .font(.speakitCaptionSmall.weight(.semibold))
+                                .foregroundColor(Color.speakitTextSecondary)
+                            
+                            Text(item.formattedTime)
+                                .font(.speakitCaptionSmall)
+                                .foregroundColor(Color.speakitTextTertiary)
+                        }
+                        
+                        if !isSelectionMode {
+                            Image(systemName: "chevron.right")
+                                .font(.speakitCaptionSmall.weight(.semibold))
+                                .foregroundColor(Color.speakitTextTertiary)
+                        }
                     }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("View Live Conversation \(item.liveChatTitle)")
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                .contentShape(Rectangle())
             }
-            
-            // Title & Subtitle Info
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.liveChatTitle)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(Color.speakitTextPrimary)
-                    .lineLimit(1)
-                
-                HStack(spacing: 6) {
-                    Text("\(turns) \(turns == 1 ? "turn" : "turns")")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(Color.speakitTextSecondary)
-                    
-                    Text("•")
-                        .font(.system(size: 10))
-                        .foregroundColor(Color.speakitTextTertiary)
-                    
-                    Text("Live Session")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(Color.speakitPrimary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.speakitBadgeBackground)
-                        .clipShape(Capsule())
-                }
-            }
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if isSelectionMode {
-                    HapticManager.shared.selection()
-                    toggleSelection(for: item.id)
-                } else {
-                    HapticManager.shared.light()
-                    selectedLiveChatItem = item
-                }
-            }
-            
-            Spacer()
-            
-            // Timestamp (Date & Time in AM/PM directly stamped) and optional chevron
-            HStack(spacing: 6) {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(item.formattedDate)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(Color.speakitTextSecondary)
-                    
-                    Text(item.formattedTime)
-                        .font(.system(size: 10, weight: .regular))
-                        .foregroundColor(Color.speakitTextTertiary)
-                }
-                
-                if !isSelectionMode {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(Color.speakitTextTertiary.opacity(0.7))
-                }
-            }
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if isSelectionMode {
-                    HapticManager.shared.selection()
-                    toggleSelection(for: item.id)
-                } else {
-                    HapticManager.shared.light()
-                    selectedLiveChatItem = item
-                }
-            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(item.liveChatTitle), \(turns) turns, \(item.formattedDate)")
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
         }
-        .padding(.horizontal, 16)
-        .frame(height: 70)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(minHeight: 70)
         .background(isSelected ? Color.speakitBadgeBackground.opacity(0.7) : Color.speakitCardSurface)
         .cornerRadius(14)
         .overlay(
@@ -622,23 +634,56 @@ struct ActivityView: View {
         }
     }
     
+    private func clearAllHistory() {
+        isClearingAll = true
+        Task {
+            do {
+                struct EmptyResponse: Codable {}
+                let _: EmptyResponse = try await HTTPClient.shared.request(.clearAllHistory, method: "DELETE")
+                await MainActor.run {
+                    isClearingAll = false
+                    withAnimation {
+                        historyItems.removeAll()
+                        currentPage = 0
+                        hasMorePages = false
+                    }
+                    HapticManager.shared.success()
+                }
+            } catch {
+                await MainActor.run {
+                    isClearingAll = false
+                    errorMessage = error.userFriendlyMessage
+                    HapticManager.shared.error()
+                }
+            }
+        }
+    }
+    
     private func deleteSelectedItems() {
         guard !selectedItemIds.isEmpty else { return }
         let idsToDelete = Array(selectedItemIds)
         isDeletingSelected = true
         
         Task {
-            let bodyData = try? JSONEncoder().encode(idsToDelete)
-            let _: EmptyResponse? = try? await HTTPClient.shared.request(.deleteHistory, method: "DELETE", body: bodyData)
-            
-            await MainActor.run {
-                isDeletingSelected = false
-                withAnimation {
-                    self.historyItems.removeAll { idsToDelete.contains($0.id) }
-                    self.selectedItemIds.removeAll()
-                    self.isSelectionMode = false
+            do {
+                let bodyData = try JSONEncoder().encode(idsToDelete)
+                let _: EmptyResponse = try await HTTPClient.shared.request(.deleteHistory, method: "DELETE", body: bodyData)
+                
+                await MainActor.run {
+                    isDeletingSelected = false
+                    withAnimation {
+                        self.historyItems.removeAll { idsToDelete.contains($0.id) }
+                        self.selectedItemIds.removeAll()
+                        self.isSelectionMode = false
+                    }
+                    HapticManager.shared.success()
                 }
-                HapticManager.shared.success()
+            } catch {
+                await MainActor.run {
+                    isDeletingSelected = false
+                    self.errorMessage = error.userFriendlyMessage
+                    HapticManager.shared.error()
+                }
             }
         }
     }
@@ -720,8 +765,7 @@ struct ActivityView: View {
                     if self.loadingItemId == item.id {
                         self.loadingItemId = nil
                     }
-                    print("Failed to load on-demand audio for history item \(item.id): \(error)")
-                    self.errorMessage = "Unable to play audio: \(error.localizedDescription)"
+                    self.errorMessage = error.userFriendlyMessage
                     HapticManager.shared.error()
                 }
             }
@@ -761,6 +805,7 @@ struct ActivityView: View {
     private func loadInitialHistory() async {
         await MainActor.run {
             self.isLoadingInitial = true
+            self.historyLoadError = nil
             self.currentPage = 0
             self.hasMorePages = true
         }
@@ -771,6 +816,7 @@ struct ActivityView: View {
             )
             await MainActor.run {
                 self.isLoadingInitial = false
+                self.historyLoadError = nil
                 if let items = response.content {
                     self.historyItems = items
                     self.hasMorePages = !response.isLastPage && (items.count == self.pageSize)
@@ -785,12 +831,12 @@ struct ActivityView: View {
             await MainActor.run {
                 self.isLoadingInitial = false
                 if !(error is CancellationError) && (error as? URLError)?.code != .cancelled {
-                    print("Failed to fetch history from backend: \(error)")
-                }
-                // Never clear existing history items on refresh error or gesture cancellation
-                if self.historyItems.isEmpty {
-                    self.historyItems = []
-                    self.hasMorePages = false
+                    if self.historyItems.isEmpty {
+                        self.historyLoadError = error.userFriendlyMessage
+                        self.hasMorePages = false
+                    } else {
+                        self.errorMessage = error.userFriendlyMessage
+                    }
                 }
             }
         }
@@ -812,7 +858,6 @@ struct ActivityView: View {
             await MainActor.run {
                 self.isLoadingMore = false
                 if let newItems = response.content, !newItems.isEmpty {
-                    // Deduplicate by ID to prevent duplicates if new records were inserted
                     let existingIds = Set(self.historyItems.map { $0.id })
                     let uniqueNewItems = newItems.filter { !existingIds.contains($0.id) }
                     self.historyItems.append(contentsOf: uniqueNewItems)
@@ -825,8 +870,8 @@ struct ActivityView: View {
         } catch {
             await MainActor.run {
                 self.isLoadingMore = false
-                self.hasMorePages = false
-                print("Failed to fetch next history page from network: \(error)")
+                self.errorMessage = error.userFriendlyMessage
+                HapticManager.shared.error()
             }
         }
     }

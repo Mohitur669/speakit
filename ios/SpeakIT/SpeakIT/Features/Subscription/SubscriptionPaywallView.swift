@@ -32,7 +32,7 @@ struct SubscriptionPaywallView: View {
                 // Header Bar with Close Button
                 HStack {
                     Text("Manage Subscription")
-                        .font(.system(size: 26, weight: .bold))
+                        .font(.speakitTitleLarge)
                         .foregroundColor(Color.speakitTextPrimary)
                     
                     Spacer()
@@ -41,10 +41,11 @@ struct SubscriptionPaywallView: View {
                         dismiss()
                     }) {
                         Image(systemName: "xmark")
-                            .font(.system(size: 18, weight: .bold))
+                            .font(.speakitHeadline)
                             .foregroundColor(Color.speakitTextSecondary)
-                            .frame(width: 44, height: 44)
+                            .frame(minWidth: SpeakITSpacing.minTouchTarget, minHeight: SpeakITSpacing.minTouchTarget)
                     }
+                    .accessibilityLabel("Close")
                 }
                 .padding(.top, 16)
                 
@@ -52,16 +53,16 @@ struct SubscriptionPaywallView: View {
                 if currentPlan != .free, let expiry = appState.currentUser?.formattedExpiry {
                     HStack(spacing: 12) {
                         Image(systemName: "calendar.badge.clock")
-                            .font(.system(size: 20))
-                            .foregroundColor(Color.speakitPrimary)
+                            .font(.speakitTitleSection)
+                            .foregroundColor(Color.speakitAccentText)
                         
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Current: \(currentPlan.displayName) Plan")
-                                .font(.system(size: 13, weight: .bold))
+                                .font(.speakitCaption.weight(.bold))
                                 .foregroundColor(Color.speakitTextPrimary)
                             
                             Text("Valid until \(expiry) • \(appState.currentUser?.daysRemaining ?? 0) days remaining")
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.speakitCaptionSmall.weight(.medium))
                                 .foregroundColor(Color.speakitSuccess)
                         }
                         
@@ -83,19 +84,19 @@ struct SubscriptionPaywallView: View {
                         .frame(width: 56, height: 56)
                     
                     Image(systemName: "star.fill")
-                        .font(.system(size: 22))
-                        .foregroundColor(Color.speakitPrimary)
+                        .font(.speakitTitleSection)
+                        .foregroundColor(Color.speakitAccentText)
                 }
                 .padding(.top, 4)
                 
                 // Hero Headlines
                 VStack(spacing: 4) {
                     Text("Choose Your Plan")
-                        .font(.system(size: 23, weight: .bold))
+                        .font(.speakitTitleSection.weight(.bold))
                         .foregroundColor(Color.speakitTextPrimary)
                     
                     Text("More voices. Higher limits. Native iOS audio.")
-                        .font(.system(size: 13, weight: .regular))
+                        .font(.speakitCaption)
                         .foregroundColor(Color.speakitTextSecondary)
                         .padding(.top, 4)
                 }
@@ -198,13 +199,13 @@ struct SubscriptionPaywallView: View {
                 // Credit adjustment banner for active upgrades
                 if let quote = prorationQuote, quote.isUpgrade, quote.unusedCredit > 0 {
                     HStack(spacing: 8) {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundColor(Color.speakitPrimary)
+                        Image(systemName: "tag.fill")
+                            .font(.speakitCaption.weight(.bold))
+                            .foregroundColor(Color.speakitAccentText)
                         
                         let currSymbol = quote.currency.uppercased() == "INR" ? "₹" : "$"
                         Text("\(currSymbol)\(Int(quote.unusedCredit)) credit applied from your \(currentPlan.displayName) plan (\(quote.remainingDays) days remaining).")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.speakitCaption.weight(.medium))
                             .foregroundColor(Color.speakitTextPrimary)
                     }
                     .padding(10)
@@ -219,7 +220,7 @@ struct SubscriptionPaywallView: View {
                 
                 SpeakITButton(
                     title: buttonTitle,
-                    icon: selectedPlan == .enterprise ? "envelope.fill" : (selectedPlan < currentPlan ? nil : "sparkles"),
+                    icon: selectedPlan == .enterprise ? "envelope.fill" : (selectedPlan < currentPlan ? nil : "arrow.up.circle.fill"),
                     style: .primary,
                     isLoading: isPurchasing,
                     isEnabled: canChangePlan
@@ -242,13 +243,13 @@ struct SubscriptionPaywallView: View {
                     }) {
                         HStack(spacing: 8) {
                             Image(systemName: "globe")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.speakitSecondary.weight(.semibold))
                             Text("Prefer Web Checkout? Manage on Web")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.speakitSecondary.weight(.semibold))
                         }
-                        .foregroundColor(Color.speakitPrimary)
+                        .foregroundColor(Color.speakitAccentText)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 44)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
                         .background(Color.speakitBadgeBackground)
                         .cornerRadius(SpeakITSpacing.buttonRadius)
                     }
@@ -263,13 +264,13 @@ struct SubscriptionPaywallView: View {
                     }) {
                         HStack(spacing: 8) {
                             Image(systemName: "xmark.circle")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.speakitSecondary.weight(.semibold))
                             Text("Cancel Subscription")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.speakitSecondary.weight(.semibold))
                         }
                         .foregroundColor(Color.speakitError)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 44)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
                         .background(Color.speakitError.opacity(0.08))
                         .cornerRadius(SpeakITSpacing.buttonRadius)
                         .overlay(
@@ -285,9 +286,9 @@ struct SubscriptionPaywallView: View {
                     restorePurchases()
                 }) {
                     Text("Restore Purchases")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(Color.speakitPrimary)
-                        .frame(height: 36)
+                        .font(.speakitCaption.weight(.semibold))
+                        .foregroundColor(Color.speakitAccentText)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
                 }
                 
                 // Terms & App Store Billing Disclosures (Native in-app sheets)
@@ -296,30 +297,32 @@ struct SubscriptionPaywallView: View {
                         showTermsSheet = true
                     }) {
                         Text("Terms")
-                            .font(.system(size: 11, weight: .regular))
-                            .foregroundColor(Color.speakitPrimary)
+                            .font(.speakitCaptionSmall)
+                            .foregroundColor(Color.speakitAccentText)
                             .underline()
+                            .frame(minWidth: SpeakITSpacing.minTouchTarget, minHeight: SpeakITSpacing.minTouchTarget)
                     }
                     
                     Text("•")
-                        .font(.system(size: 11, weight: .regular))
+                        .font(.speakitCaptionSmall)
                         .foregroundColor(Color.speakitTextTertiary)
                     
                     Button(action: {
                         showPrivacySheet = true
                     }) {
                         Text("Privacy")
-                            .font(.system(size: 11, weight: .regular))
-                            .foregroundColor(Color.speakitPrimary)
+                            .font(.speakitCaptionSmall)
+                            .foregroundColor(Color.speakitAccentText)
                             .underline()
+                            .frame(minWidth: SpeakITSpacing.minTouchTarget, minHeight: SpeakITSpacing.minTouchTarget)
                     }
                     
                     Text("•")
-                        .font(.system(size: 11, weight: .regular))
+                        .font(.speakitCaptionSmall)
                         .foregroundColor(Color.speakitTextTertiary)
                     
                     Text("App Store billing")
-                        .font(.system(size: 11, weight: .regular))
+                        .font(.speakitCaptionSmall)
                         .foregroundColor(Color.speakitTextTertiary)
                 }
                 .padding(.bottom, 24)
@@ -460,7 +463,7 @@ struct SubscriptionPaywallView: View {
             } catch {
                 await MainActor.run {
                     self.isPurchasing = false
-                    self.errorMessage = error.localizedDescription
+                    self.errorMessage = error.userFriendlyMessage
                     HapticManager.shared.error()
                 }
             }
@@ -484,7 +487,7 @@ struct SubscriptionPaywallView: View {
             } catch {
                 await MainActor.run {
                     self.isPurchasing = false
-                    self.errorMessage = (error as? APIError)?.errorDescription ?? "Failed to downgrade plan."
+                    self.errorMessage = error.userFriendlyMessage
                     HapticManager.shared.error()
                 }
             }
@@ -508,7 +511,7 @@ struct SubscriptionPaywallView: View {
             } catch {
                 await MainActor.run {
                     self.isPurchasing = false
-                    self.errorMessage = (error as? APIError)?.errorDescription ?? "Failed to cancel subscription."
+                    self.errorMessage = error.userFriendlyMessage
                     HapticManager.shared.error()
                 }
             }

@@ -6,16 +6,16 @@ import { CommonModule } from '@angular/common';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="flex flex-col items-center justify-center p-8 bg-primary-50/50 dark:bg-primary-900/20 border-2 border-dashed border-primary-300 dark:border-primary-700/80 rounded-2xl transition-all">
+    <div class="flex flex-col items-center justify-center p-8 bg-primary-50/50 dark:bg-primary-900/20 border-2 border-dashed border-primary-300 dark:border-primary-700/80 rounded-2xl transition-colors">
       @if (status() === 'inactive') {
         <!-- Idle State -->
         <button
           type="button"
+          aria-label="Start recording voice"
           (click)="startRecording()"
-          class="w-20 h-20 rounded-full bg-brand-blue hover:bg-blue-600 text-white flex items-center justify-center shadow-xl hover:shadow-brand-blue/30 active:scale-95 transition-all group relative"
+          class="w-20 h-20 rounded-full bg-[#6366F1] hover:bg-[#4F46E5] text-white flex items-center justify-center shadow-sm active:scale-95 transition-colors relative"
         >
-          <span class="absolute inset-0 rounded-full bg-brand-blue/20 animate-ping group-hover:duration-75"></span>
-          <svg class="w-10 h-10 relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
               stroke-linecap="round"
               stroke-linejoin="round"
@@ -33,9 +33,14 @@ import { CommonModule } from '@angular/common';
           <canvas #visualizer class="w-full h-24 bg-primary-100/50 dark:bg-primary-800/40 rounded-xl mb-6 border border-primary-200 dark:border-primary-700/50"></canvas>
 
           <!-- Timer -->
-          <div class="text-3xl font-mono font-bold text-primary-800 dark:text-primary-100 mb-6 flex items-center gap-2">
-            <span class="w-3.5 h-3.5 rounded-full bg-red-500" [class.animate-pulse]="status() === 'recording'"></span>
-            {{ formatTime(secondsElapsed()) }}
+          <div class="text-3xl font-mono font-bold text-primary-800 dark:text-primary-100 mb-6 flex items-center gap-3">
+            <span
+              class="px-2 py-0.5 text-xs font-sans font-bold rounded-full"
+              [ngClass]="status() === 'recording' ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'"
+            >
+              {{ status() === 'recording' ? 'REC' : 'PAUSED' }}
+            </span>
+            <span>{{ formatTime(secondsElapsed()) }}</span>
           </div>
 
           <!-- Controls -->
@@ -44,7 +49,8 @@ import { CommonModule } from '@angular/common';
             <button
               type="button"
               (click)="cancelRecording()"
-              class="w-12 h-12 rounded-xl bg-primary-200 dark:bg-primary-800 hover:bg-primary-300 dark:hover:bg-primary-700 text-primary-700 dark:text-primary-200 flex items-center justify-center transition-all active:scale-95"
+              aria-label="Cancel recording"
+              class="w-12 h-12 rounded-xl bg-primary-200 dark:bg-primary-800 hover:bg-primary-300 dark:hover:bg-primary-700 text-primary-700 dark:text-primary-200 flex items-center justify-center transition-colors active:scale-95"
               title="Cancel Recording"
             >
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -56,7 +62,8 @@ import { CommonModule } from '@angular/common';
             <button
               type="button"
               (click)="togglePause()"
-              class="w-16 h-16 rounded-full bg-primary-100 hover:bg-primary-200 dark:bg-primary-800 dark:hover:bg-primary-700 text-brand-blue flex items-center justify-center shadow-lg transition-all active:scale-95"
+              [attr.aria-label]="status() === 'recording' ? 'Pause recording' : 'Resume recording'"
+              class="w-16 h-16 rounded-full bg-primary-100 hover:bg-primary-200 dark:bg-primary-800 dark:hover:bg-primary-700 text-[#6366F1] dark:text-indigo-400 flex items-center justify-center shadow-sm transition-colors active:scale-95"
               [title]="status() === 'recording' ? 'Pause' : 'Resume'"
             >
               @if (status() === 'recording') {
@@ -74,7 +81,8 @@ import { CommonModule } from '@angular/common';
             <button
               type="button"
               (click)="stopRecording()"
-              class="w-12 h-12 rounded-xl bg-red-500 hover:bg-red-600 text-white flex items-center justify-center transition-all active:scale-95 shadow-md shadow-red-500/20"
+              aria-label="Stop and save recording"
+              class="w-12 h-12 rounded-xl bg-red-600 hover:bg-red-700 text-white flex items-center justify-center transition-colors active:scale-95 shadow-sm"
               title="Stop and Save"
             >
               <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
@@ -86,7 +94,7 @@ import { CommonModule } from '@angular/common';
       }
 
       @if (permissionError()) {
-        <p class="mt-4 text-xs text-red-500 dark:text-red-400 font-medium text-center animate-fade-in">
+        <p role="alert" class="mt-4 text-xs text-red-600 dark:text-red-400 font-medium text-center motion-safe:animate-fade-in">
           {{ permissionError() }}
         </p>
       }
