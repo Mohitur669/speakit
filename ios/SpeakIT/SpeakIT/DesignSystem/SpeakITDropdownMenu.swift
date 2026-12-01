@@ -19,22 +19,21 @@ struct SpeakITDropdownOptionRow: View {
             HStack(spacing: 10) {
                 if let icon = icon {
                     Image(systemName: icon)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(isSelected ? accentColor : Color.speakitTextSecondary)
-                        .frame(width: 16)
+                        .font(.speakitSecondary.weight(.semibold))
+                        .foregroundColor(isSelected ? Color.speakitAccentText : Color.speakitTextSecondary)
+                        .frame(width: 18)
+                        .accessibilityHidden(true)
                 }
                 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 13, weight: isSelected ? .bold : .medium))
-                        .foregroundColor(isSelected ? accentColor : Color.speakitTextPrimary)
-                        .lineLimit(1)
+                        .font(.speakitSecondary.weight(isSelected ? .bold : .medium))
+                        .foregroundColor(isSelected ? Color.speakitAccentText : Color.speakitTextPrimary)
                     
                     if let subtitle = subtitle {
                         Text(subtitle)
-                            .font(.system(size: 10))
+                            .font(.speakitCaptionSmall)
                             .foregroundColor(Color.speakitTextTertiary)
-                            .lineLimit(1)
                     }
                 }
                 
@@ -43,16 +42,18 @@ struct SpeakITDropdownOptionRow: View {
                 // Tick icon placed strictly on the far RIGHT
                 if isSelected {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(accentColor)
+                        .font(.speakitCaption.weight(.bold))
+                        .foregroundColor(Color.speakitAccentText)
                 }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
+            .frame(minHeight: SpeakITSpacing.minTouchTarget)
             .background(isSelected ? accentColor.opacity(0.08) : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -129,7 +130,7 @@ struct SpeakITDropdownMenu<T: Hashable, Label: View>: View {
             label()
         } content: { isPresented in
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(options, id: \.self) { option in
                         let isSelected = (selection == option)
                         SpeakITDropdownOptionRow(

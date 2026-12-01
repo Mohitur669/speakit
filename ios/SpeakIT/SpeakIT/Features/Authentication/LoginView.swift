@@ -12,13 +12,11 @@ struct LoginView: View {
     
     @State private var usernameOrEmail: String = ""
     @State private var password: String = ""
-    @State private var isSubmitting: Bool = false
     @State private var isLoading: Bool = false
     @State private var errorMessage: String? = nil
     @State private var successMessage: String? = nil
     @State private var showSignUp: Bool = false
     @State private var showForgotPasswordSheet: Bool = false
-    @State private var showOAuthNotice: Bool = false
     @State private var showEmailVerificationSheet: Bool = false
     @State private var verificationEmail: String = ""
     
@@ -30,22 +28,18 @@ struct LoginView: View {
                     formFields
                     forgotPasswordRow
                     signInButton
-                    dividerView
-                    socialButtons
                     signUpLink
                 }
                 .padding(.horizontal, SpeakITSpacing.screenMargin)
             }
             .background(Color.speakitScreenBackground.ignoresSafeArea())
             .scrollDismissesKeyboard(.interactively)
-            .onChange(of: password) { _, _ in
-                if isSubmitting {
-                    isSubmitting = false
-                }
-            }
-            .onChange(of: usernameOrEmail) { _, _ in
-                if isSubmitting {
-                    isSubmitting = false
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
                 }
             }
             .navigationDestination(isPresented: $showSignUp) {
@@ -61,11 +55,6 @@ struct LoginView: View {
                     self.successMessage = "Account verified successfully! Welcome to SpeakIT."
                 }
             }
-            .alert("Social Sign-In", isPresented: $showOAuthNotice) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("OAuth social sign-in is managed by your backend provider. Please sign in with your SpeakIT email and password.")
-            }
             .speakITToast(successMessage: $successMessage, errorMessage: $errorMessage, bottomPadding: 20)
         }
     }
@@ -75,20 +64,15 @@ struct LoginView: View {
     @ViewBuilder
     private var brandHeader: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("SpeakIT")
-                .font(.system(size: 22, weight: .bold))
-                .foregroundColor(Color.speakitPrimary)
-                .padding(.top, 16)
-            
-            Text("Welcome back")
-                .font(.system(size: 30, weight: .bold))
+            Text("Sign in to SpeakIT")
+                .font(.speakitTitleLarge)
                 .foregroundColor(Color.speakitTextPrimary)
-                .padding(.top, 18)
+                .padding(.top, 24)
             
-            Text("Transform your text and voice with SpeakIT.")
-                .font(.system(size: 15, weight: .regular))
+            Text("Convert text and PDFs to speech, or transcribe audio.")
+                .font(.speakitSecondary)
                 .foregroundColor(Color.speakitTextSecondary)
-                .padding(.top, 6)
+                .padding(.top, 8)
                 .padding(.bottom, 32)
         }
     }
@@ -100,7 +84,7 @@ struct LoginView: View {
                 placeholder: "Phone, email or username",
                 text: $usernameOrEmail,
                 icon: "person.fill",
-                keyboardType: .emailAddress,
+                keyboardType: .default,
                 autoCapitalization: .never,
                 textContentType: .username
             )
@@ -126,10 +110,12 @@ struct LoginView: View {
                 showForgotPasswordSheet = true
             }) {
                 Text("Forgot Password?")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitSecondary.weight(.semibold))
+                    .foregroundColor(Color.speakitAccentText)
+                    .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                    .contentShape(Rectangle())
             }
-            .padding(.top, 12)
+            .padding(.top, 4)
         }
     }
     
@@ -144,46 +130,7 @@ struct LoginView: View {
             performLogin()
         }
         .accessibilityIdentifier("login.signIn")
-        .padding(.top, 22)
-    }
-    
-    @ViewBuilder
-    private var dividerView: some View {
-        HStack {
-            Spacer()
-            Text("or continue with")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor(Color.speakitTextTertiary)
-            Spacer()
-        }
-        .padding(.top, 26)
-        .padding(.bottom, 18)
-    }
-    
-    @ViewBuilder
-    private var socialButtons: some View {
-        VStack(spacing: 14) {
-            Button(action: {
-                showOAuthNotice = true
-            }) {
-                HStack(spacing: 8) {
-                    Text("G")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(.blue)
-                    Text("Continue with Google")
-                        .font(.system(size: 15, weight: .semibold))
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: SpeakITSpacing.inputHeight)
-                .background(Color.speakitCardSurface)
-                .foregroundColor(Color.speakitTextPrimary)
-                .cornerRadius(SpeakITSpacing.inputRadius)
-                .overlay(
-                    RoundedRectangle(cornerRadius: SpeakITSpacing.inputRadius)
-                        .stroke(Color.speakitBorder, lineWidth: 1)
-                )
-            }
-        }
+        .padding(.top, 16)
     }
     
     @ViewBuilder
@@ -199,20 +146,21 @@ struct LoginView: View {
                         .foregroundColor(Color.speakitTextSecondary)
                     Text("Create one")
                         .fontWeight(.semibold)
-                        .foregroundColor(Color.speakitPrimary)
+                        .foregroundColor(Color.speakitAccentText)
                 }
-                .font(.system(size: 14))
+                .font(.speakitSecondary)
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                .contentShape(Rectangle())
             }
             Spacer()
         }
-        .padding(.top, 28)
+        .padding(.top, 20)
         .padding(.bottom, 24)
     }
     
     // MARK: - Login Action
     private func performLogin() {
         errorMessage = nil
-        isSubmitting = true
         isLoading = true
         
         // Dismiss keyboard so system registers form submission with credentials context

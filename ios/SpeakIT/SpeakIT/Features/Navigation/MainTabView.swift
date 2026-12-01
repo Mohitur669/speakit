@@ -2,7 +2,7 @@
 //  MainTabView.swift
 //  SpeakIT
 //
-//  3-Tab authenticated navigation container.
+//  5-Tab authenticated navigation container.
 //
 
 import SwiftUI
@@ -17,12 +17,12 @@ struct MainTabView: View {
         @Bindable var state = appState
         
         TabView(selection: $state.selectedTab) {
-            // Tab 1: Studio (Voice Generation)
+            // Tab 1: Speak (Text & Document to Speech)
             NavigationStack {
                 TTSStudioView()
             }
             .tabItem {
-                Label("Translate", systemImage: "waveform")
+                Label("Speak", systemImage: "waveform")
             }
             .tag(0)
             

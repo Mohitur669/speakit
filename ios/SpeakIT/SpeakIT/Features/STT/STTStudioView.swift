@@ -44,8 +44,10 @@ struct STTStudioView: View {
     @State private var errorMessage: String? = nil
     @State private var isPulsing: Bool = false
     @State private var statusDotOpacity: Double = 1.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
     private var recordingManager = AudioRecordingManager.shared
+    private let supportedLanguages = ["Auto detect", "English (US)", "English (IN)", "Hindi", "Tamil", "Spanish"]
     
     var body: some View {
         ScrollView {
@@ -53,50 +55,33 @@ struct STTStudioView: View {
                 // Title & Quota Header Row
                 HStack(alignment: .center) {
                     Text("Transcribe")
-                        .font(.system(size: 30, weight: .bold))
+                        .font(.speakitTitleLarge)
                         .foregroundColor(Color.speakitTextPrimary)
                     
                     Spacer()
                     
-                    // Quota Badge
-                    let remaining = appState.currentUser?.remainingCharacters ?? 1450
-                    SpeakITQuotaBadge(text: "\(remaining.formatted()) left")
-                        .accessibilityIdentifier("stt.quota")
-                        .contentTransition(.numericText())
-                        .animation(.easeInOut(duration: 0.25), value: remaining)
+                    // Quota Badge (only shown when user quota is loaded)
+                    if let remaining = appState.currentUser?.remainingCharacters {
+                        SpeakITQuotaBadge(text: "\(remaining.formatted()) left")
+                            .accessibilityIdentifier("stt.quota")
+                            .accessibilityLabel("\(remaining.formatted()) characters remaining")
+                            .contentTransition(.numericText())
+                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: remaining)
+                    }
                 }
                 .padding(.top, 8)
                 
-                // Segmented Mode Switch
-                HStack(spacing: 0) {
+                // Native Segmented Mode Switch
+                Picker("Recording Source", selection: $selectedMode) {
                     ForEach(STTMode.allCases, id: \.self) { mode in
-                        let isSelected = selectedMode == mode
-                        Button(action: {
-                            HapticManager.shared.selection()
-                            selectedMode = mode
-                        }) {
-                            Text(mode.rawValue)
-                                .font(.system(size: 12, weight: isSelected ? .bold : .semibold))
-                                .foregroundColor(isSelected ? Color.speakitPrimary : Color.speakitTextSecondary)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 36)
-                                .background(isSelected ? Color.speakitCardSurface : Color.clear)
-                                .cornerRadius(18)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 18)
-                                        .stroke(isSelected ? Color.speakitBorder : Color.clear, lineWidth: 1)
-                                )
-                                .shadow(color: isSelected ? Color.black.opacity(0.06) : Color.clear, radius: 4, x: 0, y: 2)
-                        }
+                        Text(mode.rawValue).tag(mode)
                     }
                 }
-                .padding(2)
-                .background(Color.speakitCard)
-                .cornerRadius(20)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20)
-                        .stroke(Color.speakitBorder, lineWidth: 1)
-                )
+                .pickerStyle(.segmented)
+                .disabled(isProcessing || recordingManager.isRecording)
+                .onChange(of: selectedMode) { _, _ in
+                    HapticManager.shared.selection()
+                }
                 
                 let currentPlan = appState.currentUser?.planType ?? .free
                 let isLiveLocked = (selectedMode == .live && !currentPlan.allowsLiveSTT)
@@ -111,7 +96,7 @@ struct STTStudioView: View {
                 } else if isFileLocked {
                     sttFeatureLockView(
                         title: "Audio File Transcription requires Pro",
-                        description: "Transcribe WAV, MP3, and M4A audio recordings with high accuracy on the Pro plan or higher.",
+                        description: "Transcribe WAV, MP3, and M4A audio recordings on the Pro plan or higher.",
                         targetPlan: .pro
                     )
                 } else {
@@ -121,118 +106,122 @@ struct STTStudioView: View {
                         fileImportSection
                     }
                     
-                    // Language Selection Card
-                    SpeakITDropdownContainer {
+                    // Native Language Menu
+                    Menu {
+                        ForEach(supportedLanguages, id: \.self) { lang in
+                            Button(action: {
+                                HapticManager.shared.selection()
+                                selectedLanguage = lang
+                            }) {
+                                if selectedLanguage == lang {
+                                    Label(lang, systemImage: "checkmark")
+                                } else {
+                                    Text(lang)
+                                }
+                            }
+                        }
+                    } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Language")
-                                    .font(.system(size: 12, weight: .medium))
+                                    .font(.speakitCaption.weight(.medium))
                                     .foregroundColor(Color.speakitTextSecondary)
                                 Text(selectedLanguage)
-                                    .font(.system(size: 16, weight: .semibold))
+                                    .font(.speakitHeadline)
                                     .foregroundColor(Color.speakitTextPrimary)
                             }
                             Spacer()
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 14, weight: .semibold))
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.speakitSecondary.weight(.semibold))
                                 .foregroundColor(Color.speakitTextTertiary)
                         }
                         .padding(16)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
                         .background(Color.speakitCardSurface)
                         .cornerRadius(SpeakITSpacing.cardRadius)
                         .overlay(
                             RoundedRectangle(cornerRadius: SpeakITSpacing.cardRadius)
                                 .stroke(Color.speakitBorder, lineWidth: 1)
                         )
-                    } content: { isPresented in
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 0) {
-                                let langs = ["Auto detect", "English (US)", "Hindi", "Tamil", "Spanish"]
-                                ForEach(langs, id: \.self) { lang in
-                                    SpeakITDropdownOptionRow(
-                                        title: lang,
-                                        icon: "globe",
-                                        isSelected: selectedLanguage == lang,
-                                        accentColor: Color.speakitPrimary
-                                    ) {
-                                        selectedLanguage = lang
-                                        isPresented.wrappedValue = false
-                                    }
-
-                                    if lang != langs.last {
-                                        Divider().padding(.horizontal, 10).opacity(0.3)
-                                    }
+                    }
+                    .accessibilityLabel("Language: \(selectedLanguage)")
+                    
+                    // Native Processing Mode Menu
+                    Menu {
+                        ForEach(STTProcessingMode.allCases, id: \.self) { mode in
+                            Button(action: {
+                                HapticManager.shared.selection()
+                                processingMode = mode
+                            }) {
+                                if processingMode == mode {
+                                    Label(mode.rawValue, systemImage: "checkmark")
+                                } else {
+                                    Text(mode.rawValue)
                                 }
                             }
-                            .padding(.vertical, 4)
                         }
-                        .frame(minWidth: 190)
-                        .frame(maxHeight: 280)
-                        .background(Color.speakitCardSurface)
-                    }
-                    
-                    // Processing Mode Selection Card
-                    SpeakITDropdownContainer {
+                    } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Processing Mode")
-                                    .font(.system(size: 12, weight: .medium))
+                                    .font(.speakitCaption.weight(.medium))
                                     .foregroundColor(Color.speakitTextSecondary)
                                 Text(processingMode.rawValue)
-                                    .font(.system(size: 16, weight: .semibold))
+                                    .font(.speakitHeadline)
                                     .foregroundColor(Color.speakitTextPrimary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
+                                    .multilineTextAlignment(.leading)
                             }
                             Spacer()
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 14, weight: .semibold))
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.speakitSecondary.weight(.semibold))
                                 .foregroundColor(Color.speakitTextTertiary)
                         }
                         .padding(16)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
                         .background(Color.speakitCardSurface)
                         .cornerRadius(SpeakITSpacing.cardRadius)
                         .overlay(
                             RoundedRectangle(cornerRadius: SpeakITSpacing.cardRadius)
                                 .stroke(Color.speakitBorder, lineWidth: 1)
                         )
-                    } content: { isPresented in
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 0) {
-                                ForEach(STTProcessingMode.allCases, id: \.self) { mode in
-                                    SpeakITDropdownOptionRow(
-                                        title: mode.rawValue,
-                                        icon: "waveform.badge.magnifyingglass",
-                                        isSelected: processingMode == mode,
-                                        accentColor: Color.speakitPrimary
-                                    ) {
-                                        processingMode = mode
-                                        isPresented.wrappedValue = false
-                                    }
-
-                                    if mode != STTProcessingMode.allCases.last {
-                                        Divider().padding(.horizontal, 10).opacity(0.3)
-                                    }
-                                }
-                            }
-                            .padding(.vertical, 4)
-                        }
-                        .frame(minWidth: 200)
-                        .frame(maxHeight: 280)
-                        .background(Color.speakitCardSurface)
                     }
+                    .accessibilityLabel("Processing mode: \(processingMode.rawValue)")
                     
-                    // Stop & Transcribe Button
+                    // Stop & Transcribe Button while actively recording
                     if selectedMode == .live && recordingManager.isRecording {
                         SpeakITButton(
                             title: "Stop & Transcribe",
                             style: .primary,
-                            isLoading: isProcessing
+                            isLoading: false
                         ) {
                             stopAndTranscribe()
                         }
                         .accessibilityIdentifier("stt.stop")
                         .padding(.top, 8)
+                    }
+
+                    // Transcription Progress Card (Live & File Import)
+                    if isProcessing {
+                        HStack(spacing: 12) {
+                            ProgressView()
+                                .tint(Color.speakitPrimary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Transcribing audio…")
+                                    .font(.speakitSecondary.weight(.semibold))
+                                    .foregroundColor(Color.speakitTextPrimary)
+                                Text("\(selectedLanguage) • \(processingMode.rawValue)")
+                                    .font(.speakitCaption)
+                                    .foregroundColor(Color.speakitTextSecondary)
+                            }
+                            Spacer()
+                        }
+                        .padding(16)
+                        .background(Color.speakitCardSurface)
+                        .cornerRadius(SpeakITSpacing.cardRadius)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: SpeakITSpacing.cardRadius)
+                                .stroke(Color.speakitPrimary.opacity(0.3), lineWidth: 1)
+                        )
                     }
                 }
             }
@@ -241,7 +230,7 @@ struct STTStudioView: View {
         }
         .background(Color.speakitScreenBackground.ignoresSafeArea())
         .onChange(of: recordingManager.isRecording) { _, isRecording in
-            if isRecording {
+            if isRecording && !reduceMotion {
                 withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: false)) {
                     isPulsing = true
                 }
@@ -280,19 +269,19 @@ struct STTStudioView: View {
     @ViewBuilder
     private var liveRecordingSection: some View {
         VStack(spacing: 18) {
-            // Live Status Header with Pulsing Dot
-            HStack(spacing: 8) {
+            // Live Status Header
+            HStack(spacing: 6) {
                 if recordingManager.isRecording {
-                    Circle()
-                        .fill(Color.speakitDestructive)
-                        .frame(width: 8, height: 8)
+                    Image(systemName: "record.circle.fill")
+                        .font(.speakitCaptionSmall)
+                        .foregroundColor(Color.speakitDestructive)
                         .opacity(statusDotOpacity)
+                        .accessibilityHidden(true)
                 }
                 
-                Text(recordingManager.isRecording ? "RECORDING AUDIO" : "READY TO RECORD")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(recordingManager.isRecording ? Color.speakitDestructive : Color.speakitTextTertiary)
-                    .tracking(1.2)
+                Text(recordingManager.isRecording ? "Recording audio" : "Ready to record")
+                    .font(.speakitCaption.weight(.semibold))
+                    .foregroundColor(recordingManager.isRecording ? Color.speakitDestructive : Color.speakitTextSecondary)
             }
             .padding(.top, 4)
             
@@ -310,12 +299,11 @@ struct STTStudioView: View {
             // Large Monospaced Timer Display
             VStack(spacing: 4) {
                 Text(formatTimer(recordingManager.elapsedTime))
-                    .font(.system(size: 34, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
+                    .font(.speakitTimer)
                     .foregroundColor(Color.speakitTextPrimary)
                 
                 Text(recordingManager.isRecording ? "Listening to your speech…" : "Tap button to start recording")
-                    .font(.system(size: 13))
+                    .font(.speakitSecondary)
                     .foregroundColor(Color.speakitTextSecondary)
             }
             .padding(.bottom, 4)
@@ -329,7 +317,7 @@ struct STTStudioView: View {
             RoundedRectangle(cornerRadius: SpeakITSpacing.cardRadius)
                 .stroke(recordingManager.isRecording ? Color.speakitDestructive.opacity(0.3) : Color.speakitBorder, lineWidth: 1)
         )
-        .animation(.easeInOut(duration: 0.25), value: recordingManager.isRecording)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: recordingManager.isRecording)
         .padding(.vertical, 8)
     }
     
@@ -340,7 +328,7 @@ struct STTStudioView: View {
         }) {
             ZStack {
                 // Expanding concentric acoustic halo during recording
-                if recordingManager.isRecording {
+                if recordingManager.isRecording && !reduceMotion {
                     Circle()
                         .stroke(Color.speakitDestructive.opacity(0.3), lineWidth: 2)
                         .frame(width: 82, height: 82)
@@ -366,19 +354,14 @@ struct STTStudioView: View {
                     width: recordingManager.isRecording ? 28 : 58,
                     height: recordingManager.isRecording ? 28 : 58
                 )
-                .shadow(
-                    color: (recordingManager.isRecording ? Color.speakitDestructive : Color.speakitPrimary).opacity(0.35),
-                    radius: 8,
-                    x: 0,
-                    y: 4
-                )
             }
             .frame(width: 96, height: 96)
         }
         .buttonStyle(.plain)
+        .disabled(isProcessing)
         .accessibilityLabel(recordingManager.isRecording ? "Stop recording" : "Start recording")
         .accessibilityIdentifier("stt.record")
-        .animation(.spring(response: 0.35, dampingFraction: 0.65), value: recordingManager.isRecording)
+        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.65), value: recordingManager.isRecording)
     }
     
     // MARK: - File Import Subview
@@ -390,19 +373,20 @@ struct STTStudioView: View {
             }) {
                 VStack(spacing: 12) {
                     Image(systemName: "arrow.up.doc.fill")
-                        .font(.system(size: 36))
-                        .foregroundColor(Color.speakitPrimary)
+                        .font(.speakitTitleLarge)
+                        .foregroundColor(Color.speakitAccentText)
+                        .accessibilityHidden(true)
                     
                     Text("Choose Audio File")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.speakitHeadline)
                         .foregroundColor(Color.speakitTextPrimary)
                     
                     Text("MP3, M4A, WAV up to 25MB")
-                        .font(.system(size: 12, weight: .regular))
+                        .font(.speakitCaption)
                         .foregroundColor(Color.speakitTextSecondary)
                 }
-                .frame(maxWidth: .infinity)
-                .frame(height: 180)
+                .frame(maxWidth: .infinity, minHeight: 180)
+                .padding(.vertical, 20)
                 .background(Color.speakitCardSurface)
                 .cornerRadius(SpeakITSpacing.cardRadius)
                 .overlay(
@@ -412,6 +396,7 @@ struct STTStudioView: View {
                 )
             }
             .buttonStyle(.plain)
+            .disabled(isProcessing)
             .accessibilityIdentifier("stt.import")
         }
         .padding(.vertical, 16)
@@ -434,7 +419,8 @@ struct STTStudioView: View {
     
     private var apiLanguageCode: String {
         switch selectedLanguage {
-        case "English (US)", "English (IN)": return "en-IN"
+        case "English (US)": return "en-US"
+        case "English (IN)": return "en-IN"
         case "Hindi": return "hi-IN"
         case "Tamil": return "ta-IN"
         case "Spanish": return "es-ES"
@@ -463,8 +449,9 @@ struct STTStudioView: View {
                     let transliteration: String?
                     let mode: String?
                     
-                    var outputText: String {
-                        transcript ?? text ?? "Innovation happens when people can speak freely, share ideas easily, and turn thoughts into action."
+                    var outputText: String? {
+                        let candidate = (transcript ?? text)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                        return (candidate?.isEmpty == false) ? candidate : nil
                     }
                 }
                 
@@ -480,7 +467,14 @@ struct STTStudioView: View {
                     ]
                 )
                 
-                let resultText = response.outputText
+                guard let resultText = response.outputText else {
+                    await MainActor.run {
+                        self.isProcessing = false
+                        self.errorMessage = "No speech was detected in your recording. Speak clearly and try again."
+                        HapticManager.shared.error()
+                    }
+                    return
+                }
                 let words = resultText.split(separator: " ").count
                 
                 // Prioritize positive API duration, or fallback to exact locally measured audio duration
@@ -511,8 +505,8 @@ struct STTStudioView: View {
                         self.errorMessage = "Live microphone transcription requires Pro Plus."
                         self.appState.showPaywallSheet = true
                         HapticManager.shared.warning()
-                    } else if case APIError.networkError = error {
-                        // Offline preview fallback
+                    } else if case APIError.networkError = error,
+                              ProcessInfo.processInfo.arguments.contains("-mockAuth") {
                         self.transcriptionResult = TranscriptionResult.sample
                         self.transcriptionResult?.originalAudioURL = fileURL
                         HapticManager.shared.success()
@@ -544,8 +538,9 @@ struct STTStudioView: View {
                     let transliteration: String?
                     let mode: String?
                     
-                    var outputText: String {
-                        transcript ?? text ?? "Imported audio successfully transcribed into text."
+                    var outputText: String? {
+                        let candidate = (transcript ?? text)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                        return (candidate?.isEmpty == false) ? candidate : nil
                     }
                 }
                 
@@ -571,7 +566,14 @@ struct STTStudioView: View {
                     ]
                 )
                 
-                let resultText = response.outputText
+                guard let resultText = response.outputText else {
+                    await MainActor.run {
+                        self.isProcessing = false
+                        self.errorMessage = "No speech was detected in the imported audio file."
+                        HapticManager.shared.error()
+                    }
+                    return
+                }
                 let words = resultText.split(separator: " ").count
                 
                 let apiDuration = response.duration ?? 0.0
@@ -597,9 +599,19 @@ struct STTStudioView: View {
             } catch {
                 await MainActor.run {
                     self.isProcessing = false
-                    self.transcriptionResult = TranscriptionResult.sample
-                    HapticManager.shared.success()
-                    self.showResultSheet = true
+                    if case APIError.forbidden = error {
+                        self.errorMessage = "Audio file transcription requires Pro or higher."
+                        self.appState.showPaywallSheet = true
+                        HapticManager.shared.warning()
+                    } else if case APIError.networkError = error,
+                              ProcessInfo.processInfo.arguments.contains("-mockAuth") {
+                        self.transcriptionResult = TranscriptionResult.sample
+                        HapticManager.shared.success()
+                        self.showResultSheet = true
+                    } else {
+                        self.errorMessage = error.userFriendlyMessage
+                        HapticManager.shared.error()
+                    }
                 }
             }
         }
@@ -610,23 +622,24 @@ struct STTStudioView: View {
         VStack(spacing: 16) {
             ZStack {
                 Circle()
-                    .fill(Color.speakitPrimary.opacity(0.12))
+                    .fill(Color.speakitBadgeBackground)
                     .frame(width: 64, height: 64)
                 
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 26, weight: .bold))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitTitleSection)
+                    .foregroundColor(Color.speakitAccentText)
             }
             .padding(.top, 8)
+            .accessibilityHidden(true)
             
             VStack(spacing: 6) {
                 Text(title)
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.speakitHeadline)
                     .foregroundColor(Color.speakitTextPrimary)
                     .multilineTextAlignment(.center)
                 
                 Text(description)
-                    .font(.system(size: 13))
+                    .font(.speakitSecondary)
                     .foregroundColor(Color.speakitTextSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 16)
@@ -634,10 +647,9 @@ struct STTStudioView: View {
             
             SpeakITButton(
                 title: "Upgrade to \(targetPlan.displayName)",
-                icon: "sparkles",
+                icon: "arrow.up.circle.fill",
                 style: .primary
             ) {
-                HapticManager.shared.selection()
                 appState.showPaywallSheet = true
             }
             .padding(.top, 4)

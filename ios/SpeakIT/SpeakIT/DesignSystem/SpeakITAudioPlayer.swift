@@ -25,7 +25,7 @@ struct SpeakITAudioPlayer: View {
                             .frame(width: 44, height: 44)
                         
                         Image(systemName: playerManager.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(.speakitBody.weight(.bold))
                             .foregroundColor(.white)
                             .offset(x: playerManager.isPlaying ? 0 : 1.5)
                     }
@@ -43,15 +43,16 @@ struct SpeakITAudioPlayer: View {
                         ),
                         in: 0...max(1.0, playerManager.duration)
                     )
-                    .tint(Color.speakitWaveformBar)
+                    .tint(Color.speakitPrimary)
+                    .accessibilityLabel("Audio playback position")
                     
                     HStack {
                         Text(formatTime(playerManager.currentTime))
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.speakitCaptionSmall.weight(.medium).monospacedDigit())
                             .foregroundColor(Color.speakitTextTertiary)
                         Spacer()
                         Text(formatTime(playerManager.duration))
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.speakitCaptionSmall.weight(.medium).monospacedDigit())
                             .foregroundColor(Color.speakitTextTertiary)
                     }
                 }
@@ -63,8 +64,8 @@ struct SpeakITAudioPlayer: View {
                         onShare()
                     }) {
                         Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(Color.speakitPrimary)
+                            .font(.speakitHeadline)
+                            .foregroundColor(Color.speakitAccentText)
                             .frame(width: 44, height: 44)
                     }
                     .accessibilityLabel("Share audio")

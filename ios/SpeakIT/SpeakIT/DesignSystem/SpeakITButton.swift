@@ -36,14 +36,15 @@ struct SpeakITButton: View {
                 } else {
                     if let icon = icon {
                         Image(systemName: icon)
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.speakitBody.weight(.semibold))
                     }
                     Text(title)
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.speakitHeadline.weight(.bold))
                 }
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: SpeakITSpacing.buttonHeight)
+            .padding(.horizontal, SpeakITSpacing.card)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: SpeakITSpacing.buttonHeight)
             .background(backgroundView)
             .foregroundColor(textColor)
             .cornerRadius(SpeakITSpacing.buttonRadius)
@@ -61,7 +62,7 @@ struct SpeakITButton: View {
     private var backgroundView: some View {
         switch style {
         case .primary:
-            Color.speakitPrimaryGradient
+            Color.speakitPrimary
         case .secondary:
             Color.speakitBadgeBackground
         case .outline:
@@ -76,7 +77,7 @@ struct SpeakITButton: View {
         case .primary:
             return .white
         case .secondary:
-            return Color.speakitPrimary
+            return Color.speakitAccentText
         case .outline:
             return Color.speakitTextPrimary
         case .destructive:

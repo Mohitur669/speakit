@@ -36,7 +36,13 @@ extension Color {
     // MARK: - Semantic Design Tokens
     static let speakitPrimary = Color(hex: "6366F1")
     static let speakitSecondary = Color(hex: "0EA5E9")
-    static let speakitGradientEnd = Color(hex: "8B5CF6")
+
+    // High-contrast indigo for text & icons on light surfaces or tinted badges
+    static let speakitAccentText = Color(UIColor { traitCollection in
+        traitCollection.userInterfaceStyle == .dark
+            ? UIColor(red: 0.65, green: 0.71, blue: 0.99, alpha: 1.0) // #A5B4FC
+            : UIColor(red: 0.31, green: 0.27, blue: 0.90, alpha: 1.0) // #4F46E5
+    })
     
     // Backgrounds & Surfaces
     static let speakitBackground = Color(UIColor { traitCollection in
@@ -72,7 +78,11 @@ extension Color {
         traitCollection.userInterfaceStyle == .dark ? UIColor(white: 0.8, alpha: 1.0) : UIColor(red: 0.24, green: 0.24, blue: 0.26, alpha: 1.0) // #3C3C43
     })
     
-    static let speakitTextTertiary = Color(hex: "8E8E93")
+    static let speakitTextTertiary = Color(UIColor { traitCollection in
+        traitCollection.userInterfaceStyle == .dark
+            ? UIColor(red: 0.68, green: 0.68, blue: 0.70, alpha: 1.0) // #AEAEB2
+            : UIColor(red: 0.39, green: 0.39, blue: 0.40, alpha: 1.0) // #636366
+    })
     
     // Status
     static let speakitSuccess = Color(hex: "34C759")
@@ -96,13 +106,4 @@ extension Color {
     })
 
     static let speakitWaveformBar = Color(hex: "A5B4FC")
-
-    // MARK: - Gradients
-    static var speakitPrimaryGradient: LinearGradient {
-        LinearGradient(
-            colors: [Color.speakitPrimary, Color.speakitGradientEnd],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
 }

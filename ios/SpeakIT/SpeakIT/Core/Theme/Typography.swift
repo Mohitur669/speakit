@@ -8,48 +8,48 @@
 import SwiftUI
 
 extension Font {
-    // Large Title (~34pt)
+    // Large Title (Dynamic Type)
     static var speakitTitleLarge: Font {
-        .system(size: 30, weight: .bold, design: .default)
+        .system(.largeTitle, design: .default, weight: .bold)
     }
 
-    // Section Title (~22pt)
+    // Section Title (Dynamic Type)
     static var speakitTitleSection: Font {
-        .system(size: 22, weight: .bold, design: .default)
+        .system(.title2, design: .default, weight: .bold)
     }
 
-    // Headline (~17pt semibold)
+    // Headline (Dynamic Type)
     static var speakitHeadline: Font {
-        .system(size: 17, weight: .semibold, design: .default)
+        .system(.headline, design: .default, weight: .semibold)
     }
 
-    // Body (~17pt regular)
+    // Body (Dynamic Type)
     static var speakitBody: Font {
-        .system(size: 16, weight: .regular, design: .default)
+        .system(.body, design: .default, weight: .regular)
     }
 
-    // Secondary / Subheadline (~15pt)
+    // Secondary / Subheadline (Dynamic Type)
     static var speakitSecondary: Font {
-        .system(size: 14, weight: .regular, design: .default)
+        .system(.subheadline, design: .default, weight: .regular)
     }
 
-    // Caption (~12pt)
+    // Caption (Dynamic Type)
     static var speakitCaption: Font {
-        .system(size: 12, weight: .medium, design: .default)
+        .system(.caption, design: .default, weight: .medium)
     }
 
-    // Small Caption (~11pt)
+    // Small Caption (Dynamic Type)
     static var speakitCaptionSmall: Font {
-        .system(size: 11, weight: .regular, design: .default)
+        .system(.caption2, design: .default, weight: .regular)
     }
 
-    // Monospaced badge / timer (~13pt)
+    // Monospaced badge / timer (Dynamic Type)
     static var speakitMonoBadge: Font {
-        .system(size: 13, weight: .semibold, design: .rounded).monospacedDigit()
+        .system(.footnote, design: .rounded, weight: .semibold).monospacedDigit()
     }
 
-    // Prominent timer (~32pt)
+    // Prominent timer (Dynamic Type)
     static var speakitTimer: Font {
-        .system(size: 32, weight: .bold, design: .rounded).monospacedDigit()
+        .system(.largeTitle, design: .rounded, weight: .bold).monospacedDigit()
     }
 }

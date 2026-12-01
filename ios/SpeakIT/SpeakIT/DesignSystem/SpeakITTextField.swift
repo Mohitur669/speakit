@@ -22,13 +22,14 @@ struct SpeakITTextField: View {
         HStack(spacing: 12) {
             if let icon = icon {
                 Image(systemName: icon)
-                    .font(.system(size: 16))
+                    .font(.speakitBody)
                     .foregroundColor(Color.speakitTextTertiary)
+                    .accessibilityHidden(true)
             }
             
             if isSecure && !isPasswordVisible {
                 SecureField(placeholder, text: $text)
-                    .font(.system(size: 16))
+                    .font(.speakitBody)
                     .foregroundColor(Color.speakitTextPrimary)
                     .textInputAutocapitalization(autoCapitalization)
                     .keyboardType(keyboardType)
@@ -36,7 +37,7 @@ struct SpeakITTextField: View {
                     .autocorrectionDisabled(true)
             } else {
                 TextField(placeholder, text: $text)
-                    .font(.system(size: 16))
+                    .font(.speakitBody)
                     .foregroundColor(Color.speakitTextPrimary)
                     .textInputAutocapitalization(autoCapitalization)
                     .keyboardType(keyboardType)
@@ -49,14 +50,17 @@ struct SpeakITTextField: View {
                     isPasswordVisible.toggle()
                 }) {
                     Image(systemName: isPasswordVisible ? "eye.slash.fill" : "eye.fill")
-                        .font(.system(size: 16))
+                        .font(.speakitBody)
                         .foregroundColor(Color.speakitTextTertiary)
-                        .frame(minWidth: 44, minHeight: 44)
+                        .frame(minWidth: SpeakITSpacing.minTouchTarget, minHeight: SpeakITSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel(isPasswordVisible ? "Hide password" : "Show password")
             }
         }
         .padding(.horizontal, 16)
-        .frame(height: SpeakITSpacing.inputHeight)
+        .padding(.vertical, 4)
+        .frame(minHeight: SpeakITSpacing.inputHeight)
         .background(Color.speakitCardSurface)
         .cornerRadius(SpeakITSpacing.inputRadius)
         .overlay(
