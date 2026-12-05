@@ -1,5 +1,6 @@
 package com.speakit.stt.repository;
 
+import com.speakit.shared.repository.StorageObjectProjection;
 import com.speakit.stt.entity.SpeechToTextRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -9,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 
 public interface SpeechToTextRequestRepository extends JpaRepository<SpeechToTextRequest, Long> {
@@ -30,13 +32,26 @@ public interface SpeechToTextRequestRepository extends JpaRepository<SpeechToTex
 
     @Modifying
     @Transactional
-    @Query("DELETE FROM SpeechToTextRequest r WHERE r.id IN :ids AND r.user.id = :userId")
-    void deleteAllByIdInAndUserId(@Param("ids") List<Long> ids, @Param("userId") Long userId);
+    @Query("UPDATE SpeechToTextRequest r SET r.effectiveEndDate = :deletedAt WHERE r.id IN :ids AND r.user.id = :userId AND r.effectiveEndDate IS NULL")
+    void softDeleteAllByIdInAndUserId(@Param("ids") List<Long> ids,
+                                      @Param("userId") Long userId,
+                                      @Param("deletedAt") OffsetDateTime deletedAt);
 
     @Modifying
     @Transactional
-    @Query("DELETE FROM SpeechToTextRequest r WHERE r.user.id = :userId")
-    void deleteAllByUserId(@Param("userId") Long userId);
+    @Query("UPDATE SpeechToTextRequest r SET r.effectiveEndDate = :deletedAt WHERE r.user.id = :userId AND r.effectiveEndDate IS NULL")
+    void softDeleteAllByUserId(@Param("userId") Long userId, @Param("deletedAt") OffsetDateTime deletedAt);
+
+    @Query(value = "SELECT * FROM speakit_stt.t_speech_to_text_requests WHERE user_id = :userId ORDER BY created_at DESC", nativeQuery = true)
+    List<SpeechToTextRequest> findAllIncludingDeletedByUserId(@Param("userId") Long userId);
+
+    @Query(value = "SELECT storage_key AS storageKey, audio_url AS mediaUrl FROM speakit_stt.t_speech_to_text_requests WHERE user_id = :userId", nativeQuery = true)
+    List<StorageObjectProjection> findAllStorageObjectsIncludingDeletedByUserId(@Param("userId") Long userId);
+
+    @Modifying
+    @Transactional
+    @Query(value = "DELETE FROM speakit_stt.t_speech_to_text_requests WHERE user_id = :userId", nativeQuery = true)
+    void hardDeleteAllByUserId(@Param("userId") Long userId);
 
     @Query("SELECT COALESCE(SUM(r.transcriptLength), 0) FROM SpeechToTextRequest r WHERE r.user.id = :userId AND r.createdAt >= :since")
     long sumCharactersUsedSince(@Param("userId") Long userId, @Param("since") java.time.LocalDateTime since);

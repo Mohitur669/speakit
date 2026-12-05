@@ -34,8 +34,19 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Modifying
     @Transactional
-    @Query("DELETE FROM User u WHERE u.emailVerified = false AND u.createdAt < :cutoff")
-    int deleteUnverifiedUsersOlderThan(@Param("cutoff") java.time.LocalDateTime cutoff);
+    @Query("UPDATE User u SET u.effectiveEndDate = :deletedAt WHERE u.emailVerified = false AND u.createdAt < :cutoff AND u.effectiveEndDate IS NULL")
+    int softDeleteUnverifiedUsersOlderThan(@Param("cutoff") java.time.LocalDateTime cutoff,
+                                           @Param("deletedAt") java.time.OffsetDateTime deletedAt);
+
+    /** Admin / audit lookup returning rows even when {@code effective_end_date} is populated. */
+    @Query(value = "SELECT * FROM speakit_user.t_users WHERE id = :id", nativeQuery = true)
+    Optional<User> findByIdIncludingDeleted(@Param("id") Long id);
+
+    /** DPDP Act right-to-erasure permanent purge invoked exclusively by AuthService.deleteAccount. */
+    @Modifying
+    @Transactional
+    @Query(value = "DELETE FROM speakit_user.t_users WHERE id = :userId", nativeQuery = true)
+    void hardDeleteById(@Param("userId") Long userId);
 
     // ── Usage Ledger Atomic Increments ────────────────────────────────────────
     // Always increment, never decrement. If the stored usageMonth is behind the

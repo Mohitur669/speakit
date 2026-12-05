@@ -1,27 +1,32 @@
 package com.speakit.stt.entity;
 
-import com.speakit.shared.entity.BaseEntity;
+import com.speakit.shared.entity.SoftDeletableEntity;
 import com.speakit.user.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "speech_to_text_requests")
+@Table(name = "t_speech_to_text_requests", schema = "speakit_stt")
+@SQLRestriction("effective_end_date IS NULL")
+@SQLDelete(sql = "UPDATE speakit_stt.t_speech_to_text_requests SET effective_end_date = COALESCE(effective_end_date, CURRENT_TIMESTAMP) WHERE id = ? AND version = ?")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @SuperBuilder
-public class SpeechToTextRequest extends BaseEntity {
+public class SpeechToTextRequest extends SoftDeletableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "stt_seq")
     @SequenceGenerator(
         name = "stt_seq",
         sequenceName = "stt_seq",
+        schema = "speakit_stt",
         allocationSize = 50
     )
     private Long id;

@@ -1,20 +1,21 @@
 package com.speakit.tts.repository;
 
+import com.speakit.shared.repository.StorageObjectProjection;
 import com.speakit.tts.entity.TtsHistory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.transaction.annotation.Transactional;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 public interface TtsHistoryRepository extends JpaRepository<TtsHistory, Long> {
-    
+
     // Optimized paginated fetch for user dashboard avoiding N+1
     @Query("SELECT t FROM TtsHistory t WHERE t.user.id = :userId ORDER BY t.createdAt DESC")
     Page<TtsHistory> findRecentHistoryByUserId(@Param("userId") Long userId, Pageable pageable);
@@ -27,13 +28,26 @@ public interface TtsHistoryRepository extends JpaRepository<TtsHistory, Long> {
 
     @Modifying
     @Transactional
-    @Query("DELETE FROM TtsHistory t WHERE t.user.id = :userId")
-    void deleteAllByUserId(@Param("userId") Long userId);
+    @Query("UPDATE TtsHistory t SET t.effectiveEndDate = :deletedAt WHERE t.user.id = :userId AND t.effectiveEndDate IS NULL")
+    void softDeleteAllByUserId(@Param("userId") Long userId, @Param("deletedAt") OffsetDateTime deletedAt);
 
     @Modifying
     @Transactional
-    @Query("DELETE FROM TtsHistory t WHERE t.id IN :ids AND t.user.id = :userId")
-    void deleteAllByIdInAndUserId(@Param("ids") List<Long> ids, @Param("userId") Long userId);
+    @Query("UPDATE TtsHistory t SET t.effectiveEndDate = :deletedAt WHERE t.id IN :ids AND t.user.id = :userId AND t.effectiveEndDate IS NULL")
+    void softDeleteAllByIdInAndUserId(@Param("ids") List<Long> ids,
+                                      @Param("userId") Long userId,
+                                      @Param("deletedAt") OffsetDateTime deletedAt);
+
+    @Query(value = "SELECT * FROM speakit_tts.t_tts_history WHERE user_id = :userId ORDER BY created_at DESC", nativeQuery = true)
+    List<TtsHistory> findAllIncludingDeletedByUserId(@Param("userId") Long userId);
+
+    @Query(value = "SELECT storage_key AS storageKey, audio_url AS mediaUrl FROM speakit_tts.t_tts_history WHERE user_id = :userId", nativeQuery = true)
+    List<StorageObjectProjection> findAllStorageObjectsIncludingDeletedByUserId(@Param("userId") Long userId);
+
+    @Modifying
+    @Transactional
+    @Query(value = "DELETE FROM speakit_tts.t_tts_history WHERE user_id = :userId", nativeQuery = true)
+    void hardDeleteAllByUserId(@Param("userId") Long userId);
 
     java.util.Optional<TtsHistory> findByIdAndUserId(Long id, Long userId);
 

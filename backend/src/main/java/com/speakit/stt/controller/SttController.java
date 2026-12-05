@@ -354,7 +354,7 @@ public class SttController {
         // 3. Persist Structured Dialogue Turns (Parent-Child Model)
         final com.speakit.stt.entity.SpeechToTextRequest savedRecord = record;
         if (sessionRequest.getTurns() != null && !sessionRequest.getTurns().isEmpty()) {
-            liveSessionTurnRepository.deleteByRequestId(savedRecord.getId());
+            liveSessionTurnRepository.softDeleteByRequestId(savedRecord.getId(), java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC));
             var entities = sessionRequest.getTurns().stream().map(dto ->
                 com.speakit.stt.entity.LiveSessionTurn.builder()
                         .request(savedRecord)

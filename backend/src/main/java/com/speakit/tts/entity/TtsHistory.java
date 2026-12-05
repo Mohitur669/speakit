@@ -1,29 +1,34 @@
 package com.speakit.tts.entity;
 import com.speakit.user.entity.User;
-import com.speakit.shared.entity.BaseEntity;
+import com.speakit.shared.entity.SoftDeletableEntity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 import lombok.experimental.SuperBuilder;
 
 @Entity
-@Table(name = "tts_history", indexes = {
+@Table(name = "t_tts_history", schema = "speakit_tts", indexes = {
     @Index(name = "idx_tts_history_user_id", columnList = "user_id"),
     @Index(name = "idx_tts_history_created_at", columnList = "created_at")
 })
+@SQLRestriction("effective_end_date IS NULL")
+@SQLDelete(sql = "UPDATE speakit_tts.t_tts_history SET effective_end_date = COALESCE(effective_end_date, CURRENT_TIMESTAMP) WHERE id = ? AND version = ?")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @SuperBuilder
-public class TtsHistory extends BaseEntity {
+public class TtsHistory extends SoftDeletableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "tts_history_seq")
     @SequenceGenerator(
         name = "tts_history_seq",
         sequenceName = "tts_history_seq",
+        schema = "speakit_tts",
         allocationSize = 50
     )
     private Long id;

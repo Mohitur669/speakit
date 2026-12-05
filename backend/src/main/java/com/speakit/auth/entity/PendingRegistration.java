@@ -1,9 +1,11 @@
 package com.speakit.auth.entity;
 
-import com.speakit.shared.entity.BaseEntity;
+import com.speakit.shared.entity.SoftDeletableEntity;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.time.LocalDateTime;
 
@@ -13,24 +15,27 @@ import java.time.LocalDateTime;
  * until 6-digit OTP email verification completes successfully.
  */
 @Entity
-@Table(name = "pending_registrations", indexes = {
+@Table(name = "t_pending_registrations", schema = "speakit_user", indexes = {
     @Index(name = "idx_pending_reg_email", columnList = "email"),
     @Index(name = "idx_pending_reg_username", columnList = "username"),
     @Index(name = "idx_pending_reg_status", columnList = "status"),
     @Index(name = "idx_pending_reg_expires_at", columnList = "expires_at")
 })
+@SQLRestriction("effective_end_date IS NULL")
+@SQLDelete(sql = "UPDATE speakit_user.t_pending_registrations SET effective_end_date = COALESCE(effective_end_date, CURRENT_TIMESTAMP) WHERE id = ? AND version = ?")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @SuperBuilder
-public class PendingRegistration extends BaseEntity {
+public class PendingRegistration extends SoftDeletableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "pending_registrations_seq")
     @SequenceGenerator(
         name = "pending_registrations_seq",
         sequenceName = "pending_registrations_seq",
+        schema = "speakit_user",
         allocationSize = 50
     )
     private Long id;
