@@ -48,6 +48,9 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
     private final ObjectMapper objectMapper;
     private final SystemParameterService systemParameterService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.speakit.billing.service.SubscriptionService subscriptionService;
+
     public ElevenLabsLiveTtsWebSocketHandler(
             JwtService jwtService,
             UserRepository userRepository,
@@ -112,6 +115,27 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
             log.info("Live TTS WS: Access denied for user={} (plan={}). PRO_PLUS required.", username, plan);
             session.close(new CloseStatus(4003, "Live Voice Bridge requires Pro Plus plan"));
             return;
+        }
+
+        if (subscriptionService != null) {
+            PlanType effectivePlan = subscriptionService.getEffectivePlan(plan, user.getSubscriptionStatus(), user.getPlanExpiry());
+            if (effectivePlan.getRank() < PlanType.PRO_PLUS.getRank()) {
+                log.info("Live TTS WS: Expired/inactive subscription for user={}", username);
+                session.close(new CloseStatus(4003, "Active Pro Plus subscription required"));
+                return;
+            }
+            java.time.LocalDate currentMonth = java.time.LocalDate.now().withDayOfMonth(1);
+            long usedChars = (user.getUsageMonth() != null && !user.getUsageMonth().isBefore(currentMonth))
+                    ? (user.getMonthlyTtsCharsUsed() + user.getMonthlySttCharsUsed())
+                    : 0L;
+            try {
+                subscriptionService.validateMonthlyCharacterQuota(
+                        usedChars, 0, plan, user.getSubscriptionStatus(), user.getPlanExpiry());
+            } catch (IllegalStateException ex) {
+                log.info("Live TTS WS: Monthly character quota exceeded for user={}", username);
+                session.close(new CloseStatus(4003, "Monthly character quota exceeded"));
+                return;
+            }
         }
 
         // --- Voice ID from ?voiceId= query param ---

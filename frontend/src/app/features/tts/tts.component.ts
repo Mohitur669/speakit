@@ -238,14 +238,32 @@ export class TtsComponent implements OnInit, OnDestroy {
       });
   }
 
-  private validateInput(): boolean {
-    if (!this.text.trim() || !this.selectedVoiceId) return false;
-
-    if (this.usage()?.dailyLimit > 0 && this.usage()?.dailyCount >= this.usage()?.dailyLimit) {
-      this.showNotification('Daily limit reached for Free plan. Please upgrade to Pro.', 'error');
+  private ensureMonthlyQuota(incomingChars: number, assignDocumentError = false): boolean {
+    const currentUsage = this.usage();
+    const monthlyLimit = currentUsage?.characterLimit ?? 0;
+    const usedChars = currentUsage?.charactersUsed ?? 0;
+    if (monthlyLimit > 0 && (usedChars >= monthlyLimit || usedChars + incomingChars > monthlyLimit)) {
+      const remaining = Math.max(0, monthlyLimit - usedChars);
+      const msg = `Monthly character quota exceeded (${usedChars.toLocaleString()}/${monthlyLimit.toLocaleString()} used, ${remaining.toLocaleString()} remaining). Please upgrade your plan.`;
+      if (assignDocumentError) {
+        this.documentError.set(msg);
+      }
+      this.showNotification(msg, 'error');
       return false;
     }
     return true;
+  }
+
+  private validateInput(): boolean {
+    if (!this.text.trim() || !this.selectedVoiceId) return false;
+
+    const currentUsage = this.usage();
+    if (currentUsage?.dailyLimit > 0 && currentUsage?.dailyCount >= currentUsage?.dailyLimit) {
+      this.showNotification('Daily limit reached for Free plan. Please upgrade to Pro.', 'error');
+      return false;
+    }
+
+    return this.ensureMonthlyQuota(this.text.trim().length);
   }
 
   private buildRequest() {
@@ -376,6 +394,10 @@ export class TtsComponent implements OnInit, OnDestroy {
 
     if (!this.selectedVoiceId) {
       this.showNotification('Please select a narrator voice.', 'error');
+      return;
+    }
+
+    if (!this.ensureMonthlyQuota(analysis.characterCount ?? 0, true)) {
       return;
     }
 

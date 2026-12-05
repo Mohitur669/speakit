@@ -81,12 +81,13 @@ public class SttController {
         SubscriptionStatus status = context.status();
         LocalDateTime expiry = context.expiry();
 
-        // 4. Plan Authorization (Zero-Trust)
+        // 4. Plan Authorization & Monthly Quota Enforcement (Zero-Trust)
         if (!subscriptionService.hasSpeechToText(planType, status, expiry)) {
             log.warn("Access denied for STT transcription: userId={}, planType={}, status={}, expiry={}",
                     userId, planType, status, expiry);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
+        enforceMonthlyQuota(context, 0);
 
         // 5. File Validation (MIME, Extension, Malware)
         fileValidator.validate(file);
@@ -150,12 +151,13 @@ public class SttController {
         SubscriptionStatus status = context.status();
         LocalDateTime expiry = context.expiry();
 
-        // 4. Plan Authorization (Zero-Trust)
+        // 4. Plan Authorization & Monthly Quota Enforcement (Zero-Trust)
         if (!subscriptionService.hasLiveRecording(planType, status, expiry)) {
             log.warn("Access denied for live recording: userId={}, planType={}, status={}, expiry={}",
                     userId, planType, status, expiry);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
+        enforceMonthlyQuota(context, 0);
 
         // 5. File Validation (MIME, Extension, Malware)
         fileValidator.validate(file);
@@ -205,6 +207,7 @@ public class SttController {
                     context.userId(), planType, status, expiry);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
+        enforceMonthlyQuota(context, request.getText() != null ? request.getText().trim().length() : 0);
 
         // 3. Translate
         TranslationResponse result = translationService.translate(request);
@@ -243,6 +246,7 @@ public class SttController {
                     context.userId(), planType, status, expiry);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
+        enforceMonthlyQuota(context, request.getText() != null ? request.getText().trim().length() : 0);
 
         // 3. Transliterate
         TransliterationResponse result = translationService.transliterate(request);
@@ -480,6 +484,29 @@ public class SttController {
             }
         }
         return new UserSecurityContext(userId, planType, status, expiry);
+    }
+
+    private void enforceMonthlyQuota(UserSecurityContext context, int requestedChars) {
+        if (context.userId() == null) {
+            return;
+        }
+        java.time.LocalDate currentMonth = java.time.LocalDate.now().withDayOfMonth(1);
+        long usedChars = userRepository.findUsageLedgerById(context.userId())
+                .map(ledger -> (ledger.getUsageMonth() != null && ledger.getUsageMonth().isBefore(currentMonth))
+                        ? 0L
+                        : (ledger.getTtsChars() + ledger.getSttChars()))
+                .orElse(0L);
+        try {
+            subscriptionService.validateMonthlyCharacterQuota(
+                    usedChars,
+                    requestedChars,
+                    context.planType(),
+                    context.status(),
+                    context.expiry()
+            );
+        } catch (IllegalStateException ex) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage());
+        }
     }
 
     private record UserSecurityContext(Long userId, PlanType planType, SubscriptionStatus status, LocalDateTime expiry) {}

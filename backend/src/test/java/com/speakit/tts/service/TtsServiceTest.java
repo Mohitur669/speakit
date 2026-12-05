@@ -79,6 +79,27 @@ class TtsServiceTest {
     }
 
     @Test
+    void validatePlanAccess_MonthlyQuotaExceeded_Throws() {
+        TtsRequest request = new TtsRequest();
+        request.setVoiceId("polly_voice");
+        request.setText("Hello world");
+
+        java.time.LocalDate currentMonth = java.time.LocalDate.now().withDayOfMonth(1);
+        com.speakit.user.repository.UsageLedgerProjection ledger = mock(com.speakit.user.repository.UsageLedgerProjection.class);
+        when(ledger.getUsageMonth()).thenReturn(currentMonth);
+        when(ledger.getTtsChars()).thenReturn(15000L);
+        when(ledger.getSttChars()).thenReturn(0L);
+        when(userRepository.findUsageLedgerById(1L)).thenReturn(java.util.Optional.of(ledger));
+        doThrow(new IllegalStateException("Monthly character limit exceeded"))
+                .when(subscriptionService)
+                .validateMonthlyCharacterQuota(eq(15000L), eq(11), any(), any(), any());
+
+        assertThrows(RuntimeException.class, () ->
+                ttsService.validatePlanAccess(PlanType.PRO_PLUS, SubscriptionStatus.ACTIVE, LocalDateTime.now().plusDays(10), request, 1L)
+        );
+    }
+
+    @Test
     void sumCharactersUsed_CombinesTtsAndStt() {
         java.time.LocalDate currentMonth = java.time.LocalDate.now().withDayOfMonth(1);
         com.speakit.user.repository.UsageLedgerProjection ledger = mock(com.speakit.user.repository.UsageLedgerProjection.class);

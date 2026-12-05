@@ -341,7 +341,10 @@ public class TtsController {
     ) {
         Long userId = resolveUserId(httpRequest, principal);
         PlanType planType = (PlanType) httpRequest.getAttribute("planType");
-        if (planType == null || planType == PlanType.FREE) {
+        SubscriptionStatus status = (SubscriptionStatus) httpRequest.getAttribute("subscriptionStatus");
+        LocalDateTime expiry = (LocalDateTime) httpRequest.getAttribute("planExpiry");
+        PlanType effectivePlan = subscriptionService.getEffectivePlan(planType, status, expiry);
+        if (effectivePlan == PlanType.FREE) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "Audio Isolation requires Pro plan or higher"));
         }
@@ -351,6 +354,7 @@ public class TtsController {
         }
 
         try {
+            enforceMonthlyQuota(userId, planType, status, expiry, 0);
             byte[] cleanBytes = elevenLabsService.isolateAudio(file.getBytes(), file.getOriginalFilename());
             var stored = audioStorageService.storeAudio(userId, cleanBytes, "mp3");
             return ResponseEntity.ok(Map.of(
@@ -358,6 +362,8 @@ public class TtsController {
                     "audioUrl", stored.url(),
                     "sizeBytes", cleanBytes.length
             ));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
             log.error("Failed to isolate audio for user {}", userId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -375,7 +381,10 @@ public class TtsController {
     ) {
         Long userId = resolveUserId(httpRequest, principal);
         PlanType planType = (PlanType) httpRequest.getAttribute("planType");
-        if (planType == null || planType.getRank() < PlanType.PRO_PLUS.getRank()) {
+        SubscriptionStatus status = (SubscriptionStatus) httpRequest.getAttribute("subscriptionStatus");
+        LocalDateTime expiry = (LocalDateTime) httpRequest.getAttribute("planExpiry");
+        PlanType effectivePlan = subscriptionService.getEffectivePlan(planType, status, expiry);
+        if (effectivePlan.getRank() < PlanType.PRO_PLUS.getRank()) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "Voice Changer / Speech-to-Speech requires Pro Plus or Enterprise plan"));
         }
@@ -385,6 +394,7 @@ public class TtsController {
         }
 
         try {
+            enforceMonthlyQuota(userId, planType, status, expiry, 0);
             byte[] revoicedBytes = elevenLabsService.speechToSpeech(file.getBytes(), file.getOriginalFilename(), voiceId);
             var stored = audioStorageService.storeAudio(userId, revoicedBytes, "mp3");
             return ResponseEntity.ok(Map.of(
@@ -393,6 +403,8 @@ public class TtsController {
                     "voiceId", voiceId,
                     "sizeBytes", revoicedBytes.length
             ));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
             log.error("Failed to convert speech-to-speech for user {}", userId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -409,7 +421,10 @@ public class TtsController {
     ) {
         Long userId = resolveUserId(httpRequest, principal);
         PlanType planType = (PlanType) httpRequest.getAttribute("planType");
-        if (planType == null || planType.getRank() < PlanType.PRO_PLUS.getRank()) {
+        SubscriptionStatus status = (SubscriptionStatus) httpRequest.getAttribute("subscriptionStatus");
+        LocalDateTime expiry = (LocalDateTime) httpRequest.getAttribute("planExpiry");
+        PlanType effectivePlan = subscriptionService.getEffectivePlan(planType, status, expiry);
+        if (effectivePlan.getRank() < PlanType.PRO_PLUS.getRank()) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "Sound Effects Generator requires Pro Plus or Enterprise plan"));
         }
@@ -425,6 +440,7 @@ public class TtsController {
         }
 
         try {
+            enforceMonthlyQuota(userId, planType, status, expiry, 0);
             byte[] sfxBytes = elevenLabsService.generateSoundEffect(prompt, duration);
             var stored = audioStorageService.storeAudio(userId, sfxBytes, "mp3");
             return ResponseEntity.ok(Map.of(
@@ -433,6 +449,8 @@ public class TtsController {
                     "prompt", prompt,
                     "sizeBytes", sfxBytes.length
             ));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
             log.error("Failed to generate sound effects for user {}", userId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -514,6 +532,7 @@ public class TtsController {
 
         try {
             com.speakit.tts.dto.DocumentAnalysisDto analysis = pdfProcessingService.analyzeAndStage(file, userId, planType);
+            enforceMonthlyQuota(userId, planType, status, expiry, analysis.getCharacterCount());
             TtsRequest request = new TtsRequest();
             request.setDocumentToken(analysis.getDocumentToken());
             request.setSourceFileName(file.getOriginalFilename());
@@ -527,6 +546,8 @@ public class TtsController {
 
             com.speakit.tts.dto.LongFormJobStatusDto job = longFormSynthesisService.submitJob(userId, planType, request);
             return ResponseEntity.ok(job);
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
@@ -562,11 +583,24 @@ public class TtsController {
         }
 
         try {
+            int requestedChars = (request.getText() != null) ? request.getText().trim().length() : 0;
+            enforceMonthlyQuota(userId, planType, status, expiry, requestedChars);
             com.speakit.tts.dto.LongFormJobStatusDto job = longFormSynthesisService.submitJob(userId, planType, request);
             return ResponseEntity.ok(job);
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
+    }
+
+    private void enforceMonthlyQuota(Long userId, PlanType planType, SubscriptionStatus status, LocalDateTime expiry, int requestedChars) {
+        if (userId == null) {
+            return;
+        }
+        LocalDateTime monthStart = java.time.LocalDate.now().withDayOfMonth(1).atStartOfDay();
+        long usedChars = ttsService.sumCharactersUsed(userId, monthStart);
+        subscriptionService.validateMonthlyCharacterQuota(usedChars, requestedChars, planType, status, expiry);
     }
 
     @GetMapping("/jobs/{jobId}")

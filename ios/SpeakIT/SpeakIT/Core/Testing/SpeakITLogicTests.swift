@@ -221,6 +221,20 @@ public struct SpeakITLogicTests {
             assert(AppState.shared.currentUser?.username == "testuser", "currentUser successfully logged in and updated to testuser")
             assert(AppState.shared.currentUser?.planType == .proPlus, "testuser has active PRO_PLUS plan")
             assert(AppState.shared.isAuthenticated, "AppState isAuthenticated is true")
+
+            let overQuotaUser = User(
+                username: "overquota",
+                email: "over@example.com",
+                planType: .proPlus,
+                subscriptionStatus: "ACTIVE",
+                planExpiry: Calendar.current.date(byAdding: .day, value: 30, to: Date()),
+                characterLimit: 15_000,
+                charactersUsed: 82_428
+            )
+            assert(AppState.shared.effectiveRemainingCharacters(for: overQuotaUser) == 0, "Over-quota user reports 0 remaining")
+            assert(AppState.shared.isMonthlyQuotaExceeded(for: overQuotaUser, incomingChars: 10), "Over-quota user is blocked")
+            assert(!AppState.shared.isMonthlyQuotaExceeded(for: testUser, incomingChars: 500), "Within-quota user is allowed")
+            assert(AppState.shared.isMonthlyQuotaExceeded(for: testUser, incomingChars: 15_000), "Request exceeding remaining monthly quota is blocked")
         }
         
         // MARK: - 8. Observability & Usage Analytics Tests

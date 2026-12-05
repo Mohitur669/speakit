@@ -39,6 +39,9 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.speakit.billing.service.SubscriptionService subscriptionService;
+
     public LiveSttWebSocketHandler(
             WSTicketService wsTicketService,
             JwtService jwtService,
@@ -90,6 +93,26 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
             log.warn("User {} on FREE plan attempted Live STT session; gated to PRO+", username);
             session.close(CloseStatus.POLICY_VIOLATION.withReason("Live Transcription requires a Pro plan or higher"));
             return;
+        }
+
+        if (subscriptionService != null) {
+            if (!subscriptionService.hasSpeechToText(user.getPlanType(), user.getSubscriptionStatus(), user.getPlanExpiry())) {
+                log.warn("User {} subscription inactive/expired for Live STT session", username);
+                session.close(CloseStatus.POLICY_VIOLATION.withReason("Active Pro subscription required for Live Transcription"));
+                return;
+            }
+            java.time.LocalDate currentMonth = java.time.LocalDate.now().withDayOfMonth(1);
+            long usedChars = (user.getUsageMonth() != null && !user.getUsageMonth().isBefore(currentMonth))
+                    ? (user.getMonthlyTtsCharsUsed() + user.getMonthlySttCharsUsed())
+                    : 0L;
+            try {
+                subscriptionService.validateMonthlyCharacterQuota(
+                        usedChars, 0, user.getPlanType(), user.getSubscriptionStatus(), user.getPlanExpiry());
+            } catch (IllegalStateException ex) {
+                log.warn("User {} blocked from Live STT due to monthly character limit: {}", username, ex.getMessage());
+                session.close(CloseStatus.POLICY_VIOLATION.withReason("Monthly character quota exceeded"));
+                return;
+            }
         }
 
         LiveSessionContext ctx = new LiveSessionContext();

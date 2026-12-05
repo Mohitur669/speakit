@@ -92,6 +92,13 @@ public class TtsService {
         }
 
         subscriptionService.validateSynthesisLimit(userId, planType, status, expiry);
+
+        if (userId != null) {
+            LocalDateTime monthStart = LocalDate.now().withDayOfMonth(1).atStartOfDay();
+            long usedChars = sumCharactersUsed(userId, monthStart);
+            int requestedChars = (request != null && request.getText() != null) ? request.getText().trim().length() : 0;
+            subscriptionService.validateMonthlyCharacterQuota(usedChars, requestedChars, planType, status, expiry);
+        }
     }
 
     public long countRecentHistory(Long userId, LocalDateTime since) {

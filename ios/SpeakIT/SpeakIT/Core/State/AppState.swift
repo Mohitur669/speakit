@@ -139,11 +139,7 @@ final class AppState {
         
         do {
             let user: User = try await HTTPClient.shared.request(.userProfile)
-            if let current = self.currentUser {
-                self.currentUser = user.updatingCharactersUsed(max(user.charactersUsed, current.charactersUsed))
-            } else {
-                self.currentUser = user
-            }
+            self.currentUser = user
         } catch {
             print("Failed to load user profile: \(error)")
         }
@@ -285,6 +281,14 @@ final class AppState {
 
     func effectiveRemainingCharacters(for user: User) -> Int {
         max(0, effectiveCharacterLimit(for: user) - user.charactersUsed)
+    }
+
+    func isMonthlyQuotaExceeded(for user: User, incomingChars: Int = 0) -> Bool {
+        let remaining = effectiveRemainingCharacters(for: user)
+        if remaining <= 0 {
+            return true
+        }
+        return incomingChars > 0 && incomingChars > remaining
     }
     
     func formattedMonthlyQuota(for plan: PlanType) -> String {
