@@ -862,7 +862,7 @@ struct LiveTranscriptionView: View {
                         bannerMessage = "Live Transcription requires a Pro plan or higher."
                         return
                     }
-                    if let user = appState.currentUser, user.remainingCharacters <= 0 {
+                    if let user = appState.currentUser, appState.effectiveRemainingCharacters(for: user) <= 0 {
                         HapticManager.shared.warning()
                         appState.showPaywallSheet = true
                         bannerMessage = "Character quota exhausted. Please upgrade your plan."
@@ -1106,7 +1106,7 @@ struct LiveTranscriptionView: View {
                     icon: "mic.fill",
                     style: .primary
                 ) {
-                    if let user = appState.currentUser, user.remainingCharacters <= 0 {
+                    if let user = appState.currentUser, appState.effectiveRemainingCharacters(for: user) <= 0 {
                         HapticManager.shared.warning()
                         appState.showPaywallSheet = true
                         bannerMessage = "Character quota exhausted. Please upgrade your plan."
@@ -2017,7 +2017,7 @@ struct LiveTranscriptionView: View {
                 // Deduct remaining character credit for spoken utterance immediately
                 appState.recordCharacterUsage(lastText.count)
                 
-                if let user = appState.currentUser, user.remainingCharacters <= 0 {
+                if let user = appState.currentUser, appState.effectiveRemainingCharacters(for: user) <= 0 {
                     HapticManager.shared.warning()
                     bannerMessage = "Character credits depleted. Please upgrade your plan."
                 }
@@ -2064,7 +2064,7 @@ struct LiveTranscriptionView: View {
             bannerMessage = "Face-to-Face Conversation requires Pro Plus."
             return
         }
-        if let user = appState.currentUser, user.remainingCharacters <= 0 {
+        if let user = appState.currentUser, appState.effectiveRemainingCharacters(for: user) <= 0 {
             HapticManager.shared.warning()
             appState.showPaywallSheet = true
             bannerMessage = "Character quota exhausted. Please upgrade your plan."

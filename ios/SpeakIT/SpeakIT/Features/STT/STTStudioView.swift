@@ -61,7 +61,8 @@ struct STTStudioView: View {
                     Spacer()
                     
                     // Quota Badge (only shown when user quota is loaded)
-                    if let remaining = appState.currentUser?.remainingCharacters {
+                    if let user = appState.currentUser {
+                        let remaining = appState.effectiveRemainingCharacters(for: user)
                         SpeakITQuotaBadge(text: "\(remaining.formatted()) left")
                             .accessibilityIdentifier("stt.quota")
                             .accessibilityLabel("\(remaining.formatted()) characters remaining")
@@ -86,6 +87,7 @@ struct STTStudioView: View {
                 let currentPlan = appState.currentUser?.effectivePlanType ?? .free
                 let isLiveLocked = (selectedMode == .live && !currentPlan.allowsLiveSTT)
                 let isFileLocked = (selectedMode == .file && !currentPlan.allowsFileSTT)
+                let isMonthlyQuotaExceeded = appState.currentUser.map { appState.isMonthlyQuotaExceeded(for: $0) } ?? false
                 
                 if isLiveLocked {
                     sttFeatureLockView(
@@ -98,6 +100,12 @@ struct STTStudioView: View {
                         title: "Audio File Transcription requires Pro",
                         description: "Transcribe WAV, MP3, and M4A audio recordings on the Pro plan or higher.",
                         targetPlan: .pro
+                    )
+                } else if isMonthlyQuotaExceeded {
+                    sttFeatureLockView(
+                        title: "Monthly Character Quota Reached",
+                        description: "You have used all monthly characters on your \(currentPlan.displayName) plan. Upgrade to continue transcribing.",
+                        targetPlan: currentPlan == .proPlus ? .enterprise : .proPlus
                     )
                 } else {
                     if selectedMode == .live {

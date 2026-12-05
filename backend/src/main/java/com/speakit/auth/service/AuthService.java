@@ -1100,11 +1100,10 @@ public class AuthService {
                 if (ledgerOpt.isPresent() && ledgerOpt.get().getUsageMonth() != null && !ledgerOpt.get().getUsageMonth().isBefore(currentMonth)) {
                     charactersUsed = (int) (ledgerOpt.get().getTtsChars() + ledgerOpt.get().getSttChars());
                 } else {
-                    // Fallback to table sum only if ledger is uninitialized or in a previous month
+                    // Ledger belongs to a prior calendar month or is uninitialized: compute current month only (never leak prior month ledger)
                     long ttsChars = ttsHistoryRepository.sumCharactersUsedSince(finalUserId, monthStart);
                     long sttChars = speechToTextRequestRepository != null ? speechToTextRequestRepository.sumCharactersUsedSince(finalUserId, monthStart) : 0L;
-                    long ledgerChars = ledgerOpt.map(l -> l.getTtsChars() + l.getSttChars()).orElse(0L);
-                    charactersUsed = (int) Math.max(ledgerChars, ttsChars + sttChars);
+                    charactersUsed = (int) (ttsChars + sttChars);
                 }
 
                 // 3. Avatar changes today

@@ -26,7 +26,7 @@ public class SubscriptionService {
      * Considers both the subscription status and potential expiry.
      */
     public boolean hasActivePremiumAccess(PlanType planType, SubscriptionStatus status, LocalDateTime expiry) {
-        if (planType == PlanType.FREE)
+        if (planType == null || planType == PlanType.FREE)
             return false;
 
         // Block access for non-active states unless within grace period (handled by
@@ -41,6 +41,36 @@ public class SubscriptionService {
         }
 
         return true;
+    }
+
+    /**
+     * Resolves the effective active plan (falling back to FREE when paid access has expired or been suspended).
+     */
+    public PlanType getEffectivePlan(PlanType planType, SubscriptionStatus status, LocalDateTime expiry) {
+        return hasActivePremiumAccess(planType, status, expiry) ? planType : PlanType.FREE;
+    }
+
+    /**
+     * Validates that the user's current billing-month character usage (plus the incoming request length)
+     * stays within the active tier's monthly character quota.
+     */
+    public void validateMonthlyCharacterQuota(long usedChars,
+                                              int requestedChars,
+                                              PlanType planType,
+                                              SubscriptionStatus status,
+                                              LocalDateTime expiry) {
+        PlanType effectivePlan = getEffectivePlan(planType, status, expiry);
+        int monthlyLimit = getMonthlyCharacterLimit(effectivePlan);
+        if (monthlyLimit <= 0) {
+            return;
+        }
+        long sanitizedUsed = Math.max(0L, usedChars);
+        long incoming = Math.max(0L, requestedChars);
+        if (sanitizedUsed >= monthlyLimit || (incoming > 0 && sanitizedUsed + incoming > monthlyLimit)) {
+            long remaining = Math.max(0L, monthlyLimit - sanitizedUsed);
+            throw new IllegalStateException("Monthly character limit of " + monthlyLimit
+                    + " characters exceeded (" + sanitizedUsed + " used, " + remaining + " remaining). Please upgrade your plan.");
+        }
     }
 
     /**

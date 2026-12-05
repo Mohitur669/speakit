@@ -49,7 +49,6 @@ struct ActivityView: View {
     @State private var isClearingAll: Bool = false
     @State private var historyLoadError: String? = nil
     @State private var usageAnalytics: UsageAnalytics? = nil
-    @State private var showDayWiseBreakdown: Bool = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
     // Audio Playback Tracking (Lazy-loading on click)
@@ -179,62 +178,10 @@ struct ActivityView: View {
                                 }
                             }
                             
-                            // Day-wise Usage Breakdown
-                            if !dailyRows.isEmpty {
-                                Divider()
-                                    .background(Color.speakitBorder)
-                                    .padding(.top, 2)
-                                
-                                Button(action: {
-                                    HapticManager.shared.light()
-                                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
-                                        showDayWiseBreakdown.toggle()
-                                    }
-                                }) {
-                                    HStack {
-                                        Text("Day-wise Usage")
-                                            .font(.speakitCaption.weight(.bold))
-                                            .foregroundColor(Color.speakitTextPrimary)
-                                        
-                                        Spacer()
-                                        
-                                        Image(systemName: showDayWiseBreakdown ? "chevron.up" : "chevron.down")
-                                            .font(.speakitCaptionSmall.weight(.semibold))
-                                            .foregroundColor(Color.speakitTextSecondary)
-                                    }
-                                    .frame(minHeight: SpeakITSpacing.minTouchTarget)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Day-wise Usage Breakdown")
-                                
-                                if showDayWiseBreakdown {
-                                    let visibleDays = Array(dailyRows.prefix(7))
-                                    let peakChars = max(1, visibleDays.map(\.charactersUsed).max() ?? 1)
-                                    
-                                    VStack(spacing: 8) {
-                                        ForEach(visibleDays) { day in
-                                            HStack(spacing: 10) {
-                                                Text(day.displayLabel)
-                                                    .font(.speakitCaptionSmall.weight(.medium))
-                                                    .foregroundColor(Color.speakitTextSecondary)
-                                                    .frame(minWidth: 68, alignment: .leading)
-                                                
-                                                ProgressView(value: min(1.0, Double(day.charactersUsed) / Double(peakChars)))
-                                                    .tint(Color.speakitPrimary)
-                                                
-                                                Text("\(day.charactersUsed.formatted()) chars")
-                                                    .font(.speakitCaptionSmall.weight(.semibold).monospacedDigit())
-                                                    .foregroundColor(Color.speakitTextPrimary)
-                                                    .frame(minWidth: 76, alignment: .trailing)
-                                            }
-                                            .accessibilityElement(children: .combine)
-                                            .accessibilityLabel("\(day.displayLabel): \(day.charactersUsed) characters across \(day.requestsCount) requests")
-                                        }
-                                    }
-                                    .padding(.top, 2)
-                                }
-                            }
+                            Label("Used Today: \(todayCharactersUsed(from: dailyRows).formatted()) chars", systemImage: "clock.badge.checkmark")
+                                .font(.speakitCaptionSmall.weight(.semibold).monospacedDigit())
+                                .foregroundColor(Color.speakitAccentText)
+                                .accessibilityLabel("Used today: \(todayCharactersUsed(from: dailyRows)) characters")
                         }
                         .padding(18)
                         .background(Color.speakitCardSurface)
@@ -921,6 +868,14 @@ struct ActivityView: View {
             .sorted { $0.date > $1.date }
     }
     
+    private func todayCharactersUsed(from dailyRows: [DailyUsageEntry]) -> Int64 {
+        let keyFormatter = DateFormatter()
+        keyFormatter.locale = Locale(identifier: "en_US_POSIX")
+        keyFormatter.dateFormat = "yyyy-MM-dd"
+        let todayKey = keyFormatter.string(from: Date())
+        return dailyRows.first(where: { $0.date == todayKey })?.charactersUsed ?? 0
+    }
+
     private func resolvedDayWiseAverage(user: User, dailyRows: [DailyUsageEntry]) -> Int {
         if let backendDaily = usageAnalytics?.dailyUsage, !backendDaily.isEmpty {
             let totalFromDays = backendDaily.reduce(Int64(0)) { $0 + $1.charactersUsed }

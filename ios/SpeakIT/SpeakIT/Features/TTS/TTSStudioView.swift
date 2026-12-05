@@ -272,8 +272,11 @@ struct TTSStudioView: View {
             
             let currentPlan = appState.currentUser?.effectivePlanType ?? .free
             let maxChars = appState.getMaxCharacters(for: currentPlan)
+            let trimmedTextCount = inputText.trimmingCharacters(in: .whitespacesAndNewlines).count
             let isVoiceLocked = currentPlan < selectedVoice.requiresPlan
             let isCharLimitExceeded = inputText.count > maxChars
+            let remainingMonthlyChars = appState.currentUser.map { appState.effectiveRemainingCharacters(for: $0) }
+            let isMonthlyQuotaExceeded = appState.currentUser.map { appState.isMonthlyQuotaExceeded(for: $0, incomingChars: trimmedTextCount) } ?? false
             
             if isVoiceLocked {
                 voiceLockCard
@@ -281,15 +284,19 @@ struct TTSStudioView: View {
             
             if isCharLimitExceeded {
                 charLimitExceededCard(maxChars: maxChars, currentPlan: currentPlan)
+            } else if !isVoiceLocked && isMonthlyQuotaExceeded, let remaining = remainingMonthlyChars {
+                monthlyQuotaExceededCard(remainingChars: remaining, requestedChars: trimmedTextCount)
             }
             
             // Generate Speech CTA
-            let canGenerate = !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isVoiceLocked && !isCharLimitExceeded
+            let canGenerate = trimmedTextCount > 0 && !isVoiceLocked && !isCharLimitExceeded && !isMonthlyQuotaExceeded
             let buttonTitle: String = {
                 if isVoiceLocked {
                     return "Locked — \(selectedVoice.requiresPlan.displayName) Required"
                 } else if isCharLimitExceeded {
                     return "Exceeds \(maxChars) Characters"
+                } else if isMonthlyQuotaExceeded {
+                    return "Monthly Quota Reached"
                 } else {
                     return "Generate Speech"
                 }
@@ -521,12 +528,17 @@ struct TTSStudioView: View {
             }
             
             // Primary Synthesis CTA
-            if documentAnalysis != nil, activeJob == nil || activeJob?.isFailed == true {
+            if let analysis = documentAnalysis, activeJob == nil || activeJob?.isFailed == true {
+                let remainingMonthlyChars = appState.currentUser.map { appState.effectiveRemainingCharacters(for: $0) }
+                let docQuotaExceeded = appState.currentUser.map { appState.isMonthlyQuotaExceeded(for: $0, incomingChars: analysis.characterCount) } ?? false
+                if docQuotaExceeded, let remaining = remainingMonthlyChars {
+                    monthlyQuotaExceededCard(remainingChars: remaining, requestedChars: analysis.characterCount)
+                }
                 SpeakITButton(
-                    title: "Synthesize Audiobook",
-                    style: .primary,
+                    title: docQuotaExceeded ? "Monthly Quota Reached" : "Synthesize Audiobook",
+                    style: docQuotaExceeded ? .secondary : .primary,
                     isLoading: isSynthesizingJob,
-                    isEnabled: !isSynthesizingJob
+                    isEnabled: !isSynthesizingJob && !docQuotaExceeded
                 ) {
                     startAudiobookSynthesis()
                 }
@@ -644,6 +656,60 @@ struct TTSStudioView: View {
         .overlay(
             RoundedRectangle(cornerRadius: SpeakITSpacing.cardRadius)
                 .stroke(Color.speakitWarning.opacity(0.3), lineWidth: 1)
+        )
+    }
+
+    private func monthlyQuotaExceededCard(remainingChars: Int, requestedChars: Int) -> some View {
+        let subtitle: String = {
+            if remainingChars <= 0 {
+                return "You have used your monthly character quota. Upgrade your plan or wait for your next billing cycle."
+            }
+            return "Only \(remainingChars.formatted()) monthly characters remaining, but this request requires \(requestedChars.formatted()). Upgrade for higher quotas."
+        }()
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(Color.speakitDestructive.opacity(0.12))
+                        .frame(width: 40, height: 40)
+                    Image(systemName: "gauge.with.dots.needle.100percent")
+                        .font(.speakitBody.weight(.bold))
+                        .foregroundColor(Color.speakitDestructive)
+                }
+                .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(remainingChars <= 0 ? "Monthly character quota reached" : "Insufficient monthly quota remaining")
+                        .font(.speakitSecondary.weight(.bold))
+                        .foregroundColor(Color.speakitTextPrimary)
+                    Text(subtitle)
+                        .font(.speakitCaption)
+                        .foregroundColor(Color.speakitTextSecondary)
+                }
+            }
+
+            Button(action: {
+                HapticManager.shared.selection()
+                appState.showPaywallSheet = true
+            }) {
+                HStack {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.speakitSecondary.weight(.bold))
+                    Text("Upgrade Plan for Higher Monthly Quota")
+                        .font(.speakitSecondary.weight(.bold))
+                }
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity, minHeight: SpeakITSpacing.minTouchTarget)
+                .background(Color.speakitPrimary)
+                .cornerRadius(10)
+            }
+        }
+        .padding(14)
+        .background(Color.speakitCardSurface)
+        .cornerRadius(SpeakITSpacing.cardRadius)
+        .overlay(
+            RoundedRectangle(cornerRadius: SpeakITSpacing.cardRadius)
+                .stroke(Color.speakitDestructive.opacity(0.35), lineWidth: 1)
         )
     }
     
