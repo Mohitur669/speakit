@@ -82,8 +82,8 @@ struct AvatarCropView: View {
                 VStack {
                     Spacer()
                     Text("Pinch to zoom, drag to position")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(.white.opacity(0.75))
+                        .font(.speakitSecondary.weight(.medium))
+                        .foregroundColor(.white.opacity(0.85))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(Color.black.opacity(0.5))
@@ -137,8 +137,8 @@ struct AvatarCropView: View {
                             dismiss()
                         }
                     }
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitHeadline)
+                    .foregroundColor(Color.speakitSecondary)
                 }
             }
         }

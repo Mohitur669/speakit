@@ -89,6 +89,16 @@ struct User: Codable, Identifiable {
         
         if let dateStr = try? container.decode(String.self, forKey: .planExpiry) {
             self.planExpiry = User.parseDate(dateStr)
+        } else if let dateParts = try? container.decode([Int].self, forKey: .planExpiry), dateParts.count >= 3 {
+            var comps = DateComponents()
+            comps.year = dateParts[0]
+            comps.month = dateParts[1]
+            comps.day = dateParts[2]
+            comps.hour = dateParts.count > 3 ? dateParts[3] : 0
+            comps.minute = dateParts.count > 4 ? dateParts[4] : 0
+            comps.second = dateParts.count > 5 ? dateParts[5] : 0
+            comps.nanosecond = dateParts.count > 6 ? dateParts[6] : 0
+            self.planExpiry = Calendar(identifier: .gregorian).date(from: comps)
         } else if let timestamp = try? container.decode(Double.self, forKey: .planExpiry) {
             self.planExpiry = Date(timeIntervalSince1970: timestamp > 10000000000 ? timestamp / 1000 : timestamp)
         } else {
@@ -105,21 +115,42 @@ struct User: Codable, Identifiable {
         self.emailVerified = (try? container.decode(Bool.self, forKey: .emailVerified)) ?? true
     }
     
-    private static func parseDate(_ dateString: String) -> Date? {
+    static func parseDate(_ dateString: String) -> Date? {
+        let trimmed = dateString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = formatter.date(from: dateString) { return d }
+        if let d = formatter.date(from: trimmed) { return d }
         formatter.formatOptions = [.withInternetDateTime]
-        if let d = formatter.date(from: dateString) { return d }
-        
+        if let d = formatter.date(from: trimmed) { return d }
+
+        // Normalize Jackson LocalDateTime strings (e.g., 1..9 fractional digits -> 3 digits)
+        let normalized = Self.normalizeFractionalSeconds(in: trimmed)
         let df = DateFormatter()
         df.locale = Locale(identifier: "en_US_POSIX")
-        df.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSSSS"
-        if let d = df.date(from: dateString) { return d }
-        df.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-        if let d = df.date(from: dateString) { return d }
-        df.dateFormat = "yyyy-MM-dd"
-        return df.date(from: dateString)
+        for format in [
+            "yyyy-MM-dd'T'HH:mm:ss.SSS",
+            "yyyy-MM-dd'T'HH:mm:ss",
+            "yyyy-MM-dd HH:mm:ss.SSS",
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy-MM-dd"
+        ] {
+            df.dateFormat = format
+            if let d = df.date(from: normalized) { return d }
+        }
+        return nil
+    }
+
+    private static func normalizeFractionalSeconds(in value: String) -> String {
+        guard let dotIndex = value.firstIndex(of: ".") else { return value }
+        let prefix = value[..<dotIndex]
+        let afterDot = value[value.index(after: dotIndex)...]
+        let digits = afterDot.prefix(while: \.isNumber)
+        let suffix = afterDot.dropFirst(digits.count)
+        guard !digits.isEmpty else { return String(prefix) + String(suffix) }
+        let paddedMillis = String(digits.prefix(3)).padding(toLength: 3, withPad: "0", startingAt: 0)
+        return "\(prefix).\(paddedMillis)\(suffix)"
     }
     
     var formattedExpiry: String? {
@@ -132,16 +163,42 @@ struct User: Codable, Identifiable {
     
     var daysRemaining: Int? {
         guard let planExpiry = planExpiry else { return nil }
-        let diff = Calendar.current.dateComponents([.day], from: Date(), to: planExpiry).day ?? 0
+        if planExpiry <= Date() { return 0 }
+        let calendar = Calendar.current
+        let startToday = calendar.startOfDay(for: Date())
+        let startExpiry = calendar.startOfDay(for: planExpiry)
+        let diff = calendar.dateComponents([.day], from: startToday, to: startExpiry).day ?? 0
         return max(0, diff)
+    }
+
+    var expiresToday: Bool {
+        guard planType != .free, isSubscriptionActive, let expiry = planExpiry, expiry > Date() else {
+            return false
+        }
+        return (daysRemaining ?? 1) == 0
     }
     
     var isSubscriptionActive: Bool {
         if planType == .free { return true }
-        if let expiry = planExpiry, expiry < Date() {
+        if let expiry = planExpiry, expiry <= Date() {
             return false
         }
-        return (subscriptionStatus ?? "ACTIVE").uppercased() == "ACTIVE"
+        let status = (subscriptionStatus ?? "ACTIVE")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased()
+        return status == "ACTIVE" || status == "TRIAL"
+    }
+
+    var isPlanExpired: Bool {
+        planType != .free && !isSubscriptionActive
+    }
+
+    var effectivePlanType: PlanType {
+        isSubscriptionActive ? planType : .free
+    }
+
+    func effectiveCharacterLimit(freeLimit: Int = PlanType.free.monthlyQuota) -> Int {
+        isPlanExpired ? freeLimit : characterLimit
     }
     
     var remainingCharacters: Int {

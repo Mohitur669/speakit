@@ -9,16 +9,15 @@ import SwiftUI
 
 struct LoginView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     @State private var usernameOrEmail: String = ""
     @State private var password: String = ""
-    @State private var isSubmitting: Bool = false
     @State private var isLoading: Bool = false
     @State private var errorMessage: String? = nil
     @State private var successMessage: String? = nil
     @State private var showSignUp: Bool = false
     @State private var showForgotPasswordSheet: Bool = false
-    @State private var showOAuthNotice: Bool = false
     @State private var showEmailVerificationSheet: Bool = false
     @State private var verificationEmail: String = ""
     
@@ -30,22 +29,18 @@ struct LoginView: View {
                     formFields
                     forgotPasswordRow
                     signInButton
-                    dividerView
-                    socialButtons
                     signUpLink
                 }
                 .padding(.horizontal, SpeakITSpacing.screenMargin)
             }
             .background(Color.speakitScreenBackground.ignoresSafeArea())
             .scrollDismissesKeyboard(.interactively)
-            .onChange(of: password) { _, _ in
-                if isSubmitting {
-                    isSubmitting = false
-                }
-            }
-            .onChange(of: usernameOrEmail) { _, _ in
-                if isSubmitting {
-                    isSubmitting = false
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
                 }
             }
             .navigationDestination(isPresented: $showSignUp) {
@@ -61,11 +56,6 @@ struct LoginView: View {
                     self.successMessage = "Account verified successfully! Welcome to SpeakIT."
                 }
             }
-            .alert("Social Sign-In", isPresented: $showOAuthNotice) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("OAuth social sign-in is managed by your backend provider. Please sign in with your SpeakIT email and password.")
-            }
             .speakITToast(successMessage: $successMessage, errorMessage: $errorMessage, bottomPadding: 20)
         }
     }
@@ -75,21 +65,27 @@ struct LoginView: View {
     @ViewBuilder
     private var brandHeader: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("SpeakIT")
-                .font(.system(size: 22, weight: .bold))
-                .foregroundColor(Color.speakitPrimary)
-                .padding(.top, 16)
+            HStack(spacing: 10) {
+                Image(systemName: "waveform.circle.fill")
+                    .font(.speakitTitleLarge)
+                    .foregroundColor(Color.speakitPrimary)
+                    .accessibilityHidden(true)
+                Text("SpeakIT")
+                    .font(.speakitHeadline.weight(.bold))
+                    .foregroundColor(Color.speakitAccentText)
+            }
+            .padding(.top, dynamicTypeSize.isAccessibilitySize ? 12 : 24)
             
-            Text("Welcome back")
-                .font(.system(size: 30, weight: .bold))
+            Text("Sign in to SpeakIT")
+                .font(.speakitTitleLarge)
                 .foregroundColor(Color.speakitTextPrimary)
-                .padding(.top, 18)
+                .padding(.top, 10)
             
-            Text("Transform your text and voice with SpeakIT.")
-                .font(.system(size: 15, weight: .regular))
+            Text("Convert text and PDFs to speech, or transcribe audio.")
+                .font(.speakitSecondary)
                 .foregroundColor(Color.speakitTextSecondary)
-                .padding(.top, 6)
-                .padding(.bottom, 32)
+                .padding(.top, 8)
+                .padding(.bottom, dynamicTypeSize.isAccessibilitySize ? 20 : 32)
         }
     }
     
@@ -100,7 +96,7 @@ struct LoginView: View {
                 placeholder: "Phone, email or username",
                 text: $usernameOrEmail,
                 icon: "person.fill",
-                keyboardType: .emailAddress,
+                keyboardType: .default,
                 autoCapitalization: .never,
                 textContentType: .username
             )
@@ -120,16 +116,24 @@ struct LoginView: View {
     @ViewBuilder
     private var forgotPasswordRow: some View {
         HStack {
-            Spacer()
+            if !dynamicTypeSize.isAccessibilitySize {
+                Spacer()
+            }
             Button(action: {
                 HapticManager.shared.selection()
                 showForgotPasswordSheet = true
             }) {
                 Text("Forgot Password?")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitSecondary.weight(.semibold))
+                    .foregroundColor(Color.speakitAccentText)
+                    .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
+                    .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                    .contentShape(Rectangle())
             }
-            .padding(.top, 12)
+            .padding(.top, 4)
+            if dynamicTypeSize.isAccessibilitySize {
+                Spacer()
+            }
         }
     }
     
@@ -144,46 +148,7 @@ struct LoginView: View {
             performLogin()
         }
         .accessibilityIdentifier("login.signIn")
-        .padding(.top, 22)
-    }
-    
-    @ViewBuilder
-    private var dividerView: some View {
-        HStack {
-            Spacer()
-            Text("or continue with")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor(Color.speakitTextTertiary)
-            Spacer()
-        }
-        .padding(.top, 26)
-        .padding(.bottom, 18)
-    }
-    
-    @ViewBuilder
-    private var socialButtons: some View {
-        VStack(spacing: 14) {
-            Button(action: {
-                showOAuthNotice = true
-            }) {
-                HStack(spacing: 8) {
-                    Text("G")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(.blue)
-                    Text("Continue with Google")
-                        .font(.system(size: 15, weight: .semibold))
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: SpeakITSpacing.inputHeight)
-                .background(Color.speakitCardSurface)
-                .foregroundColor(Color.speakitTextPrimary)
-                .cornerRadius(SpeakITSpacing.inputRadius)
-                .overlay(
-                    RoundedRectangle(cornerRadius: SpeakITSpacing.inputRadius)
-                        .stroke(Color.speakitBorder, lineWidth: 1)
-                )
-            }
-        }
+        .padding(.top, 16)
     }
     
     @ViewBuilder
@@ -199,20 +164,21 @@ struct LoginView: View {
                         .foregroundColor(Color.speakitTextSecondary)
                     Text("Create one")
                         .fontWeight(.semibold)
-                        .foregroundColor(Color.speakitPrimary)
+                        .foregroundColor(Color.speakitAccentText)
                 }
-                .font(.system(size: 14))
+                .font(.speakitSecondary)
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                .contentShape(Rectangle())
             }
             Spacer()
         }
-        .padding(.top, 28)
+        .padding(.top, 20)
         .padding(.bottom, 24)
     }
     
     // MARK: - Login Action
     private func performLogin() {
         errorMessage = nil
-        isSubmitting = true
         isLoading = true
         
         // Dismiss keyboard so system registers form submission with credentials context
@@ -236,8 +202,12 @@ struct LoginView: View {
                     let avatarUrl: String?
                     let role: String?
                     let planType: String?
+                    let subscriptionStatus: String?
+                    let planExpiry: String?
                     let characterLimit: Int?
                     let charactersUsed: Int?
+                    let dailyCount: Int?
+                    let dailyLimit: Int?
                 }
                 
                 let reqBody = try JSONEncoder().encode(LoginRequest(username: normalizedLogin, password: password))
@@ -246,16 +216,21 @@ struct LoginView: View {
                 await MainActor.run {
                     self.isLoading = false
                     let resolvedPlan = PlanType(rawValue: (response.planType ?? "FREE").uppercased()) ?? .free
+                    let resolvedExpiry = response.planExpiry.flatMap { User.parseDate($0) }
                     let user = User(
                         username: response.username ?? normalizedLogin,
                         email: response.email ?? "",
                         fullName: response.fullName,
                         role: response.role ?? "ROLE_USER",
                         planType: resolvedPlan,
+                        subscriptionStatus: response.subscriptionStatus ?? "ACTIVE",
+                        planExpiry: resolvedExpiry,
                         characterLimit: response.characterLimit,
                         charactersUsed: response.charactersUsed ?? 0,
                         phoneNumber: response.phoneNumber,
-                        avatarUrl: response.avatarUrl
+                        avatarUrl: response.avatarUrl,
+                        dailyCount: response.dailyCount ?? 0,
+                        dailyLimit: response.dailyLimit ?? 20
                     )
                     HapticManager.shared.success()
                     self.appState.login(token: response.token, user: user)

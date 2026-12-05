@@ -1,10 +1,12 @@
 package com.speakit.auth.entity;
 import com.speakit.user.entity.User;
-import com.speakit.shared.entity.BaseEntity;
+import com.speakit.shared.entity.SoftDeletableEntity;
 
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 import java.time.LocalDateTime;
 
 /**
@@ -12,22 +14,25 @@ import java.time.LocalDateTime;
  * password reset, or email changes.
  */
 @Entity
-@Table(name = "otp_verifications", indexes = {
+@Table(name = "t_otp_verifications", schema = "speakit_user", indexes = {
     @Index(name = "idx_otp_email", columnList = "email"),
     @Index(name = "idx_otp_expires_at", columnList = "expires_at")
 })
+@SQLRestriction("effective_end_date IS NULL")
+@SQLDelete(sql = "UPDATE speakit_user.t_otp_verifications SET effective_end_date = COALESCE(effective_end_date, CURRENT_TIMESTAMP) WHERE id = ? AND version = ?")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @SuperBuilder
-public class OtpVerification extends BaseEntity {
+public class OtpVerification extends SoftDeletableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "otp_verifications_seq")
     @SequenceGenerator(
         name = "otp_verifications_seq",
         sequenceName = "otp_verifications_seq",
+        schema = "speakit_user",
         allocationSize = 50
     )
     private Long id;

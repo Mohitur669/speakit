@@ -51,34 +51,43 @@ struct SpeakITBanner: View {
     var autoDismissDuration: Double? = nil
     
     @State private var dismissTask: Task<Void, Never>? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
     var body: some View {
         if let msg = message, !msg.isEmpty {
             HStack(spacing: 12) {
                 Image(systemName: style.icon)
                     .foregroundColor(style.tintColor)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.speakitHeadline)
+                    .accessibilityHidden(true)
                 
                 Text(msg)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.speakitSecondary.weight(.semibold))
                     .foregroundColor(Color.speakitTextPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
                 
                 Button(action: {
                     dismissTask?.cancel()
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                    if reduceMotion {
                         message = nil
+                    } else {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                            message = nil
+                        }
                     }
                 }) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.speakitCaption.weight(.bold))
                         .foregroundColor(Color.speakitTextSecondary)
-                        .padding(4)
+                        .frame(minWidth: SpeakITSpacing.minTouchTarget, minHeight: SpeakITSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel("Dismiss notification")
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.leading, 16)
+            .padding(.trailing, 4)
+            .padding(.vertical, 8)
             .background(
                 RoundedRectangle(cornerRadius: 16)
                     .fill(Color.speakitCardSurface)

@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import Combine
 
 struct EditProfileSheet: View {
     @Environment(AppState.self) private var appState
@@ -21,11 +20,10 @@ struct EditProfileSheet: View {
     @State private var otp: String = ""
     
     @State private var step: Int = 1 // 1: Edit & Password, 2: OTP Entry
-    @State private var showPassword: Bool = false
     @State private var isLoading: Bool = false
     @State private var errorMessage: String? = nil
     @State private var cooldownSeconds: Int = 0
-    @State private var timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    @State private var cooldownTask: Task<Void, Never>? = nil
     
     var body: some View {
         NavigationStack {
@@ -59,10 +57,8 @@ struct EditProfileSheet: View {
                     self.phoneNumber = u.phoneNumber ?? ""
                 }
             }
-            .onReceive(timer) { _ in
-                if cooldownSeconds > 0 {
-                    cooldownSeconds -= 1
-                }
+            .onDisappear {
+                cooldownTask?.cancel()
             }
             .onChange(of: username) { _, newValue in
                 // Disallow special characters and symbols (allow only lowercase a-z, 0-9, and . _ -)
@@ -84,28 +80,28 @@ struct EditProfileSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Full Name")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextSecondary)
                 SpeakITTextField(placeholder: "Full Name", text: $fullName, icon: "person.crop.circle")
             }
             
             VStack(alignment: .leading, spacing: 6) {
                 Text("Username")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextSecondary)
                 SpeakITTextField(placeholder: "Username", text: $username, icon: "at", autoCapitalization: .never)
             }
             
             VStack(alignment: .leading, spacing: 6) {
                 Text("Email Address")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextSecondary)
                 SpeakITTextField(placeholder: "Email Address", text: $email, icon: "envelope.fill", keyboardType: .emailAddress, autoCapitalization: .never)
             }
             
             VStack(alignment: .leading, spacing: 6) {
                 Text("Phone Number (Optional)")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextSecondary)
                 SpeakITTextField(placeholder: "Phone Number", text: $phoneNumber, icon: "phone", keyboardType: .phonePad)
             }
@@ -113,39 +109,22 @@ struct EditProfileSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Confirm With Current Password")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.speakitCaption.weight(.bold))
                         .foregroundColor(Color.speakitTextPrimary)
                     Text("*")
                         .foregroundColor(Color.speakitDestructive)
                 }
                 
                 Text("Your password is required to verify your identity before an OTP is sent.")
-                    .font(.system(size: 11))
+                    .font(.speakitCaptionSmall)
                     .foregroundColor(Color.speakitTextSecondary)
                 
-                HStack {
-                    if showPassword {
-                        TextField("Enter current password", text: $currentPassword)
-                            .autocapitalization(.none)
-                            .disableAutocorrection(true)
-                            .textContentType(.oneTimeCode)
-                    } else {
-                        SecureField("Enter current password", text: $currentPassword)
-                            .textContentType(.oneTimeCode)
-                            .autocorrectionDisabled(true)
-                    }
-                    
-                    Button(action: { showPassword.toggle() }) {
-                        Image(systemName: showPassword ? "eye.slash" : "eye")
-                            .foregroundColor(Color.speakitTextTertiary)
-                    }
-                }
-                .padding(12)
-                .background(Color.speakitCard)
-                .cornerRadius(12)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color.speakitBorder, lineWidth: 1)
+                SpeakITTextField(
+                    placeholder: "Enter current password",
+                    text: $currentPassword,
+                    icon: "lock.fill",
+                    isSecure: true,
+                    textContentType: .password
                 )
             }
             .padding(.top, 4)
@@ -172,22 +151,22 @@ struct EditProfileSheet: View {
                         .fill(Color.speakitPrimary.opacity(0.12))
                         .frame(width: 44, height: 44)
                     Image(systemName: "lock.shield.fill")
-                        .foregroundColor(Color.speakitPrimary)
-                        .font(.system(size: 18))
+                        .foregroundColor(Color.speakitAccentText)
+                        .font(.speakitHeadline)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Verification Required")
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.speakitHeadline)
                         .foregroundColor(Color.speakitTextPrimary)
                     Text("A 6-digit OTP code was sent to your registered email.")
-                        .font(.system(size: 13))
+                        .font(.speakitCaption)
                         .foregroundColor(Color.speakitTextSecondary)
                 }
             }
             
             VStack(alignment: .leading, spacing: 6) {
                 Text("Verification Code (OTP) *")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextSecondary)
                 
                 SpeakITTextField(
@@ -204,14 +183,15 @@ struct EditProfileSheet: View {
                 }) {
                     if cooldownSeconds > 0 {
                         Text("Resend code in \(cooldownSeconds)s")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.speakitCaption.weight(.medium))
                             .foregroundColor(Color.speakitTextTertiary)
                     } else {
                         Text("Resend Code")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(Color.speakitPrimary)
+                            .font(.speakitCaption.weight(.semibold))
+                            .foregroundColor(Color.speakitAccentText)
                     }
                 }
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
                 .disabled(cooldownSeconds > 0 || isLoading)
                 
                 Spacer()
@@ -251,13 +231,13 @@ struct EditProfileSheet: View {
                 
                 await MainActor.run {
                     self.isLoading = false
-                    self.cooldownSeconds = 60
+                    self.startCooldown()
                     self.step = 2
                 }
             } catch {
                 await MainActor.run {
                     self.isLoading = false
-                    self.errorMessage = error.localizedDescription
+                    self.errorMessage = error.userFriendlyMessage
                 }
             }
         }
@@ -304,7 +284,22 @@ struct EditProfileSheet: View {
             } catch {
                 await MainActor.run {
                     self.isLoading = false
-                    self.errorMessage = error.localizedDescription
+                    self.errorMessage = error.userFriendlyMessage
+                }
+            }
+        }
+    }
+    
+    private func startCooldown() {
+        cooldownTask?.cancel()
+        cooldownSeconds = 60
+        cooldownTask = Task {
+            while cooldownSeconds > 0 && !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                if !Task.isCancelled && cooldownSeconds > 0 {
+                    await MainActor.run {
+                        cooldownSeconds -= 1
+                    }
                 }
             }
         }

@@ -14,9 +14,12 @@ import { Subject } from 'rxjs';
       <button
         type="button"
         [disabled]="disabled"
+        [attr.aria-expanded]="showDropdown()"
+        aria-haspopup="listbox"
+        [attr.aria-label]="'Country dialing code ' + selectedCountry.code"
         (click)="!disabled && onToggleDropdown($event)"
-        class="w-full h-full flex items-center justify-between gap-1 px-2 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white transition-all text-xs sm:text-sm"
-        [ngClass]="disabled ? 'opacity-70 cursor-not-allowed' : 'hover:border-brand-blue/50'"
+        class="w-full h-full min-h-[44px] flex items-center justify-between gap-1 px-2 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white transition-colors text-xs sm:text-sm"
+        [ngClass]="disabled ? 'opacity-70 cursor-not-allowed' : 'hover:border-[#6366F1]/50'"
       >
         <span class="flex items-center gap-1">
           <span>{{ selectedCountry.flag }}</span>
@@ -43,16 +46,18 @@ import { Subject } from 'rxjs';
       <!-- Dropdown -->
       @if (showDropdown()) {
         <div
-          class="absolute top-full left-0 mt-2 w-64 bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 rounded-xl shadow-2xl z-[100] overflow-hidden animate-fade-in"
+          class="absolute top-full left-0 mt-2 w-64 bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 rounded-xl shadow-2xl z-[100] overflow-hidden motion-safe:animate-fade-in"
         >
           <div class="p-2 border-b border-primary-100 dark:border-primary-800">
+            <label for="country-search-input" class="sr-only">Search country or dialing code</label>
             <input
+              id="country-search-input"
               [(ngModel)]="searchQuery"
               name="search"
               type="text"
               placeholder="Search country..."
               (click)="$event.stopPropagation()"
-              class="w-full px-3 py-2 rounded-lg bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-xs text-primary-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-blue/50"
+              class="w-full px-3 py-2 rounded-lg bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-xs text-primary-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50"
             />
           </div>
           <div class="max-h-60 overflow-y-auto custom-scrollbar">

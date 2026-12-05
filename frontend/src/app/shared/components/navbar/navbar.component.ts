@@ -34,11 +34,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
             <!-- Hamburger Button (Mobile Only) -->
             <button
               #hamburgerButton
+              type="button"
               (click)="toggleMobileMenu($event)"
-              class="md:hidden flex flex-col justify-center items-center w-9 h-9 rounded-xl border transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue select-none active:scale-[0.85]"
+              class="md:hidden flex flex-col justify-center items-center w-11 h-11 rounded-xl border transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-[#6366F1] select-none active:scale-[0.95]"
               [ngClass]="
                 showMobileMenu()
-                  ? 'bg-gradient-to-br from-brand-blue/10 via-brand-purple/10 to-accent-500/10 dark:from-brand-blue/20 dark:to-accent-500/20 border-brand-purple/30 dark:border-brand-purple/50 shadow-md shadow-brand-blue/5'
+                  ? 'bg-[#6366F1]/10 dark:bg-[#6366F1]/20 border-[#6366F1]/40 dark:border-[#6366F1]/50 shadow-sm'
                   : 'bg-white dark:bg-primary-900 border-primary-200 dark:border-primary-800 hover:bg-primary-50 dark:hover:bg-primary-800 hover:border-primary-300 dark:hover:border-primary-700'
               "
               [attr.aria-expanded]="showMobileMenu()"
@@ -50,7 +51,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                   class="w-full h-0.5 rounded-full transition-smooth origin-center"
                   [ngClass]="
                     showMobileMenu()
-                      ? 'rotate-45 translate-y-[7px] bg-gradient-to-r from-brand-blue to-brand-purple'
+                      ? 'rotate-45 translate-y-[7px] bg-[#6366F1]'
                       : 'bg-primary-600 dark:bg-primary-300'
                   "
                 ></span>
@@ -58,7 +59,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                   class="w-full h-0.5 rounded-full transition-smooth origin-center"
                   [ngClass]="
                     showMobileMenu()
-                      ? 'translate-x-8 opacity-0 bg-gradient-to-r from-brand-blue to-brand-purple'
+                      ? 'translate-x-8 opacity-0 bg-[#6366F1]'
                       : 'bg-primary-600 dark:bg-primary-300'
                   "
                 ></span>
@@ -66,7 +67,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                   class="w-full h-0.5 rounded-full transition-smooth origin-center"
                   [ngClass]="
                     showMobileMenu()
-                      ? '-rotate-45 -translate-y-[7px] bg-gradient-to-r from-brand-blue to-brand-purple'
+                      ? '-rotate-45 -translate-y-[7px] bg-[#6366F1]'
                       : 'bg-primary-600 dark:bg-primary-300'
                   "
                 ></span>
@@ -75,7 +76,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
             <a routerLink="/" class="flex items-center gap-2 sm:gap-3 group shrink-0">
               <div
-                class="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-blue to-brand-purple flex items-center justify-center shadow-md group-hover:shadow-lg group-hover:scale-105 transition-all"
+                class="w-9 h-9 rounded-lg bg-[#6366F1] flex items-center justify-center shadow-sm group-hover:shadow-md transition-shadow"
               >
                 <svg
                   class="w-4 h-4 text-white"
@@ -115,8 +116,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
           <div class="flex items-center gap-2 sm:gap-3 shrink-0">
             <!-- Theme Toggle (Hidden on mobile/smaller screens) -->
             <button
+              type="button"
               (click)="themeService.toggleTheme()"
-              class="hidden sm:block p-2 rounded-lg text-primary-500 hover:text-primary-900 hover:bg-primary-50 dark:text-primary-400 dark:hover:text-white dark:hover:bg-primary-800 transition-all"
+              class="hidden sm:inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 rounded-lg text-primary-500 hover:text-primary-900 hover:bg-primary-50 dark:text-primary-400 dark:hover:text-white dark:hover:bg-primary-800 transition-colors"
               aria-label="Toggle theme"
             >
               @if (themeService.isDarkMode()) {
@@ -152,10 +154,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                       ? { topic: 'enterprise' }
                       : { autostart: getNextPlan() }
                   "
-                  class="hidden sm:flex items-center gap-1 px-2 py-1 text-accent-600 dark:text-accent-400 hover:text-accent-700 dark:hover:text-accent-300 transition-colors text-[10px] font-bold tracking-widest group/upg"
+                  class="hidden sm:flex items-center gap-1 px-2.5 py-2 min-h-[44px] text-accent-600 dark:text-accent-400 hover:text-accent-700 dark:hover:text-accent-300 transition-colors text-xs font-bold"
                 >
                   <svg
-                    class="w-3.5 h-3.5 group-hover/upg:scale-110 transition-transform"
+                    class="w-3.5 h-3.5"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -170,41 +172,34 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                   <span>{{ getUpgradeText() }}</span>
                 </a>
               }
-              <div class="flex items-center gap-2 sm:gap-3 relative">
+              <div class="flex items-center gap-2 sm:gap-3 relative" #userMenuContainer>
                 <!-- User Avatar + Menu Trigger -->
-                <div
+                <button
+                  type="button"
                   (click)="toggleUserMenu($event)"
-                  class="flex items-center justify-center gap-2 sm:gap-3 h-9 px-3 rounded-full bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 cursor-pointer hover:border-brand-blue/50 transition-all select-none"
+                  [attr.aria-expanded]="showUserMenu()"
+                  aria-haspopup="menu"
+                  aria-label="Account menu"
+                  class="flex items-center justify-center gap-2 sm:gap-2.5 min-h-[44px] px-3 rounded-full bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 cursor-pointer hover:border-[#6366F1]/50 transition-colors select-none"
                   [ngClass]="{
                     'bg-accent-50 dark:bg-accent-500/10 border-accent-200 dark:border-accent-500/30':
                       authService.currentPlanType() !== 'FREE',
                   }"
                 >
-                  <div class="relative">
-                    <div
-                      class="w-6 h-6 rounded-full bg-gradient-to-br from-brand-blue to-brand-purple flex items-center justify-center shrink-0"
-                    >
-                      <span class="text-[10px] font-bold text-white">{{
-                        user.charAt(0).toUpperCase()
-                      }}</span>
-                    </div>
-                    <!-- Minimal Status Indicator -->
-                    <span
-                      class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-primary-900"
-                      [ngClass]="
-                        authService.currentPlanType() !== 'FREE'
-                          ? 'bg-emerald-500'
-                          : 'bg-primary-400'
-                      "
-                    >
-                    </span>
-                  </div>
+                  <span
+                    class="w-6 h-6 rounded-full bg-[#6366F1] flex items-center justify-center shrink-0"
+                  >
+                    <span class="text-[10px] font-bold text-white">{{
+                      user.charAt(0).toUpperCase()
+                    }}</span>
+                  </span>
                   <span
                     class="text-xs font-semibold text-primary-900 dark:text-white truncate max-w-[120px]"
                     >{{ user }}</span
                   >
                   <svg
-                    class="w-4 h-4 text-primary-400 group-hover:text-primary-600 transition-colors"
+                    class="w-4 h-4 text-primary-400 transition-transform"
+                    [class.rotate-180]="showUserMenu()"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -216,21 +211,21 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                       d="M19 9l-7 7-7-7"
                     ></path>
                   </svg>
-                </div>
+                </button>
                 <!-- Dropdown Menu -->
                 @if (showUserMenu()) {
                   <div
-                    (click)="$event.stopPropagation()"
-                    class="absolute top-[calc(100%+8px)] right-0 w-[245px] bg-white/95 dark:bg-primary-950/95 backdrop-blur-md border border-primary-200/80 dark:border-primary-800/80 rounded-2xl shadow-xl z-[100] py-2 animate-fade-in origin-top-right"
+                    role="menu"
+                    class="absolute top-[calc(100%+8px)] right-0 w-[250px] bg-white dark:bg-primary-950 border border-primary-200 dark:border-primary-800 rounded-2xl shadow-xl z-[100] py-2 motion-safe:animate-fade-in origin-top-right"
                   >
-                    <!-- Plan Details Badge (Sleek Inline Card) -->
+                    <!-- Plan Details Badge -->
                     <div
-                      class="px-3.5 py-2.5 mx-2.5 mt-1.5 bg-gradient-to-r from-brand-blue/5 to-brand-purple/5 dark:from-brand-blue/10 dark:to-brand-purple/10 border border-brand-blue/10 dark:border-brand-purple/20 rounded-xl mb-2 flex items-center justify-between"
+                      class="px-3.5 py-2.5 mx-2.5 mt-1.5 bg-primary-50 dark:bg-primary-900 border border-primary-200 dark:border-primary-800 rounded-xl mb-2 flex items-center justify-between gap-2"
                     >
                       <div class="flex flex-col min-w-0">
                         <span
-                          class="text-[9px] font-bold text-primary-400 tracking-widest uppercase"
-                          >Plan</span
+                          class="text-xs font-medium text-primary-500 dark:text-primary-400"
+                          >Current Plan</span
                         >
                         <div class="flex items-center gap-1.5 mt-0.5">
                           <span class="text-xs font-extrabold text-primary-900 dark:text-white">
@@ -243,18 +238,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                             }}
                           </span>
                           @if (authService.currentPlanType() !== 'FREE') {
-                            <span class="flex h-1.5 w-1.5 relative">
-                              <span
-                                class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-450 opacity-75"
-                              ></span>
-                              <span
-                                class="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-550"
-                              ></span>
-                            </span>
+                            <span class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">Active</span>
                           }
                         </div>
                       </div>
-                      <!-- Inline Upgrade Link (Minimal like desktop) -->
+                      <!-- Inline Upgrade Link -->
                       @if (authService.currentPlanType() !== 'ENTERPRISE') {
                         <a
                           [routerLink]="getNextPlan() === 'ENTERPRISE' ? '/contact' : '/tts'"
@@ -263,11 +251,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                               ? { topic: 'enterprise' }
                               : { autostart: getNextPlan() }
                           "
-                          (click)="showUserMenu.set(false)"
-                          class="flex items-center gap-1 px-2 py-1 text-accent-600 dark:text-accent-400 hover:text-accent-700 dark:hover:text-accent-300 transition-colors text-[9px] font-black tracking-widest group/upg active:scale-95 shrink-0 uppercase"
+                          class="flex items-center gap-1 px-2 py-1.5 min-h-[36px] text-accent-600 dark:text-accent-400 hover:text-accent-700 dark:hover:text-accent-300 transition-colors text-xs font-bold shrink-0"
                         >
                           <svg
-                            class="w-3.5 h-3.5 group-hover/upg:scale-110 transition-transform"
+                            class="w-3.5 h-3.5"
                             fill="none"
                             stroke="currentColor"
                             viewBox="0 0 24 24"
@@ -287,8 +274,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                     <div class="p-1 space-y-0.5">
                       <a
                         routerLink="/settings/profile"
-                        (click)="showUserMenu.set(false)"
-                        class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-primary-700 dark:text-primary-200 hover:bg-primary-50 dark:hover:bg-primary-900/60 transition-all hover:translate-x-0.5"
+                        role="menuitem"
+                        class="flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-primary-700 dark:text-primary-200 hover:bg-primary-50 dark:hover:bg-primary-900/60 transition-colors"
                       >
                         <svg
                           class="w-4 h-4 text-primary-400 shrink-0"
@@ -307,8 +294,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                       </a>
                       <a
                         routerLink="/settings/profile/password"
-                        (click)="showUserMenu.set(false)"
-                        class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-primary-700 dark:text-primary-200 hover:bg-primary-50 dark:hover:bg-primary-900/60 transition-all hover:translate-x-0.5"
+                        role="menuitem"
+                        class="flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-primary-700 dark:text-primary-200 hover:bg-primary-50 dark:hover:bg-primary-900/60 transition-colors"
                       >
                         <svg class="w-4 h-4 text-primary-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
@@ -317,8 +304,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                       </a>
                       <a
                         routerLink="/settings/history"
-                        (click)="showUserMenu.set(false)"
-                        class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-primary-700 dark:text-primary-200 hover:bg-primary-50 dark:hover:bg-primary-900/60 transition-all hover:translate-x-0.5"
+                        role="menuitem"
+                        class="flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-primary-700 dark:text-primary-200 hover:bg-primary-50 dark:hover:bg-primary-900/60 transition-colors"
                       >
                         <svg
                           class="w-4 h-4 text-primary-400 shrink-0"
@@ -337,8 +324,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                       </a>
                       <a
                         routerLink="/settings/plan"
-                        (click)="showUserMenu.set(false)"
-                        class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-primary-700 dark:text-primary-200 hover:bg-primary-50 dark:hover:bg-primary-900/60 transition-all hover:translate-x-0.5"
+                        role="menuitem"
+                        class="flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-primary-700 dark:text-primary-200 hover:bg-primary-50 dark:hover:bg-primary-900/60 transition-colors"
                       >
                         <svg
                           class="w-4 h-4 text-primary-400 shrink-0"
@@ -359,8 +346,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                     <!-- Sign Out footer -->
                     <div class="p-1 border-t border-primary-100 dark:border-primary-800/60 mt-1">
                       <button
+                        type="button"
+                        role="menuitem"
                         (click)="logout()"
-                        class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all text-left hover:translate-x-0.5"
+                        class="w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors text-left"
                       >
                         <svg
                           class="w-4 h-4 shrink-0"
@@ -385,13 +374,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
               <div class="flex items-center gap-1 sm:gap-2">
                 <a
                   routerLink="/login"
-                  class="px-2 sm:px-4 py-2 text-xs sm:text-sm font-medium text-primary-600 hover:text-primary-900 hover:bg-primary-50 dark:text-primary-300 dark:hover:text-white dark:hover:bg-primary-800 rounded-lg transition-all"
+                  class="inline-flex items-center min-h-[44px] px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-primary-600 hover:text-primary-900 hover:bg-primary-50 dark:text-primary-300 dark:hover:text-white dark:hover:bg-primary-800 rounded-lg transition-colors"
                 >
                   Sign in
                 </a>
                 <a
                   routerLink="/signup"
-                  class="px-4 py-2 text-xs font-bold text-white bg-brand-blue hover:bg-brand-blue/90 rounded-lg shadow-sm transition-all whitespace-nowrap active:scale-[0.95] tracking-wider"
+                  class="inline-flex items-center min-h-[44px] px-4 py-2 text-xs sm:text-sm font-bold text-white bg-[#6366F1] hover:bg-[#4F46E5] rounded-lg shadow-sm transition-colors whitespace-nowrap"
                 >
                   Get Started
                 </a>
@@ -401,28 +390,19 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
         </div>
       </div>
 
-      <!-- Backdrop Overlay (Transparent Click Shield) -->
-      @if (showMobileMenu()) {
-        <div
-          class="fixed inset-0 z-40 md:hidden bg-transparent"
-          (click)="showMobileMenu.set(false)"
-        ></div>
-      }
-
       <!-- Mobile Menu Dropdown Card -->
       @if (showMobileMenu()) {
         <div
-          (click)="$event.stopPropagation()"
+          #mobileMenuPanel
           id="mobile-menu-panel"
-          class="absolute top-[calc(100%+8px)] left-4 right-4 bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-800 rounded-2xl shadow-2xl p-2.5 z-50 md:hidden animate-mobile-menu"
+          class="absolute top-[calc(100%+8px)] left-4 right-4 bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-800 rounded-2xl shadow-2xl p-2.5 z-50 md:hidden motion-safe:animate-mobile-menu"
         >
           <nav class="flex flex-col gap-0.5">
             @for (link of navLinks; track link; let i = $index) {
               <a
                 [routerLink]="link.path"
                 [fragment]="link.fragment"
-                (click)="showMobileMenu.set(false)"
-                class="flex items-center gap-3.5 px-4 py-3 rounded-xl text-base font-semibold text-primary-600 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-800/60 hover:text-primary-900 dark:hover:text-white transition-all"
+                class="flex items-center gap-3.5 px-4 py-3 min-h-[44px] rounded-xl text-base font-semibold text-primary-600 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-800/60 hover:text-primary-900 dark:hover:text-white transition-colors"
               >
                 @switch (link.label) {
                   @case ('Home') {
@@ -519,8 +499,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
               class="sm:hidden border-t border-primary-100 dark:border-primary-800/60 mt-1.5 pt-1.5"
             >
               <button
+                type="button"
                 (click)="themeService.toggleTheme(); showMobileMenu.set(false)"
-                class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-base font-semibold text-primary-600 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-800/60 hover:text-primary-900 dark:hover:text-white transition-all text-left"
+                class="w-full flex items-center gap-3.5 px-4 py-3 min-h-[44px] rounded-xl text-base font-semibold text-primary-600 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-800/60 hover:text-primary-900 dark:hover:text-white transition-colors text-left"
               >
                 @if (themeService.isDarkMode()) {
                   <svg
@@ -587,6 +568,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
         height: 1.25rem !important;
         flex-shrink: 0 !important;
       }
+      @media (prefers-reduced-motion: reduce) {
+        .animate-mobile-menu {
+          animation: none;
+        }
+      }
     `,
   ],
 })
@@ -594,12 +580,17 @@ export class NavbarComponent implements OnDestroy {
   authService = inject(AuthService);
   themeService = inject(ThemeService);
   private router = inject(Router);
+  private elementRef = inject(ElementRef<HTMLElement>);
 
   showUserMenu = signal(false);
   showMobileMenu = signal(false);
 
   @ViewChild('hamburgerButton', { read: ElementRef })
   hamburgerButton!: ElementRef<HTMLButtonElement>;
+  @ViewChild('userMenuContainer', { read: ElementRef })
+  userMenuContainer?: ElementRef<HTMLElement>;
+  @ViewChild('mobileMenuPanel', { read: ElementRef })
+  mobileMenuPanel?: ElementRef<HTMLElement>;
 
   navLinks = [
     { label: 'Home', path: '/' },
@@ -626,10 +617,37 @@ export class NavbarComponent implements OnDestroy {
     document.body.style.overflow = '';
   }
 
-  @HostListener('document:click')
-  closeMenus(): void {
-    this.showUserMenu.set(false);
-    this.showMobileMenu.set(false);
+  @HostListener('document:click', ['$event'])
+  closeMenus(event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (!target) {
+      this.showUserMenu.set(false);
+      this.showMobileMenu.set(false);
+      return;
+    }
+
+    if (target.closest('a[href]')) {
+      this.showUserMenu.set(false);
+      this.showMobileMenu.set(false);
+      return;
+    }
+
+    if (
+      this.showUserMenu() &&
+      this.userMenuContainer &&
+      !this.userMenuContainer.nativeElement.contains(target)
+    ) {
+      this.showUserMenu.set(false);
+    }
+
+    if (
+      this.showMobileMenu() &&
+      this.mobileMenuPanel &&
+      !this.mobileMenuPanel.nativeElement.contains(target) &&
+      !this.hamburgerButton?.nativeElement.contains(target)
+    ) {
+      this.showMobileMenu.set(false);
+    }
   }
 
   @HostListener('document:keydown', ['$event'])

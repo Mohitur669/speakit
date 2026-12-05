@@ -13,7 +13,7 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
         <div class="grid grid-cols-2 md:grid-cols-4 gap-12 mb-16">
           <div class="col-span-2 md:col-span-1">
             <div class="flex items-center gap-2 mb-6">
-              <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-blue to-brand-purple flex items-center justify-center">
+              <div class="w-8 h-8 rounded-lg bg-[#6366F1] flex items-center justify-center">
                 <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
               </div>
               <span class="text-lg font-bold text-primary-900 dark:text-white">SpeakIT</span>
@@ -57,13 +57,14 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
         <div class="pt-8 border-t border-primary-200 dark:border-primary-800 flex flex-col md:flex-row items-center justify-between gap-6">
           <p class="text-xs text-primary-600">&copy; {{ currentYear }} SpeakIT. All rights reserved. Built for professional voice generation.</p>
           <div class="flex items-center gap-6">
-            <span class="text-xs text-primary-600 flex items-center gap-2">
-              <span class="w-1.5 h-1.5 rounded-full"
-                [ngClass]="{
-                  'bg-emerald-500': systemStatus() === 'Operational',
-                  'bg-amber-500': systemStatus() === 'Maintenance',
-                  'bg-red-500': systemStatus() === 'Outage'
-                }"></span>
+            <span class="text-xs text-primary-600 dark:text-primary-400 flex items-center gap-1.5 font-medium">
+              @if (systemStatus() === 'Operational') {
+                <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+              } @else if (systemStatus() === 'Maintenance') {
+                <svg class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              } @else {
+                <svg class="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+              }
               System Status: {{ systemStatus() }}
             </span>
           </div>

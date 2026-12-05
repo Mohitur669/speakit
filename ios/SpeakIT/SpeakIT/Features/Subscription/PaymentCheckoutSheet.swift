@@ -77,20 +77,20 @@ struct PaymentCheckoutSheet: View {
         VStack(spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("ORDER SUMMARY")
-                        .font(.system(size: 11, weight: .bold))
+                    Text("Order Summary")
+                        .font(.speakitCaption.weight(.bold))
                         .foregroundColor(Color.speakitTextTertiary)
                     
                     Text("\(plan.displayName) Plan")
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.speakitTitleSection.weight(.bold))
                         .foregroundColor(Color.speakitTextPrimary)
                 }
                 
                 Spacer()
                 
                 Text(displayAmount)
-                    .font(.system(size: 22, weight: .heavy))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitTitleSection.weight(.heavy))
+                    .foregroundColor(Color.speakitAccentText)
             }
             
             Divider()
@@ -100,41 +100,41 @@ struct PaymentCheckoutSheet: View {
             VStack(spacing: 8) {
                 HStack {
                     Label("Billing Period", systemImage: "calendar")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.speakitCaption.weight(.medium))
                         .foregroundColor(Color.speakitTextSecondary)
                     Spacer()
                     Text("1 Month (Monthly)")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.speakitCaption.weight(.semibold))
                         .foregroundColor(Color.speakitTextPrimary)
                 }
                 
                 HStack {
                     Label("Subscription Validity", systemImage: "clock.badge.checkmark")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.speakitCaption.weight(.medium))
                         .foregroundColor(Color.speakitTextSecondary)
                     Spacer()
                     Text("\(validityStartDate) – \(validityEndDate)")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.speakitCaption.weight(.semibold))
                         .foregroundColor(Color.speakitSuccess)
                 }
                 
                 HStack {
                     Label("Monthly Quota", systemImage: "waveform")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.speakitCaption.weight(.medium))
                         .foregroundColor(Color.speakitTextSecondary)
                     Spacer()
                     Text("\(appState.formattedMonthlyQuota(for: plan)) chars")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.speakitCaption.weight(.semibold))
                         .foregroundColor(Color.speakitTextPrimary)
                 }
                 
                 HStack {
                     Label("Order Ref", systemImage: "number")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.speakitCaption.weight(.medium))
                         .foregroundColor(Color.speakitTextSecondary)
                     Spacer()
                     Text(order.subscriptionId)
-                        .font(.system(size: 11, weight: .regular, design: .monospaced))
+                        .font(.speakitMonoBadge)
                         .foregroundColor(Color.speakitTextTertiary)
                         .lineLimit(1)
                 }
@@ -150,8 +150,8 @@ struct PaymentCheckoutSheet: View {
         
         // Payment Method Selector
         VStack(alignment: .leading, spacing: 12) {
-            Text("SELECT PAYMENT METHOD")
-                .font(.system(size: 11, weight: .bold))
+            Text("Payment Method")
+                .font(.speakitCaption.weight(.bold))
                 .foregroundColor(Color.speakitTextTertiary)
                 .padding(.leading, 4)
             
@@ -165,11 +165,11 @@ struct PaymentCheckoutSheet: View {
         // Security Trust Badge
         HStack(spacing: 8) {
             Image(systemName: "lock.shield.fill")
-                .font(.system(size: 14))
+                .font(.speakitSecondary)
                 .foregroundColor(Color.speakitSuccess)
             
             Text("256-Bit SSL Encrypted • Verified by SpeakIT Payment Gateway")
-                .font(.system(size: 11, weight: .medium))
+                .font(.speakitCaptionSmall.weight(.medium))
                 .foregroundColor(Color.speakitTextTertiary)
         }
         .padding(.vertical, 4)
@@ -197,18 +197,18 @@ struct PaymentCheckoutSheet: View {
                     .frame(width: 80, height: 80)
                 
                 Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 44))
+                    .font(.speakitTitleLarge)
                     .foregroundColor(Color.speakitSuccess)
             }
             .padding(.top, 24)
             
             VStack(spacing: 6) {
                 Text("Subscription Activated!")
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.speakitTitleSection.weight(.bold))
                     .foregroundColor(Color.speakitTextPrimary)
                 
                 Text("Your account has been upgraded to \(plan.displayName).")
-                    .font(.system(size: 14))
+                    .font(.speakitSecondary)
                     .foregroundColor(Color.speakitTextSecondary)
             }
             
@@ -218,7 +218,7 @@ struct PaymentCheckoutSheet: View {
                         .foregroundColor(Color.speakitTextSecondary)
                     Spacer()
                     Text(plan.displayName)
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.speakitSecondary.weight(.bold))
                         .foregroundColor(Color.speakitTextPrimary)
                 }
                 
@@ -227,7 +227,7 @@ struct PaymentCheckoutSheet: View {
                         .foregroundColor(Color.speakitTextSecondary)
                     Spacer()
                     Text(displayAmount)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.speakitSecondary.weight(.semibold))
                         .foregroundColor(Color.speakitTextPrimary)
                 }
                 
@@ -236,7 +236,7 @@ struct PaymentCheckoutSheet: View {
                         .foregroundColor(Color.speakitTextSecondary)
                     Spacer()
                     Text(validityEndDate)
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.speakitSecondary.weight(.bold))
                         .foregroundColor(Color.speakitSuccess)
                 }
                 
@@ -245,7 +245,7 @@ struct PaymentCheckoutSheet: View {
                         .foregroundColor(Color.speakitTextSecondary)
                     Spacer()
                     Text("ACTIVE")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.speakitCaption.weight(.bold))
                         .foregroundColor(Color.speakitSuccess)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -253,7 +253,7 @@ struct PaymentCheckoutSheet: View {
                         .cornerRadius(6)
                 }
             }
-            .font(.system(size: 13))
+            .font(.speakitCaption)
             .padding(16)
             .background(Color.speakitCardSurface)
             .cornerRadius(14)
@@ -283,21 +283,22 @@ struct PaymentCheckoutSheet: View {
         }) {
             HStack(spacing: 12) {
                 Image(systemName: icon)
-                    .font(.system(size: 16))
-                    .foregroundColor(selectedPaymentMethod == id ? Color.speakitPrimary : Color.speakitTextSecondary)
+                    .font(.speakitHeadline)
+                    .foregroundColor(selectedPaymentMethod == id ? Color.speakitAccentText : Color.speakitTextSecondary)
                     .frame(width: 24)
                 
                 Text(title)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.speakitSecondary.weight(.medium))
                     .foregroundColor(Color.speakitTextPrimary)
                 
                 Spacer()
                 
                 Image(systemName: selectedPaymentMethod == id ? "largecircle.fill.circle" : "circle")
-                    .font(.system(size: 18))
-                    .foregroundColor(selectedPaymentMethod == id ? Color.speakitPrimary : Color.speakitTextTertiary)
+                    .font(.speakitTitleSection)
+                    .foregroundColor(selectedPaymentMethod == id ? Color.speakitAccentText : Color.speakitTextTertiary)
             }
             .padding(14)
+            .frame(minHeight: SpeakITSpacing.minTouchTarget)
             .background(Color.speakitCardSurface)
             .cornerRadius(12)
             .overlay(
@@ -310,12 +311,18 @@ struct PaymentCheckoutSheet: View {
     
     // MARK: - Process Payment & Verify
     private func processPayment() {
+        let isUITestOrMock = ProcessInfo.processInfo.arguments.contains("-mockAuth")
+            || ProcessInfo.processInfo.arguments.contains("UITesting")
+        guard isUITestOrMock else {
+            errorMessage = "Direct gateway checkout is not available in iOS. Please complete your purchase via App Store or Manage on Web."
+            return
+        }
+        
         isProcessing = true
         errorMessage = nil
         
         Task {
             do {
-                // Short simulation of payment gateway authorization
                 try? await Task.sleep(nanoseconds: 800_000_000)
                 
                 let simulatedPaymentId = "pay_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(14)
@@ -341,7 +348,7 @@ struct PaymentCheckoutSheet: View {
             } catch {
                 await MainActor.run {
                     self.isProcessing = false
-                    self.errorMessage = (error as? APIError)?.errorDescription ?? "Payment verification failed. Please try again."
+                    self.errorMessage = error.userFriendlyMessage
                     HapticManager.shared.error()
                 }
             }

@@ -43,26 +43,29 @@ import { PasswordRequirementsComponent } from '../../../../../shared';
 
       <!-- Current Password is ALWAYS required for any update -->
       <div>
-        <label class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2">
+        <label for="pf-current-pass" class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2">
           Current Password <span class="text-red-500">*</span>
-          <span class="text-[10px] text-primary-400 font-normal ml-1"
+          <span class="text-xs text-primary-400 font-normal ml-1"
             >(Required to save any changes)</span
           >
         </label>
         <div class="relative">
           <input
+            id="pf-current-pass"
             [(ngModel)]="currentPassword"
             (ngModelChange)="currentPasswordChange.emit($event)"
             name="currentPassword"
             [type]="showCurrPass ? 'text' : 'password'"
+            autocomplete="current-password"
             required
             placeholder="Enter password"
-            class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all"
+            class="w-full min-h-[44px] pl-4 pr-12 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
           />
           <button
             type="button"
             (click)="showCurrPass = !showCurrPass"
-            class="absolute right-4 top-1/2 -translate-y-1/2 text-primary-400 hover:text-primary-600"
+            [attr.aria-label]="showCurrPass ? 'Hide current password' : 'Show current password'"
+            class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-primary-400 hover:text-primary-600"
           >
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               @if (!showCurrPass) {
@@ -89,35 +92,38 @@ import { PasswordRequirementsComponent } from '../../../../../shared';
       <!-- New Password Fields (Optional) -->
       @if (showNewPasswordFields()) {
         <div
-          class="space-y-6 animate-slide-up border-t border-primary-100 dark:border-primary-800 pt-6"
+          class="space-y-6 motion-safe:animate-slide-up border-t border-primary-100 dark:border-primary-800 pt-6"
         >
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <div class="flex items-center justify-between mb-2">
-                <label class="block text-sm font-medium text-primary-700 dark:text-primary-300"
+                <label for="pf-new-pass" class="block text-sm font-medium text-primary-700 dark:text-primary-300"
                   >New Password</label
                 >
                 <button
                   type="button"
                   (click)="showPolicyModal.emit(true)"
-                  class="text-[10px] font-bold text-brand-blue hover:underline"
+                  class="text-xs font-semibold text-[#6366F1] dark:text-indigo-400 hover:underline"
                 >
                   Password Policy
                 </button>
               </div>
               <div class="relative">
                 <input
+                  id="pf-new-pass"
                   [(ngModel)]="newPassword"
                   (ngModelChange)="newPasswordChange.emit($event)"
                   name="newPassword"
                   [type]="showNewPass ? 'text' : 'password'"
+                  autocomplete="new-password"
                   placeholder="Enter your new password"
-                  class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all"
+                  class="w-full min-h-[44px] pl-4 pr-12 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
                 />
                 <button
                   type="button"
                   (click)="showNewPass = !showNewPass"
-                  class="absolute right-4 top-1/2 -translate-y-1/2 text-primary-400 hover:text-primary-600"
+                  [attr.aria-label]="showNewPass ? 'Hide new password' : 'Show new password'"
+                  class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-primary-400 hover:text-primary-600"
                 >
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     @if (!showNewPass) {
@@ -141,22 +147,25 @@ import { PasswordRequirementsComponent } from '../../../../../shared';
               </div>
             </div>
             <div>
-              <label class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
+              <label for="pf-confirm-pass" class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
                 >Confirm New Password</label
               >
               <div class="relative">
                 <input
+                  id="pf-confirm-pass"
                   [(ngModel)]="confirmPassword"
                   (ngModelChange)="confirmPasswordChange.emit($event)"
                   name="confirmPassword"
                   [type]="showConfirmPass ? 'text' : 'password'"
+                  autocomplete="new-password"
                   placeholder="Confirm your new password"
-                  class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all"
+                  class="w-full min-h-[44px] pl-4 pr-12 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
                 />
                 <button
                   type="button"
                   (click)="showConfirmPass = !showConfirmPass"
-                  class="absolute right-4 top-1/2 -translate-y-1/2 text-primary-400 hover:text-primary-600"
+                  [attr.aria-label]="showConfirmPass ? 'Hide confirm password' : 'Show confirm password'"
+                  class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-primary-400 hover:text-primary-600"
                 >
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     @if (!showConfirmPass) {

@@ -24,8 +24,10 @@ export interface DropdownOption {
         type="button"
         (click)="toggle()"
         [disabled]="disabled"
-        class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all disabled:opacity-60 disabled:cursor-not-allowed disabled:grayscale-[0.5] min-w-0"
-        [class.border-brand-blue]="isOpen()"
+        [attr.aria-expanded]="isOpen()"
+        aria-haspopup="listbox"
+        class="w-full min-h-[44px] flex items-center justify-between px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors disabled:opacity-60 disabled:cursor-not-allowed disabled:grayscale-[0.5] min-w-0"
+        [class.border-[#6366F1]]="isOpen()"
       >
         <span class="text-sm font-medium truncate flex-1 text-left pr-2 select-none">{{ selectedOption?.label || placeholder }}</span>
         <svg
@@ -46,7 +48,8 @@ export interface DropdownOption {
 
       @if (isOpen()) {
         <div
-          class="absolute z-50 w-full bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 rounded-xl shadow-2xl overflow-hidden animate-fade-in"
+          role="listbox"
+          class="absolute z-50 w-full bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 rounded-xl shadow-2xl overflow-hidden motion-safe:animate-fade-in"
           [class.left-0]="align === 'left'"
           [class.right-0]="align === 'right'"
           [class.bottom-full]="openUpward()"
@@ -58,11 +61,13 @@ export interface DropdownOption {
             @for (option of options; track option) {
               <button
                 type="button"
+                role="option"
+                [attr.aria-selected]="option.value === value"
                 (click)="select(option)"
-                class="w-full flex items-center gap-3 px-4 py-3 text-sm text-left transition-colors whitespace-nowrap truncate"
+                class="w-full flex items-center gap-3 px-4 py-3 min-h-[44px] text-sm text-left transition-colors whitespace-nowrap truncate"
                 [class.bg-primary-50]="option.value === value"
                 [class.dark:bg-primary-800]="option.value === value"
-                [class.text-brand-blue]="option.value === value"
+                [class.text-[#6366F1]]="option.value === value"
                 [class.font-bold]="option.value === value"
                 [class.text-primary-700]="option.value !== value"
                 [class.dark:text-primary-200]="option.value !== value"
@@ -84,6 +89,11 @@ export interface DropdownOption {
       }
       .animate-fade-in {
         animation: fadeIn 0.15s ease-out;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .animate-fade-in {
+          animation: none;
+        }
       }
       @keyframes fadeIn {
         from {

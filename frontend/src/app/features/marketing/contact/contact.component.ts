@@ -25,45 +25,39 @@ import { environment } from '../../../core/config/environment';
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div class="grid md:grid-cols-2 gap-16 lg:gap-24">
             <!-- Left: Info -->
-            <div class="animate-slide-up">
+            <div class="motion-safe:animate-slide-up">
               <h1 class="text-4xl sm:text-5xl font-bold text-primary-900 dark:text-white mb-6">
                 Get in
-                <span
-                  class="inline-block text-transparent bg-clip-text bg-gradient-to-r from-brand-blue to-brand-purple"
-                  >touch</span
-                >
+                <span class="inline-block text-[#6366F1] dark:text-[#818CF8]">touch</span>
               </h1>
-              <p class="text-lg text-primary-500 dark:text-primary-400 mb-12 leading-relaxed">
+              <p class="text-lg text-primary-600 dark:text-primary-300 mb-12 leading-relaxed">
                 Whether you have a question about our enterprise plans, need technical support, or
                 just want to share feedback, our team is ready to help.
               </p>
 
               <div class="space-y-8">
                 <div class="flex items-start gap-4">
-                  <div
-                    class="w-10 h-10 rounded-lg bg-brand-blue/10 flex items-center justify-center shrink-0"
+                  <svg
+                    class="w-6 h-6 text-[#6366F1] dark:text-[#818CF8] shrink-0 mt-0.5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
                   >
-                    <svg
-                      class="w-5 h-5 text-brand-blue"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                      ></path>
-                    </svg>
-                  </div>
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+                    ></path>
+                  </svg>
                   <div>
                     <h3 class="font-semibold text-primary-900 dark:text-white mb-1">
                       Email Support
                     </h3>
                     <a
                       href="mailto:support@mohitur.com?subject=SpeakIT%20Support"
-                      class="text-primary-500 dark:text-primary-400 hover:text-brand-blue text-sm transition-colors"
+                      class="inline-flex items-center min-h-[44px] -my-2 text-primary-600 dark:text-primary-300 hover:text-[#6366F1] dark:hover:text-[#818CF8] text-sm transition-colors"
                     >
                       support&#64;mohitur.com
                     </a>
@@ -99,28 +93,25 @@ import { environment } from '../../../core/config/environment';
                 -->
 
                 <div class="flex items-start gap-4">
-                  <div
-                    class="w-10 h-10 rounded-lg bg-accent-500/10 flex items-center justify-center shrink-0"
+                  <svg
+                    class="w-6 h-6 text-accent-500 shrink-0 mt-0.5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
                   >
-                    <svg
-                      class="w-5 h-5 text-accent-500"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
-                      ></path>
-                    </svg>
-                  </div>
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
+                    ></path>
+                  </svg>
                   <div>
                     <h3 class="font-semibold text-primary-900 dark:text-white mb-1">
                       Enterprise Sales
                     </h3>
-                    <p class="text-primary-500 dark:text-primary-400 text-sm">
+                    <p class="text-primary-600 dark:text-primary-300 text-sm">
                       Interested in volume discounts? Select "Enterprise Sales" in Topic.
                     </p>
                   </div>
@@ -129,16 +120,16 @@ import { environment } from '../../../core/config/environment';
             </div>
 
             <!-- Right: Form -->
-            <div class="animate-slide-up stagger-1">
+            <div class="motion-safe:animate-slide-up stagger-1">
               <div
-                class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-700 p-8 shadow-xl"
+                class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-700 p-8 shadow-sm"
               >
                 <form (ngSubmit)="onSubmit()" #contactForm="ngForm" class="space-y-6">
                   @if (success()) {
                     <div
                       class="p-4 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 rounded-xl text-sm font-medium flex items-center gap-3 border border-emerald-200 dark:border-emerald-800/30"
                     >
-                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path
                           stroke-linecap="round"
                           stroke-linejoin="round"
@@ -163,51 +154,60 @@ import { environment } from '../../../core/config/environment';
                       <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <div>
                           <label
+                            for="contact-firstName"
                             class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
                             >First Name</label
                           >
                           <input
+                            id="contact-firstName"
                             type="text"
                             name="firstName"
+                            autocomplete="given-name"
                             [(ngModel)]="formData.firstName"
                             required
                             placeholder="John"
-                            class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all"
+                            class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
                           />
                         </div>
                         <div>
                           <label
+                            for="contact-lastName"
                             class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
                             >Last Name</label
                           >
                           <input
+                            id="contact-lastName"
                             type="text"
                             name="lastName"
+                            autocomplete="family-name"
                             [(ngModel)]="formData.lastName"
                             required
                             placeholder="Doe"
-                            class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all"
+                            class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
                           />
                         </div>
                       </div>
                       <div>
                         <div class="flex items-center justify-between mb-2">
                           <label
+                            for="contact-email"
                             class="block text-sm font-medium text-primary-700 dark:text-primary-300"
                             >Email Address</label
                           >
-                          <span class="text-xs font-medium text-brand-blue dark:text-brand-purple"
+                          <span class="text-xs font-medium text-[#6366F1] dark:text-[#818CF8]"
                             >Editable</span
                           >
                         </div>
                         <input
+                          id="contact-email"
                           type="email"
                           name="email"
+                          autocomplete="email"
                           [(ngModel)]="formData.email"
                           required
                           email
                           placeholder="your.email@example.com"
-                          class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all"
+                          class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
                         />
                         <p class="text-xs text-primary-500 dark:text-primary-400 mt-1.5">
                           Pre-filled from your profile. You can edit this if you lost access to your email or need replies sent elsewhere.
@@ -226,17 +226,19 @@ import { environment } from '../../../core/config/environment';
                       </div>
                       <div>
                         <label
+                          for="contact-message"
                           class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
                           >Message</label
                         >
                         <textarea
+                          id="contact-message"
                           name="message"
                           [(ngModel)]="formData.message"
                           required
                           minlength="10"
                           rows="4"
                           placeholder="Tell us how we can help... (min. 10 characters)"
-                          class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all resize-none"
+                          class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors resize-none"
                         ></textarea>
                       </div>
                       <!-- Honeypot Field (Hidden from humans) -->
@@ -252,10 +254,10 @@ import { environment } from '../../../core/config/environment';
                       <button
                         type="submit"
                         [disabled]="!contactForm.valid || loading()"
-                        class="w-full px-8 py-3.5 text-base font-semibold text-white bg-brand-blue hover:bg-brand-blue/90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-lg hover:shadow-xl active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+                        class="w-full min-h-[48px] px-8 py-3 text-base font-semibold text-white bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2"
                       >
                         @if (loading()) {
-                          <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                          <svg class="w-5 h-5 motion-safe:animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                             <circle
                               class="opacity-25"
                               cx="12"

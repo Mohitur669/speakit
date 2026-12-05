@@ -19,11 +19,11 @@ import {
   standalone: true,
   imports: [CommonModule, CustomDropdownComponent],
   template: `
-    <div class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-300 dark:border-primary-700 shadow-xl relative z-10 animate-slide-up">
+    <div class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-300 dark:border-primary-700 shadow-xl relative z-10 motion-safe:animate-slide-up">
       <!-- Card Header -->
       <div class="p-6 border-b border-primary-200 dark:border-primary-800 flex items-center justify-between flex-wrap gap-4">
         <div class="flex items-center gap-4 flex-wrap">
-          <div class="px-3 py-1 rounded-full bg-brand-blue/10 text-brand-blue text-xs font-bold tracking-wider">
+          <div class="px-3 py-1 rounded-full bg-[#6366F1]/10 text-[#6366F1] dark:text-indigo-400 text-xs font-bold">
             {{ result.provider === 'SARVAM' ? 'Indian Engine' : (result.provider === 'ELEVEN_LABS' ? 'International Engine' : result.provider) }}
           </div>
           <span class="text-sm text-primary-500 font-medium">Duration: {{ result.duration | number:'1.1-1' }}s</span>
@@ -40,20 +40,23 @@ import {
         <!-- Left Panel: Original Text -->
         <div class="p-6 md:p-8 flex flex-col min-h-[120px] md:min-h-[350px] rounded-bl-2xl">
           <div class="flex items-center justify-between mb-4 border-b border-primary-100 dark:border-primary-800 pb-2 select-none gap-2">
-            <span class="text-xs font-bold text-primary-400 dark:text-primary-500 tracking-wider uppercase shrink-0">
+            <span class="text-xs font-bold text-primary-500 dark:text-primary-400 shrink-0">
               Original Transcript
             </span>
             <div class="flex items-center gap-1 shrink-0 ml-auto">
-              <button (click)="speak(result.transcript, result.language, selectedOriginalNarrator(), true)" 
-                class="p-2 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-800 text-primary-500 hover:text-brand-blue transition-all relative flex items-center justify-center"
+              <button
+                type="button"
+                (click)="speak(result.transcript, result.language, selectedOriginalNarrator(), true)" 
+                class="min-w-[44px] min-h-[44px] p-2 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-800 text-primary-500 hover:text-[#6366F1] transition-colors relative flex items-center justify-center"
+                [attr.aria-label]="playingOriginal() ? 'Pause original transcript audio' : 'Listen to original transcript'"
                 [title]="playingOriginal() ? 'Pause Original' : 'Listen to Original'">
                 @if (loadingOriginal()) {
-                  <svg class="w-5 h-5 animate-spin text-brand-blue" fill="none" viewBox="0 0 24 24">
+                  <svg class="w-5 h-5 animate-spin text-[#6366F1]" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                   </svg>
                 } @else if (playingOriginal()) {
-                  <svg class="w-5 h-5 text-brand-blue animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg class="w-5 h-5 text-[#6366F1]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                   </svg>
                 } @else {
@@ -62,15 +65,21 @@ import {
                   </svg>
                 }
               </button>
-              <button (click)="copyToClipboard(result.transcript)" 
-                class="p-2 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-800 text-primary-500 hover:text-brand-blue transition-all"
+              <button
+                type="button"
+                (click)="copyToClipboard(result.transcript)" 
+                aria-label="Copy original transcript"
+                class="min-w-[44px] min-h-[44px] p-2 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-800 text-primary-500 hover:text-[#6366F1] transition-colors flex items-center justify-center"
                 title="Copy Original to Clipboard">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
                 </svg>
               </button>
-              <button (click)="downloadTxt(result.transcript, 'original')" 
-                class="p-2 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-800 text-primary-500 hover:text-brand-purple transition-all"
+              <button
+                type="button"
+                (click)="downloadTxt(result.transcript, 'original')" 
+                aria-label="Download original transcript text"
+                class="min-w-[44px] min-h-[44px] p-2 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-800 text-primary-500 hover:text-[#6366F1] transition-colors flex items-center justify-center"
                 title="Download Original TXT">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
@@ -81,7 +90,7 @@ import {
           
           <!-- Controls Row below the line -->
           @if (isOriginalSarvamSupported) {
-            <div class="flex items-center gap-2 mb-4 select-none w-full animate-fade-in">
+            <div class="flex items-center gap-2 mb-4 select-none w-full motion-safe:animate-fade-in">
               <div class="flex-1 w-full sm:max-w-[200px]">
                 <app-custom-dropdown
                   [options]="originalNarratorOptions"
@@ -96,16 +105,21 @@ import {
           }
           
           <div class="flex-1 overflow-y-auto max-h-[400px] custom-scrollbar pr-2 space-y-4">
-            <p class="text-primary-800 dark:text-primary-100 leading-relaxed whitespace-pre-wrap selection:bg-brand-blue/20">
+            <p class="text-primary-800 dark:text-primary-100 leading-relaxed whitespace-pre-wrap selection:bg-[#6366F1]/20">
               {{ result.transcript || 'No transcript generated.' }}
             </p>
             @if (result.transliteration && result.transliteration !== result.transcript) {
               <div class="mt-3 p-3 bg-primary-100/60 dark:bg-primary-800/40 rounded-xl border border-primary-200/60 dark:border-primary-700/40">
                 <div class="flex items-center justify-between mb-1">
-                  <span class="text-[10px] font-bold tracking-wider uppercase text-primary-500 dark:text-primary-400">
+                  <span class="text-xs font-semibold text-primary-500 dark:text-primary-400">
                     Transliteration (Romanized)
                   </span>
-                  <button (click)="copyToClipboard(result.transliteration)" class="text-primary-400 hover:text-brand-blue p-1 rounded" title="Copy Transliteration">
+                  <button
+                    type="button"
+                    aria-label="Copy transliteration"
+                    (click)="copyToClipboard(result.transliteration)"
+                    class="text-primary-400 hover:text-[#6366F1] min-w-[36px] min-h-[36px] flex items-center justify-center p-1 rounded"
+                    title="Copy Transliteration">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
                     </svg>
@@ -119,24 +133,27 @@ import {
           </div>
         </div>
 
-        <!-- Right Panel: Google Translate Style Translation -->
+        <!-- Right Panel: Translation -->
         <div class="p-6 md:p-8 flex flex-col min-h-[120px] md:min-h-[350px] bg-primary-50/20 dark:bg-primary-900/10 rounded-b-2xl md:rounded-b-none md:rounded-br-2xl">
           <div class="flex items-center justify-between mb-4 border-b border-primary-100 dark:border-primary-800 pb-2 select-none gap-2">
-            <span class="text-xs font-bold text-primary-400 dark:text-primary-500 tracking-wider uppercase shrink-0">
+            <span class="text-xs font-bold text-primary-500 dark:text-primary-400 shrink-0">
               Translation
             </span>
             <div class="flex items-center gap-1 shrink-0 ml-auto">
-              <button (click)="speak(translatedText(), selectedTargetLanguage(), selectedTranslationNarrator(), false)" 
+              <button
+                type="button"
+                (click)="speak(translatedText(), selectedTargetLanguage(), selectedTranslationNarrator(), false)" 
                 [disabled]="!translatedText() || loadingTranslation()"
-                class="p-2 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800 text-primary-500 hover:text-brand-blue disabled:opacity-40 disabled:hover:text-primary-500 disabled:hover:bg-transparent transition-all relative flex items-center justify-center"
+                [attr.aria-label]="playingTranslation() ? 'Pause translation audio' : 'Listen to translation'"
+                class="min-w-[44px] min-h-[44px] p-2 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800 text-primary-500 hover:text-[#6366F1] disabled:opacity-40 disabled:hover:text-primary-500 disabled:hover:bg-transparent transition-colors relative flex items-center justify-center"
                 [title]="playingTranslation() ? 'Pause Translation' : 'Listen to Translation'">
                 @if (loadingTranslation()) {
-                  <svg class="w-5 h-5 animate-spin text-brand-blue" fill="none" viewBox="0 0 24 24">
+                  <svg class="w-5 h-5 animate-spin text-[#6366F1]" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                   </svg>
                 } @else if (playingTranslation()) {
-                  <svg class="w-5 h-5 text-brand-blue animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg class="w-5 h-5 text-[#6366F1]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                   </svg>
                 } @else {
@@ -145,17 +162,23 @@ import {
                   </svg>
                 }
               </button>
-              <button (click)="copyToClipboard(translatedText())" 
+              <button
+                type="button"
+                (click)="copyToClipboard(translatedText())" 
                 [disabled]="!translatedText()"
-                class="p-2 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800 text-primary-500 hover:text-brand-blue disabled:opacity-40 disabled:hover:text-primary-500 disabled:hover:bg-transparent transition-all"
+                aria-label="Copy translation"
+                class="min-w-[44px] min-h-[44px] p-2 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800 text-primary-500 hover:text-[#6366F1] disabled:opacity-40 disabled:hover:text-primary-500 disabled:hover:bg-transparent transition-colors flex items-center justify-center"
                 title="Copy Translation">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
                 </svg>
               </button>
-              <button (click)="downloadTxt(translatedText(), 'translated')" 
+              <button
+                type="button"
+                (click)="downloadTxt(translatedText(), 'translated')" 
                 [disabled]="!translatedText()"
-                class="p-2 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800 text-primary-500 hover:text-brand-purple disabled:opacity-40 disabled:hover:text-primary-500 disabled:hover:bg-transparent transition-all"
+                aria-label="Download translation text"
+                class="min-w-[44px] min-h-[44px] p-2 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800 text-primary-500 hover:text-[#6366F1] disabled:opacity-40 disabled:hover:text-primary-500 disabled:hover:bg-transparent transition-colors flex items-center justify-center"
                 title="Download Translation">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
@@ -178,7 +201,7 @@ import {
               </app-custom-dropdown>
             </div>
             @if (selectedTargetLanguage() && isTranslationSarvamSupported) {
-              <div class="flex-1 w-full sm:max-w-[200px] select-none animate-slide-up">
+              <div class="flex-1 w-full sm:max-w-[200px] select-none motion-safe:animate-slide-up">
                 <app-custom-dropdown
                   [options]="translationNarratorOptions"
                   [value]="selectedTranslationNarrator()"
@@ -194,36 +217,36 @@ import {
           <div class="flex-1 overflow-y-auto max-h-[400px] custom-scrollbar pr-2 flex flex-col justify-start">
             @if (translating()) {
               <div class="flex flex-col items-center justify-center py-12 gap-3 text-primary-400 dark:text-primary-500">
-                <svg class="w-8 h-8 animate-spin text-brand-blue" fill="none" viewBox="0 0 24 24">
+                <svg class="w-8 h-8 animate-spin text-[#6366F1]" fill="none" viewBox="0 0 24 24">
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                   <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                 </svg>
                 <span class="text-sm font-semibold">Translating...</span>
               </div>
             } @else if (translationError()) {
-              <p class="text-red-500 dark:text-red-400 text-sm font-medium p-3 bg-red-50 dark:bg-red-950/20 rounded-xl border border-red-200 dark:border-red-800/20">
+              <p role="alert" class="text-red-600 dark:text-red-400 text-sm font-medium p-3 bg-red-50 dark:bg-red-950/20 rounded-xl border border-red-200 dark:border-red-800/20">
                 {{ translationError() }}
               </p>
             } @else if (translatedText()) {
-              <p class="text-primary-800 dark:text-primary-100 leading-relaxed whitespace-pre-wrap selection:bg-brand-blue/20 animate-fade-in">
+              <p class="text-primary-800 dark:text-primary-100 leading-relaxed whitespace-pre-wrap selection:bg-[#6366F1]/20 motion-safe:animate-fade-in">
                 {{ translatedText() }}
               </p>
             } @else {
               <div class="flex-1 flex flex-col items-center justify-center text-center text-primary-400 dark:text-primary-500 py-12">
-                <svg class="w-12 h-12 mb-3 opacity-60 animate-pulse text-brand-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-12 h-12 mb-3 text-[#6366F1]/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 11.37 7.31 16.5 3 19"></path>
                 </svg>
                 <button
                   type="button"
                   (click)="translateText()"
-                  class="px-6 py-3 bg-brand-blue hover:bg-brand-blue/90 text-white font-bold rounded-xl shadow-lg transition-all active:scale-[0.98] mb-2 flex items-center gap-2"
+                  class="min-h-[44px] px-6 py-3 bg-[#6366F1] hover:bg-[#4F46E5] text-white font-bold rounded-xl shadow-sm transition-colors active:scale-[0.98] mb-2 flex items-center gap-2"
                 >
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 11.37 7.31 16.5 3 19"></path>
                   </svg>
                   Translate Text
                 </button>
-                <p class="text-xs text-primary-400 dark:text-primary-500 font-medium">Click translate to generate translation</p>
+                <p class="text-xs text-primary-500 dark:text-primary-400 font-medium">Click translate to generate translation</p>
               </div>
             }
           </div>

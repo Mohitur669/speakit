@@ -39,20 +39,16 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
       <main class="flex-1 py-3 sm:py-6 md:py-8">
         <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div class="flex justify-center mb-4 sm:mb-6">
-            <div
-              class="inline-flex p-1 bg-primary-100/60 dark:bg-primary-900/40 rounded-2xl border border-primary-200/80 dark:border-primary-800/50 shadow-inner backdrop-blur-md relative select-none"
+            <nav
+              aria-label="Workspace Switcher"
+              class="inline-flex p-1 bg-primary-100 dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-800 relative select-none"
             >
-              <!-- Sliding Highlight (Active Pill offset to STT) -->
-              <div
-                class="absolute top-1 bottom-1 left-[164px] sm:left-[184px] w-[160px] sm:w-[180px] rounded-xl bg-white dark:bg-primary-800 shadow-md shadow-primary-950/10 dark:shadow-[0_4px_12px_rgba(0,0,0,0.5)] border border-primary-200/30 dark:border-white/5 transition-all duration-300 ease-out"
-              ></div>
-
               <!-- Text to Speech (Inactive) -->
               <a
                 routerLink="/tts"
-                class="relative z-10 flex items-center justify-center gap-2.5 w-[160px] sm:w-[180px] py-2.5 rounded-xl text-sm font-bold transition-all text-primary-500 hover:text-primary-900 dark:text-primary-400 dark:hover:text-white group"
+                class="relative z-10 flex items-center justify-center gap-2.5 w-[160px] sm:w-[180px] min-h-[44px] py-2.5 rounded-xl text-sm font-bold transition-colors text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-white group"
               >
-                <svg class="w-4 h-4 text-primary-400 dark:text-primary-500 group-hover:scale-110 group-hover:text-brand-blue transition-all" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-4 h-4 text-primary-500 dark:text-primary-400 group-hover:text-[#6366F1] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
                 </svg>
                 Text to Speech
@@ -60,23 +56,24 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
 
               <!-- Speech to Text (Active) -->
               <button
-                class="relative z-10 flex items-center justify-center gap-2.5 w-[160px] sm:w-[180px] py-2.5 rounded-xl text-sm font-bold transition-colors text-brand-blue"
+                type="button"
+                class="relative z-10 flex items-center justify-center gap-2.5 w-[160px] sm:w-[180px] min-h-[44px] py-2.5 rounded-xl text-sm font-bold bg-white dark:bg-primary-800 shadow-sm text-[#6366F1] dark:text-indigo-400 transition-colors"
               >
-                <svg class="w-4 h-4 text-brand-blue animate-pulse-slow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-4 h-4 text-[#6366F1] dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z M19 10v1a7 7 0 01-14 0v-1 M12 18v4 M8 22h8"></path>
                 </svg>
                 Speech to Text
               </button>
-            </div>
+            </nav>
           </div>
 
-          <div class="mb-4 sm:mb-6 animate-slide-up">
+          <div class="mb-4 sm:mb-6 motion-safe:animate-slide-up">
             <h1
               class="text-4xl md:text-5xl font-bold text-primary-900 dark:text-white tracking-tight mb-4"
             >
               Speech to
               <span
-                class="text-transparent bg-clip-text bg-gradient-to-r from-brand-blue via-brand-purple to-accent-500"
+                class="text-[#6366F1] dark:text-indigo-400"
                 >Text</span
               >
             </h1>
@@ -152,7 +149,7 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                       </app-custom-dropdown>
                     </div>
                     @if (isSarvamSupported()) {
-                      <div class="col-span-2 lg:col-span-1 animate-slide-up">
+                      <div class="col-span-2 lg:col-span-1 motion-safe:animate-slide-up">
                         <label
                           class="block text-xs font-semibold text-primary-500 mb-2 tracking-widest"
                           >Narrator Voice</label
@@ -199,8 +196,8 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                       type="button"
                       (click)="selectRecordTab()"
                       [disabled]="isRecording() || loading()"
-                      [class]="activeTab() === 'record' ? 'text-brand-blue border-b-2 border-brand-blue font-bold' : 'text-primary-500 dark:text-primary-400 font-medium hover:text-primary-700 dark:hover:text-primary-200'"
-                      class="px-4 py-2 text-sm transition-all flex items-center gap-1.5 disabled:opacity-50"
+                      [class]="activeTab() === 'record' ? 'text-[#6366F1] dark:text-indigo-400 border-b-2 border-[#6366F1] font-bold' : 'text-primary-500 dark:text-primary-400 font-medium hover:text-primary-700 dark:hover:text-primary-200'"
+                      class="px-4 py-2 min-h-[44px] text-sm transition-colors flex items-center gap-1.5 disabled:opacity-50"
                     >
                       @if (!isProPlusOrAbove()) {
                         <svg class="w-3.5 h-3.5 text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -209,21 +206,21 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                       }
                       <span>Record Voice</span>
                       @if (isRecording()) {
-                        <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse" title="Recording active"></span>
+                        <span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">REC</span>
                       } @else if (recordedBlob()) {
-                        <span class="w-2 h-2 rounded-full bg-brand-blue" title="Recording ready for transcription"></span>
+                        <span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-[#6366F1]/10 text-[#6366F1] dark:text-indigo-400">Ready</span>
                       }
                     </button>
                     <button
                       type="button"
                       (click)="activeTab.set('upload')"
                       [disabled]="isRecording() || loading()"
-                      [class]="activeTab() === 'upload' ? 'text-brand-blue border-b-2 border-brand-blue font-bold' : 'text-primary-500 dark:text-primary-400 font-medium hover:text-primary-700 dark:hover:text-primary-200'"
-                      class="px-4 py-2 text-sm transition-all disabled:opacity-50 flex items-center gap-1.5"
+                      [class]="activeTab() === 'upload' ? 'text-[#6366F1] dark:text-indigo-400 border-b-2 border-[#6366F1] font-bold' : 'text-primary-500 dark:text-primary-400 font-medium hover:text-primary-700 dark:hover:text-primary-200'"
+                      class="px-4 py-2 min-h-[44px] text-sm transition-colors disabled:opacity-50 flex items-center gap-1.5"
                     >
                       <span>Upload File</span>
                       @if (selectedFile()) {
-                        <span class="w-2 h-2 rounded-full bg-brand-blue" title="File selected"></span>
+                        <span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-[#6366F1]/10 text-[#6366F1] dark:text-indigo-400">Selected</span>
                       }
                     </button>
                   </div>
@@ -232,7 +229,8 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                   <button
                     type="button"
                     (click)="showSettings.set(true)"
-                    class="md:hidden p-2 text-primary-500 hover:text-brand-blue dark:text-primary-400 dark:hover:text-white rounded-xl bg-primary-100 hover:bg-primary-200 dark:bg-primary-800 dark:hover:bg-primary-700/80 transition-all border border-primary-300 dark:border-primary-700/50 shadow-inner"
+                    aria-label="Open speech to text settings"
+                    class="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center p-2 text-primary-500 hover:text-[#6366F1] dark:text-primary-400 dark:hover:text-white rounded-xl bg-primary-100 hover:bg-primary-200 dark:bg-primary-800 dark:hover:bg-primary-700/80 transition-colors border border-primary-300 dark:border-primary-700/50"
                     title="Speech to Text Settings"
                   >
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -245,9 +243,10 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                 @if (activeTab() === 'upload') {
                   <app-upload-area (fileChange)="onFileSelected($event)"></app-upload-area>
                   <button
+                    type="button"
                     (click)="onTranscribe()"
                     [disabled]="loading() || !selectedFile()"
-                    class="w-full py-4 px-6 rounded-2xl font-bold text-white bg-brand-blue hover:bg-brand-blue/90 disabled:opacity-50 disabled:cursor-not-allowed shadow-xl hover:shadow-brand-blue/20 active:scale-[0.98] transition-all flex items-center justify-center gap-3"
+                    class="w-full min-h-[48px] py-4 px-6 rounded-2xl font-bold text-white bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed shadow-sm active:scale-[0.98] transition-colors flex items-center justify-center gap-3"
                   >
                     @if (loading()) {
                       <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
@@ -281,8 +280,8 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                 } @else {
                   @if (recordedBlob()) {
                     <!-- Recorded Audio Review State -->
-                    <div class="flex flex-col items-center justify-center p-8 bg-primary-50/50 dark:bg-primary-900/20 border-2 border-dashed border-primary-300 dark:border-primary-700/80 rounded-2xl animate-slide-up gap-6 w-full">
-                      <div class="w-16 h-16 rounded-full bg-brand-blue/10 text-brand-blue flex items-center justify-center">
+                    <div class="flex flex-col items-center justify-center p-8 bg-primary-50/50 dark:bg-primary-900/20 border-2 border-dashed border-primary-300 dark:border-primary-700/80 rounded-2xl motion-safe:animate-slide-up gap-6 w-full">
+                      <div class="w-16 h-16 rounded-full bg-[#6366F1]/10 text-[#6366F1] dark:text-indigo-400 flex items-center justify-center">
                         <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
                         </svg>
@@ -293,14 +292,15 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                         <p class="text-xs text-primary-500 mt-1">Review your audio recording before starting transcription</p>
                       </div>
 
-                      <!-- Custom Playback (Matches the App Styling) -->
+                      <!-- Custom Playback -->
                       <div class="w-full max-w-md bg-white dark:bg-primary-900 rounded-xl border border-primary-300 dark:border-primary-700 p-6 shadow-md">
                         <div class="flex items-center gap-4 w-full">
                           <!-- Play/Pause Button -->
                           <button
                             type="button"
+                            [attr.aria-label]="isPlaying() ? 'Pause recorded audio' : 'Play recorded audio'"
                             (click)="togglePlayback(audioPlayer)"
-                            class="w-12 h-12 rounded-full bg-gradient-to-br from-brand-blue to-brand-purple text-white flex items-center justify-center hover:scale-105 active:scale-95 transition-all shadow-lg shrink-0"
+                            class="w-12 h-12 rounded-full bg-[#6366F1] hover:bg-[#4F46E5] text-white flex items-center justify-center active:scale-95 transition-colors shadow-sm shrink-0"
                           >
                             @if (!isPlaying()) {
                               <svg class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
@@ -315,19 +315,27 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
 
                           <!-- Progress & Times -->
                           <div class="flex-1 min-w-0">
-                            <div class="flex justify-between text-xs text-primary-400 mb-2">
+                            <div class="flex justify-between text-xs text-primary-500 mb-1">
                               <span>{{ formatTime(currentTime()) }}</span>
                               <span>{{ formatTime(duration()) }}</span>
                             </div>
-                            <div
-                              class="h-2 bg-primary-100 dark:bg-primary-800 rounded-full cursor-pointer overflow-hidden group relative"
+                            <button
+                              type="button"
+                              role="slider"
+                              aria-label="Recording playback timeline"
+                              [attr.aria-valuemin]="0"
+                              [attr.aria-valuemax]="duration()"
+                              [attr.aria-valuenow]="currentTime()"
                               (click)="seekAudio(audioPlayer, $event)"
+                              class="w-full h-11 flex items-center cursor-pointer group relative"
                             >
-                              <div
-                                class="h-full bg-brand-blue rounded-full group-hover:shadow-lg group-hover:shadow-brand-blue/30"
-                                [style.width.%]="(currentTime() / (duration() || 1)) * 100"
-                              ></div>
-                            </div>
+                              <span class="w-full h-2 bg-primary-100 dark:bg-primary-800 rounded-full overflow-hidden block">
+                                <span
+                                  class="block h-full bg-[#6366F1] rounded-full"
+                                  [style.width.%]="(currentTime() / (duration() || 1)) * 100"
+                                ></span>
+                              </span>
+                            </button>
                           </div>
                         </div>
 
@@ -350,7 +358,7 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                           type="button"
                           (click)="discardRecording()"
                           [disabled]="loading()"
-                          class="w-full sm:flex-1 py-3.5 px-5 rounded-xl font-bold text-primary-700 dark:text-primary-200 bg-primary-100 hover:bg-primary-200 dark:bg-primary-800 dark:hover:bg-primary-700 disabled:opacity-50 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+                          class="w-full sm:flex-1 min-h-[44px] py-3.5 px-5 rounded-xl font-bold text-primary-700 dark:text-primary-200 bg-primary-100 hover:bg-primary-200 dark:bg-primary-800 dark:hover:bg-primary-700 disabled:opacity-50 transition-colors active:scale-[0.98] flex items-center justify-center gap-2"
                         >
                           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
@@ -362,7 +370,7 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                           type="button"
                           (click)="transcribeRecordedAudio()"
                           [disabled]="loading()"
-                          class="w-full sm:flex-1 py-3.5 px-5 rounded-xl font-bold text-white bg-brand-blue hover:bg-brand-blue/90 disabled:opacity-50 transition-all active:scale-[0.98] flex items-center justify-center gap-2 shadow-lg shadow-brand-blue/10"
+                          class="w-full sm:flex-1 min-h-[44px] py-3.5 px-5 rounded-xl font-bold text-white bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 transition-colors active:scale-[0.98] flex items-center justify-center gap-2 shadow-sm"
                         >
                           @if (loading()) {
                             <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
@@ -402,7 +410,7 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
 
                 @if (error()) {
                   <div
-                    class="p-4 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-xl text-sm font-medium border border-red-200 dark:border-red-800/30 animate-shake"
+                    class="p-4 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-xl text-sm font-medium border border-red-200 dark:border-red-800/30 motion-safe:animate-shake"
                   >
                     {{ error() }}
                   </div>
@@ -420,24 +428,35 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
 
           <!-- STT Settings Modal (Mobile Only) -->
           @if (showSettings()) {
-            <div class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4" (click)="showSettings.set(false)">
-              <div 
-                class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-300 dark:border-primary-700 shadow-2xl w-full max-w-md overflow-hidden animate-slide-up flex flex-col max-h-[85vh]"
-                (click)="$event.stopPropagation()"
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="stt-settings-title"
+              class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4"
+            >
+              <button
+                type="button"
+                aria-label="Close speech to text settings dialog"
+                class="fixed inset-0 z-0 w-full h-full cursor-default"
+                (click)="showSettings.set(false)"
+              ></button>
+              <div
+                class="relative z-10 bg-white dark:bg-primary-900 rounded-2xl border border-primary-300 dark:border-primary-700 shadow-2xl w-full max-w-md overflow-hidden motion-safe:animate-slide-up flex flex-col max-h-[85vh]"
               >
                 <!-- Header -->
                 <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 flex items-center justify-between bg-primary-50 dark:bg-primary-800/40">
                   <div class="flex items-center gap-2">
-                    <svg class="w-5 h-5 text-brand-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="w-5 h-5 text-[#6366F1] dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
                     </svg>
-                    <h3 class="text-base font-bold text-primary-900 dark:text-white">Speech to Text Settings</h3>
+                    <h3 id="stt-settings-title" class="text-base font-bold text-primary-900 dark:text-white">Speech to Text Settings</h3>
                   </div>
                   <button
                     type="button"
+                    aria-label="Close settings"
                     (click)="showSettings.set(false)"
-                    class="p-1.5 text-primary-500 hover:text-primary-700 dark:text-primary-400 dark:hover:text-white rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800 transition-colors"
+                    class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center -mr-2 text-primary-500 hover:text-primary-700 dark:text-primary-400 dark:hover:text-white rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800 transition-colors"
                   >
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
@@ -459,7 +478,7 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                     >
                     </app-custom-dropdown>
                     @if (isProviderLocked()) {
-                      <p class="mt-2 text-[10px] text-primary-400 font-medium italic">
+                      <p class="mt-2 text-xs text-primary-500 font-medium italic">
                         * Pro Plus required.
                       </p>
                     }
@@ -492,7 +511,7 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                   </div>
 
                   @if (isSarvamSupported()) {
-                    <div class="animate-slide-up">
+                    <div class="motion-safe:animate-slide-up">
                       <label class="block text-xs font-bold text-primary-500 mb-2 tracking-wider">NARRATOR VOICE</label>
                       <app-custom-dropdown
                         [options]="narratorOptions()"
@@ -507,7 +526,7 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                   }
 
                   <div class="p-4 bg-primary-50 dark:bg-primary-800/50 rounded-xl border border-primary-200 dark:border-primary-700/50">
-                    <div class="flex items-center gap-3 text-brand-blue mb-2">
+                    <div class="flex items-center gap-3 text-[#6366F1] dark:text-indigo-400 mb-2">
                       <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                       </svg>
@@ -524,7 +543,7 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                   <button
                     type="button"
                     (click)="showSettings.set(false)"
-                    class="px-5 py-2 rounded-xl text-sm font-bold text-white bg-brand-blue hover:bg-brand-blue/90 shadow-lg active:scale-[0.98] transition-all"
+                    class="min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#6366F1] hover:bg-[#4F46E5] shadow-sm active:scale-[0.98] transition-colors"
                   >
                     Apply Settings
                   </button>

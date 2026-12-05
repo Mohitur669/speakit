@@ -38,20 +38,23 @@ import { PasswordPolicyModalComponent } from '../../../shared/components/passwor
             
             <div class="space-y-6">
               <div>
-                <label class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2">Current Password</label>
+                <label for="cp-current-pass" class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2">Current Password</label>
                 <div class="relative">
                   <input
+                    id="cp-current-pass"
                     [(ngModel)]="currentPassword"
                     name="currentPassword"
                     [type]="showCurrPass ? 'text' : 'password'"
+                    autocomplete="current-password"
                     required
                     placeholder="Enter current password"
-                    class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all"
+                    class="w-full min-h-[44px] pl-4 pr-12 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
                   />
                   <button
                     type="button"
                     (click)="showCurrPass = !showCurrPass"
-                    class="absolute right-4 top-1/2 -translate-y-1/2 text-primary-400 hover:text-primary-600"
+                    [attr.aria-label]="showCurrPass ? 'Hide current password' : 'Show current password'"
+                    class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-primary-400 hover:text-primary-600"
                   >
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       @if (!showCurrPass) {
@@ -65,50 +68,58 @@ import { PasswordPolicyModalComponent } from '../../../shared/components/passwor
                 </div>
               </div>
 
-              <div class="flex items-center justify-between mb-2">
-                <label class="block text-sm font-medium text-primary-700 dark:text-primary-300">New Password</label>
-                <button
-                  type="button"
-                  (click)="showPolicyModal.set(true)"
-                  class="text-[10px] font-bold text-brand-blue hover:underline"
-                >
-                  Password Policy
-                </button>
-              </div>
-              <div class="relative">
-                <input
-                  [(ngModel)]="newPassword"
-                  name="newPassword"
-                  [type]="showNewPass ? 'text' : 'password'"
-                  placeholder="Enter your new password"
-                  class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all"
-                />
-                <button
-                  type="button"
-                  (click)="showNewPass = !showNewPass"
-                  class="absolute right-4 top-1/2 -translate-y-1/2 text-primary-400 hover:text-primary-600"
-                >
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
-                  </svg>
-                </button>
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <label for="cp-new-pass" class="block text-sm font-medium text-primary-700 dark:text-primary-300">New Password</label>
+                  <button
+                    type="button"
+                    (click)="showPolicyModal.set(true)"
+                    class="text-xs font-semibold text-[#6366F1] dark:text-indigo-400 hover:underline"
+                  >
+                    Password Policy
+                  </button>
+                </div>
+                <div class="relative">
+                  <input
+                    id="cp-new-pass"
+                    [(ngModel)]="newPassword"
+                    name="newPassword"
+                    [type]="showNewPass ? 'text' : 'password'"
+                    autocomplete="new-password"
+                    placeholder="Enter your new password"
+                    class="w-full min-h-[44px] pl-4 pr-12 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
+                  />
+                  <button
+                    type="button"
+                    (click)="showNewPass = !showNewPass"
+                    [attr.aria-label]="showNewPass ? 'Hide new password' : 'Show new password'"
+                    class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-primary-400 hover:text-primary-600"
+                  >
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                    </svg>
+                  </button>
+                </div>
               </div>
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2">Confirm New Password</label>
+              <label for="cp-confirm-pass" class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2">Confirm New Password</label>
               <div class="relative">
                 <input
+                  id="cp-confirm-pass"
                   [(ngModel)]="confirmPassword"
                   name="confirmPassword"
                   [type]="showConfirmPass ? 'text' : 'password'"
+                  autocomplete="new-password"
                   placeholder="Confirm your new password"
-                  class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all"
+                  class="w-full min-h-[44px] pl-4 pr-12 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
                 />
                 <button
                   type="button"
                   (click)="showConfirmPass = !showConfirmPass"
-                  class="absolute right-4 top-1/2 -translate-y-1/2 text-primary-400 hover:text-primary-600"
+                  [attr.aria-label]="showConfirmPass ? 'Hide confirm password' : 'Show confirm password'"
+                  class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-primary-400 hover:text-primary-600"
                 >
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
@@ -123,23 +134,22 @@ import { PasswordPolicyModalComponent } from '../../../shared/components/passwor
             ></app-password-requirements>
 
             @if (error()) {
-              <div class="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm">
+              <div role="alert" class="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm">
                 {{ error() }}
               </div>
             }
 
             <div class="flex justify-end gap-4 pt-4 border-t border-primary-100 dark:border-primary-800">
-              <button
-                type="button"
+              <a
                 routerLink="/settings/profile"
-                class="px-6 py-3 rounded-xl bg-primary-100 dark:bg-primary-800 text-primary-700 dark:text-primary-200 font-bold hover:bg-primary-200 dark:hover:bg-primary-700 transition-all active:scale-95 shadow-sm"
+                class="inline-flex items-center justify-center min-h-[44px] px-6 py-3 rounded-xl bg-primary-100 dark:bg-primary-800 text-primary-700 dark:text-primary-200 font-bold hover:bg-primary-200 dark:hover:bg-primary-700 transition-colors active:scale-95 shadow-sm"
               >
                 Cancel
-              </button>
+              </a>
               <button
                 type="submit"
                 [disabled]="loading() || !currentPassword || !newPassword || !isPasswordValid(newPassword) || newPassword !== confirmPassword"
-                class="px-8 py-3 rounded-xl bg-brand-blue hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold shadow-lg shadow-brand-blue/20 transition-all active:scale-95 flex items-center justify-center gap-2"
+                class="min-h-[44px] px-8 py-3 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold shadow-sm transition-colors active:scale-95 flex items-center justify-center gap-2"
               >
                 @if (loading()) {
                   <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">

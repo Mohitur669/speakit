@@ -27,16 +27,16 @@ struct UpdateUsernameSheet: View {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Username")
-                            .font(.system(size: 17, weight: .bold))
+                            .font(.speakitHeadline)
                             .foregroundColor(Color.speakitTextPrimary)
                         Text("Your username is your unique identifier across the platform.")
-                            .font(.system(size: 13))
+                            .font(.speakitCaption)
                             .foregroundColor(Color.speakitTextSecondary)
                     }
                     
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Username *")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.speakitCaption.weight(.semibold))
                             .foregroundColor(Color.speakitTextSecondary)
                         
                         SpeakITTextField(

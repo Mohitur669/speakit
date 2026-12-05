@@ -434,11 +434,11 @@ struct BlogUpdatesSheet: View {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Blog & Updates")
-                            .font(.system(size: 26, weight: .bold))
+                            .font(.speakitTitleLarge)
                             .foregroundColor(Color.speakitTextPrimary)
                         
                         Text("Honest technical breakdowns, architectural decisions, and the lessons learned while building SpeakIT.")
-                            .font(.system(size: 14, weight: .regular))
+                            .font(.speakitSecondary)
                             .foregroundColor(Color.speakitTextSecondary)
                     }
                     .padding(.top, 8)
@@ -453,7 +453,7 @@ struct BlogUpdatesSheet: View {
                     }
                     
                     // Articles List
-                    VStack(spacing: 16) {
+                    LazyVStack(spacing: 16) {
                         ForEach(filteredArticles) { article in
                             articleCard(article)
                         }
@@ -466,12 +466,12 @@ struct BlogUpdatesSheet: View {
             .navigationTitle("Blog & Updates")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         dismiss()
                     }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitHeadline)
+                    .foregroundColor(Color.speakitAccentText)
                 }
             }
             .sheet(item: $selectedArticle) { article in
@@ -491,10 +491,11 @@ struct BlogUpdatesSheet: View {
             selectedCategory = category
         }) {
             Text(category)
-                .font(.system(size: 13, weight: fontWeight))
+                .font(.speakitCaption.weight(fontWeight))
                 .foregroundColor(textColor)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
                 .background(bgColor)
                 .clipShape(Capsule())
         }
@@ -503,12 +504,12 @@ struct BlogUpdatesSheet: View {
     @ViewBuilder
     private func articleCard(_ article: BlogArticle) -> some View {
         let isEngineering = article.category == "Engineering"
-        let categoryColor: Color = isEngineering ? Color.speakitPrimary : Color(hex: "8B5CF6")
+        let categoryColor: Color = isEngineering ? Color.speakitAccentText : Color(hex: "8B5CF6")
         
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(article.category.uppercased())
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.speakitCaptionSmall.weight(.bold))
                     .foregroundColor(categoryColor)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
@@ -518,17 +519,17 @@ struct BlogUpdatesSheet: View {
                 Spacer()
                 
                 Text(article.readTime)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.speakitCaptionSmall.weight(.medium))
                     .foregroundColor(Color.speakitTextTertiary)
             }
             
             Text(article.title)
-                .font(.system(size: 16, weight: .bold))
+                .font(.speakitHeadline)
                 .foregroundColor(Color.speakitTextPrimary)
                 .lineLimit(2)
             
             Text(article.excerpt)
-                .font(.system(size: 13, weight: .regular))
+                .font(.speakitCaption)
                 .foregroundColor(Color.speakitTextSecondary)
                 .lineLimit(3)
                 .lineSpacing(3)
@@ -538,7 +539,7 @@ struct BlogUpdatesSheet: View {
                 HStack(spacing: 6) {
                     ForEach(article.tags, id: \.self) { tag in
                         Text(tag)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.speakitCaptionSmall.weight(.medium))
                             .foregroundColor(Color.speakitTextSecondary)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -553,7 +554,7 @@ struct BlogUpdatesSheet: View {
             
             HStack {
                 Text("By \(article.author) • \(article.date)")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.speakitCaptionSmall.weight(.medium))
                     .foregroundColor(Color.speakitTextTertiary)
                 
                 Spacer()
@@ -563,11 +564,12 @@ struct BlogUpdatesSheet: View {
                 }) {
                     HStack(spacing: 4) {
                         Text("Read Article")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.speakitCaption.weight(.semibold))
                         Image(systemName: "arrow.right")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.speakitCaptionSmall.weight(.semibold))
                     }
-                    .foregroundColor(Color.speakitPrimary)
+                    .foregroundColor(Color.speakitAccentText)
+                    .frame(minHeight: SpeakITSpacing.minTouchTarget)
                 }
             }
         }
@@ -583,15 +585,15 @@ struct BlogUpdatesSheet: View {
     @ViewBuilder
     private func articleDetailSheet(_ article: BlogArticle) -> some View {
         let isEngineering = article.category == "Engineering"
-        let categoryColor: Color = isEngineering ? Color.speakitPrimary : Color(hex: "8B5CF6")
+        let categoryColor: Color = isEngineering ? Color.speakitAccentText : Color(hex: "8B5CF6")
         
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                LazyVStack(alignment: .leading, spacing: 18) {
                     // Header badges
                     HStack {
                         Text(article.category.uppercased())
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.speakitCaptionSmall.weight(.bold))
                             .foregroundColor(categoryColor)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
@@ -602,14 +604,14 @@ struct BlogUpdatesSheet: View {
                             .foregroundColor(Color.speakitTextTertiary)
                         
                         Text(article.readTime)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.speakitCaption.weight(.medium))
                             .foregroundColor(Color.speakitTextTertiary)
                         
                         Spacer()
                     }
                     
                     Text(article.title)
-                        .font(.system(size: 22, weight: .bold))
+                        .font(.speakitTitleSection.weight(.bold))
                         .foregroundColor(Color.speakitTextPrimary)
                         .lineSpacing(4)
                     
@@ -620,16 +622,16 @@ struct BlogUpdatesSheet: View {
                             .frame(width: 40, height: 40)
                             .overlay(
                                 Image(systemName: "person.fill")
-                                    .foregroundColor(Color.speakitPrimary)
-                                    .font(.system(size: 18))
+                                    .foregroundColor(Color.speakitAccentText)
+                                    .font(.speakitHeadline)
                             )
                         
                         VStack(alignment: .leading, spacing: 2) {
                             Text(article.author)
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.speakitSecondary.weight(.semibold))
                                 .foregroundColor(Color.speakitTextPrimary)
                             Text("\(article.authorRole) • \(article.date)")
-                                .font(.system(size: 12, weight: .regular))
+                                .font(.speakitCaption)
                                 .foregroundColor(Color.speakitTextSecondary)
                         }
                         
@@ -644,14 +646,14 @@ struct BlogUpdatesSheet: View {
                         VStack(alignment: .leading, spacing: 10) {
                             if let heading = section.heading {
                                 Text(heading)
-                                    .font(.system(size: 17, weight: .bold))
+                                    .font(.speakitHeadline)
                                     .foregroundColor(Color.speakitTextPrimary)
                                     .padding(.top, 6)
                             }
                             
                             if let body = section.body {
                                 Text(body)
-                                    .font(.system(size: 14, weight: .regular))
+                                    .font(.speakitSecondary)
                                     .foregroundColor(Color.speakitTextSecondary)
                                     .lineSpacing(5)
                             }
@@ -659,7 +661,7 @@ struct BlogUpdatesSheet: View {
                             if let code = section.code {
                                 ScrollView(.horizontal, showsIndicators: true) {
                                     Text(code)
-                                        .font(.system(size: 12, design: .monospaced))
+                                        .font(.speakitMonoBadge)
                                         .foregroundColor(Color(hex: "F8FAFC"))
                                         .padding(14)
                                 }
@@ -675,12 +677,12 @@ struct BlogUpdatesSheet: View {
                                 VStack(alignment: .leading, spacing: 8) {
                                     ForEach(bulletPoints, id: \.self) { point in
                                         HStack(alignment: .top, spacing: 8) {
-                                            Circle()
-                                                .fill(Color.speakitPrimary)
-                                                .frame(width: 6, height: 6)
-                                                .padding(.top, 6)
+                                            Text("•")
+                                                .font(.speakitSecondary.weight(.bold))
+                                                .foregroundColor(Color.speakitAccentText)
+                                                .accessibilityHidden(true)
                                             Text(point)
-                                                .font(.system(size: 14, weight: .regular))
+                                                .font(.speakitSecondary)
                                                 .foregroundColor(Color.speakitTextSecondary)
                                                 .lineSpacing(4)
                                         }
@@ -697,14 +699,14 @@ struct BlogUpdatesSheet: View {
                     // Tags
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Tags")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.speakitCaption.weight(.semibold))
                             .foregroundColor(Color.speakitTextPrimary)
                         
                         HStack(spacing: 8) {
                             ForEach(article.tags, id: \.self) { tag in
                                 Text(tag)
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundColor(Color.speakitPrimary)
+                                    .font(.speakitCaption.weight(.medium))
+                                    .foregroundColor(Color.speakitAccentText)
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 5)
                                     .background(Color.speakitBadgeBackground)
@@ -719,12 +721,12 @@ struct BlogUpdatesSheet: View {
             .navigationTitle("Article")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Close") {
                         selectedArticle = nil
                     }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitHeadline)
+                    .foregroundColor(Color.speakitAccentText)
                 }
             }
         }

@@ -22,62 +22,63 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
       <!-- Hero Section -->
       <section
         id="home"
-        class="relative pt-16 md:pt-24 pb-20 md:pb-32 overflow-hidden scroll-mt-16"
+        class="relative pt-16 md:pt-24 pb-20 md:pb-28 overflow-hidden scroll-mt-16"
       >
         <div
-          class="absolute inset-0 bg-gradient-to-b from-primary-100/50 dark:from-primary-900/50 to-transparent -z-10"
-        ></div>
-        <div
-          class="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[600px] bg-brand-blue/5 dark:bg-brand-blue/10 rounded-full blur-[120px] -z-10"
+          class="absolute top-0 left-1/2 -translate-x-1/2 w-[720px] h-[480px] bg-[#6366F1]/5 dark:bg-[#6366F1]/10 rounded-full blur-[120px] -z-10"
         ></div>
 
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div class="text-center max-w-3xl mx-auto">
-            <!-- Badge -->
+            <!-- Release Note Pill -->
             <div
-              class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-800 shadow-sm mb-8 animate-fade-in"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-800 shadow-sm mb-8 motion-safe:animate-fade-in"
             >
-              <span class="relative flex h-2 w-2">
-                <span
-                  class="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-500 opacity-75"
-                ></span>
-                <span class="relative inline-flex rounded-full h-2 w-2 bg-orange-500"></span>
-              </span>
-              <span class="text-sm font-medium text-primary-600 dark:text-primary-300"
-                >Now with 10+ Indian Regional Languages</span
+              <svg
+                class="w-4 h-4 text-[#6366F1] dark:text-[#818CF8]"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5c1.738 0 3.147.162 4.249.448"
+                ></path>
+              </svg>
+              <span class="text-sm font-medium text-primary-700 dark:text-primary-200"
+                >Now supporting 10+ Indian Regional Languages</span
               >
             </div>
 
             <!-- Headline -->
             <h1
-              class="text-4xl sm:text-5xl md:text-6xl font-bold text-primary-900 dark:text-white tracking-tight leading-[1.1] mb-6 animate-slide-up"
+              class="text-4xl sm:text-5xl md:text-6xl font-bold text-primary-900 dark:text-white tracking-tight leading-[1.1] mb-6 motion-safe:animate-slide-up"
             >
               Transform text into
-              <span
-                class="text-transparent bg-clip-text bg-gradient-to-r from-brand-blue to-brand-purple"
-              >
-                lifelike speech</span
-              >
+              <span class="text-[#6366F1] dark:text-[#818CF8]"> lifelike speech</span>
             </h1>
 
             <!-- Subheadline -->
             <p
-              class="text-lg sm:text-xl text-primary-600 dark:text-primary-400 max-w-2xl mx-auto mb-10 animate-slide-up stagger-1"
+              class="text-lg sm:text-xl text-primary-600 dark:text-primary-300 max-w-2xl mx-auto mb-10 motion-safe:animate-slide-up stagger-1"
             >
-              Professional AI voice generation featuring Indian Regional, Natural AI, and Neural
-              voices for creators and businesses.
+              AI voice generation and transcription featuring Indian Regional, Natural AI, and
+              Neural voices for creators and teams.
             </p>
 
             <!-- CTAs -->
             <div
-              class="flex flex-col sm:flex-row items-center justify-center gap-4 animate-slide-up stagger-2"
+              class="flex flex-col sm:flex-row items-center justify-center gap-4 motion-safe:animate-slide-up stagger-2"
             >
               <button
                 (click)="onStartTrial()"
-                class="w-full sm:w-auto px-8 py-3.5 text-base font-semibold text-white bg-brand-blue hover:bg-brand-blue/90 rounded-xl shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
+                class="w-full sm:w-auto min-h-[48px] px-8 py-3 text-base font-semibold text-white bg-[#6366F1] hover:bg-[#4F46E5] rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2"
               >
                 {{ authService.currentUser() ? 'Go to Studio' : 'Start Free Trial' }}
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path
                     stroke-linecap="round"
                     stroke-linejoin="round"
@@ -88,198 +89,35 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
               </button>
               <a
                 [routerLink]="authService.currentUser() ? '/tts' : '/login'"
-                class="w-full sm:w-auto px-8 py-3.5 text-base font-semibold text-primary-700 dark:text-primary-200 bg-white dark:bg-primary-900 hover:bg-primary-50 dark:hover:bg-primary-800 border border-primary-200 dark:border-primary-700 rounded-xl transition-all flex items-center justify-center gap-2"
+                class="w-full sm:w-auto min-h-[48px] px-8 py-3 text-base font-semibold text-primary-700 dark:text-primary-200 bg-white dark:bg-primary-900 hover:bg-primary-100 dark:hover:bg-primary-800 border border-primary-200 dark:border-primary-700 rounded-xl transition-colors flex items-center justify-center gap-2"
               >
-                {{ authService.currentUser() ? 'Open App' : 'View Demo' }}
+                {{ authService.currentUser() ? 'Open App' : 'Sign In' }}
               </a>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Trust Section -->
+      <!-- Supported Speech Engines Strip -->
       <div
-        class="py-6 sm:py-12 bg-white dark:bg-primary-900 border-y border-primary-100 dark:border-primary-800 transition-colors duration-300"
+        class="py-8 bg-white dark:bg-primary-900 border-y border-primary-100 dark:border-primary-800 transition-colors duration-300"
       >
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <p
-            class="text-xs sm:text-sm text-primary-400 dark:text-primary-500 mb-4 sm:mb-8 text-center"
+            class="text-xs font-semibold text-primary-500 dark:text-primary-400 mb-5 text-center"
           >
-            Trusted by 50,000+ creators worldwide
+            Integrated Speech &amp; Billing Infrastructure
           </p>
-
-          <!-- Row 1 - Left to Right -->
-          <div class="relative overflow-hidden mb-2 sm:mb-3">
-            <div class="flex animate-marquee whitespace-nowrap">
-              <div class="flex items-center gap-8 sm:gap-16 px-4 sm:px-8 opacity-30">
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >TechCrunch</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Product Hunt</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Y Combinator</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >The Verge</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Wired</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Forbes</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Fast Company</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Bloomberg</span
-                >
-              </div>
-              <div class="flex items-center gap-8 sm:gap-16 px-4 sm:px-8 opacity-30">
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >TechCrunch</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Product Hunt</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Y Combinator</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >The Verge</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Wired</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Forbes</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Fast Company</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Bloomberg</span
-                >
-              </div>
-            </div>
-          </div>
-
-          <!-- Row 2 - Right to Left (Reverse) -->
-          <div class="relative overflow-hidden mb-2 sm:mb-3">
-            <div class="flex animate-marquee-reverse whitespace-nowrap">
-              <div class="flex items-center gap-8 sm:gap-16 px-4 sm:px-8 opacity-50">
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Mashable</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >CNET</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >VentureBeat</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Ars Technica</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >PC Magazine</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Inc.</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Business Insider</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >MIT Tech Review</span
-                >
-              </div>
-              <div class="flex items-center gap-8 sm:gap-16 px-4 sm:px-8 opacity-50">
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Mashable</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >CNET</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >VentureBeat</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Ars Technica</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >PC Magazine</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Inc.</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Business Insider</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >MIT Tech Review</span
-                >
-              </div>
-            </div>
-          </div>
-
-          <!-- Row 3 - Left to Right (Fast) -->
-          <div class="relative overflow-hidden">
-            <div class="flex animate-marquee-fast whitespace-nowrap">
-              <div class="flex items-center gap-8 sm:gap-16 px-4 sm:px-8 opacity-20">
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >The Next Web</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Smashing Magazine</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >CSS-Tricks</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Dev.to</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >HackerNoon</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >G2</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Capterra</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >TrustRadius</span
-                >
-              </div>
-              <div class="flex items-center gap-8 sm:gap-16 px-4 sm:px-8 opacity-20">
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >The Next Web</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Smashing Magazine</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >CSS-Tricks</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Dev.to</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >HackerNoon</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >G2</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >Capterra</span
-                >
-                <span class="text-lg sm:text-xl font-bold text-primary-500 whitespace-nowrap"
-                  >TrustRadius</span
-                >
-              </div>
-            </div>
+          <div class="flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-sm sm:text-base font-semibold text-primary-600 dark:text-primary-300">
+            <span>AWS Polly Neural</span>
+            <span class="text-primary-300 dark:text-primary-700" aria-hidden="true">•</span>
+            <span>Sarvam AI Regional</span>
+            <span class="text-primary-300 dark:text-primary-700" aria-hidden="true">•</span>
+            <span>ElevenLabs Natural</span>
+            <span class="text-primary-300 dark:text-primary-700" aria-hidden="true">•</span>
+            <span>Whisper / Speech-to-Text</span>
+            <span class="text-primary-300 dark:text-primary-700" aria-hidden="true">•</span>
+            <span>Razorpay Checkout</span>
           </div>
         </div>
       </div>
@@ -302,16 +140,17 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
             <!-- Row 1: Top priority & unique features -->
             <!-- Feature 1: Speech to Text -->
             <div
-              class="group p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:shadow-lg hover:border-brand-purple/30 hover:shadow-brand-purple/5 transition-all"
+              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:border-primary-300 dark:hover:border-primary-600 transition-colors"
             >
               <div
-                class="w-12 h-12 rounded-xl bg-gradient-to-br from-brand-blue via-brand-purple to-accent-500 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform"
+                class="w-11 h-11 rounded-xl bg-[#6366F1]/10 text-[#6366F1] dark:text-[#818CF8] flex items-center justify-center mb-6"
               >
                 <svg
-                  class="w-6 h-6 text-white"
+                  class="w-6 h-6"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
+                  aria-hidden="true"
                 >
                   <path
                     stroke-linecap="round"
@@ -324,24 +163,25 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
               <h3 class="text-xl font-semibold text-primary-900 dark:text-white mb-3">
                 Speech-to-Text AI
               </h3>
-              <p class="text-primary-500 dark:text-primary-400 text-sm leading-relaxed">
-                Transcribe MP3, WAV, M4A, OGG files (up to 500MB) with 99.9% fidelity. Features
-                zero-persistence privacy.
+              <p class="text-primary-600 dark:text-primary-300 text-sm leading-relaxed">
+                Transcribe MP3, WAV, M4A, and OGG files up to 500MB with zero-persistence audio
+                privacy.
               </p>
             </div>
 
             <!-- Feature 2: Indian Regional -->
             <div
-              class="group p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:shadow-lg hover:border-orange-500/30 hover:shadow-orange-500/5 transition-all"
+              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:border-primary-300 dark:hover:border-primary-600 transition-colors"
             >
               <div
-                class="w-12 h-12 rounded-xl bg-gradient-to-br from-orange-500 to-amber-400 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform"
+                class="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-6"
               >
                 <svg
-                  class="w-6 h-6 text-white"
+                  class="w-6 h-6"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
+                  aria-hidden="true"
                 >
                   <path
                     stroke-linecap="round"
@@ -354,24 +194,25 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
               <h3 class="text-xl font-semibold text-primary-900 dark:text-white mb-3">
                 Indian Regional Voices
               </h3>
-              <p class="text-primary-500 dark:text-primary-400 text-sm leading-relaxed">
-                Authentic emotional voices for Hindi, Bengali, Tamil, Telugu, and 7+ regional Indian
-                languages powered by Sarvam AI.
+              <p class="text-primary-600 dark:text-primary-300 text-sm leading-relaxed">
+                Authentic voices for Hindi, Bengali, Tamil, Telugu, and regional Indian languages
+                powered by Sarvam AI.
               </p>
             </div>
 
             <!-- Feature 3: Natural AI -->
             <div
-              class="group p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:shadow-lg hover:border-brand-blue/30 hover:shadow-brand-blue/5 transition-all"
+              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:border-primary-300 dark:hover:border-primary-600 transition-colors"
             >
               <div
-                class="w-12 h-12 rounded-xl bg-gradient-to-br from-brand-blue to-brand-purple flex items-center justify-center mb-6 group-hover:scale-110 transition-transform"
+                class="w-11 h-11 rounded-xl bg-[#6366F1]/10 text-[#6366F1] dark:text-[#818CF8] flex items-center justify-center mb-6"
               >
                 <svg
-                  class="w-6 h-6 text-white"
+                  class="w-6 h-6"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
+                  aria-hidden="true"
                 >
                   <path
                     stroke-linecap="round"
@@ -384,25 +225,26 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
               <h3 class="text-xl font-semibold text-primary-900 dark:text-white mb-3">
                 Natural AI Quality
               </h3>
-              <p class="text-primary-500 dark:text-primary-400 text-sm leading-relaxed">
-                Industry-leading emotional depth, lifelike intonations, and realism for your scripts
-                powered by ElevenLabs integration.
+              <p class="text-primary-600 dark:text-primary-300 text-sm leading-relaxed">
+                Expressive intonation and realistic vocal delivery for scripts powered by ElevenLabs
+                integration.
               </p>
             </div>
 
             <!-- Row 2: Important platform features -->
             <!-- Feature 4: Neural Engine -->
             <div
-              class="group p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:shadow-lg hover:border-emerald-500/30 hover:shadow-emerald-500/5 transition-all"
+              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:border-primary-300 dark:hover:border-primary-600 transition-colors"
             >
               <div
-                class="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-400 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform"
+                class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-6"
               >
                 <svg
-                  class="w-6 h-6 text-white"
+                  class="w-6 h-6"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
+                  aria-hidden="true"
                 >
                   <path
                     stroke-linecap="round"
@@ -415,24 +257,25 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
               <h3 class="text-xl font-semibold text-primary-900 dark:text-white mb-3">
                 High-Speed Neural Engine
               </h3>
-              <p class="text-primary-500 dark:text-primary-400 text-sm leading-relaxed">
-                Generate high-quality global voices in sub-seconds using our highly optimized,
-                low-latency AWS Polly neural pipeline.
+              <p class="text-primary-600 dark:text-primary-300 text-sm leading-relaxed">
+                Generate global voices reliably through a low-latency AWS Polly neural synthesis
+                pipeline.
               </p>
             </div>
 
             <!-- Feature 5: Developer API -->
             <div
-              class="group p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:shadow-lg hover:border-pink-500/30 hover:shadow-pink-500/5 transition-all"
+              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:border-primary-300 dark:hover:border-primary-600 transition-colors"
             >
               <div
-                class="w-12 h-12 rounded-xl bg-gradient-to-br from-pink-500 to-rose-400 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform"
+                class="w-11 h-11 rounded-xl bg-[#6366F1]/10 text-[#6366F1] dark:text-[#818CF8] flex items-center justify-center mb-6"
               >
                 <svg
-                  class="w-6 h-6 text-white"
+                  class="w-6 h-6"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
+                  aria-hidden="true"
                 >
                   <path
                     stroke-linecap="round"
@@ -445,24 +288,25 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
               <h3 class="text-xl font-semibold text-primary-900 dark:text-white mb-3">
                 Developer API Access
               </h3>
-              <p class="text-primary-500 dark:text-primary-400 text-sm leading-relaxed">
-                Integrate SpeakIT's high-speed voice generation and transcription features directly
-                into your software and automations.
+              <p class="text-primary-600 dark:text-primary-300 text-sm leading-relaxed">
+                Integrate SpeakIT voice generation and transcription workflows directly into custom
+                software and automations.
               </p>
             </div>
 
             <!-- Feature 6: Customization Studio -->
             <div
-              class="group p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:shadow-lg hover:border-amber-500/30 hover:shadow-amber-500/5 transition-all"
+              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:border-primary-300 dark:hover:border-primary-600 transition-colors"
             >
               <div
-                class="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-yellow-400 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform"
+                class="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-6"
               >
                 <svg
-                  class="w-6 h-6 text-white"
+                  class="w-6 h-6"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
+                  aria-hidden="true"
                 >
                   <path
                     stroke-linecap="round"
@@ -475,34 +319,36 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
               <h3 class="text-xl font-semibold text-primary-900 dark:text-white mb-3">
                 Audio Customization
               </h3>
-              <p class="text-primary-500 dark:text-primary-400 text-sm leading-relaxed">
-                Fine-tune pitch, velocity, speed, and pronunciation rules to perfect your audio
-                output, exporting to studio-grade formats.
+              <p class="text-primary-600 dark:text-primary-300 text-sm leading-relaxed">
+                Adjust speech settings, preview audio before downloading, and export clean MP3
+                files from the studio.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Stats Section -->
-      <section class="py-10 sm:py-16 bg-brand-blue">
+      <!-- Platform Highlights Strip -->
+      <section class="py-10 sm:py-14 bg-[#6366F1]">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8">
             <div class="text-center">
-              <div class="text-2xl sm:text-4xl font-bold text-white mb-2">300+</div>
-              <div class="text-xs sm:text-sm text-white/70">Premium Voices</div>
+              <div class="text-xl sm:text-3xl font-bold text-white mb-1">3 Engines</div>
+              <div class="text-xs sm:text-sm text-white/85">Polly, Sarvam &amp; ElevenLabs</div>
             </div>
             <div class="text-center">
-              <div class="text-2xl sm:text-4xl font-bold text-white mb-2">30+</div>
-              <div class="text-xs sm:text-sm text-white/70">Languages</div>
+              <div class="text-xl sm:text-3xl font-bold text-white mb-1">500 MB</div>
+              <div class="text-xs sm:text-sm text-white/85">Max Audio Upload Size</div>
             </div>
             <div class="text-center">
-              <div class="text-2xl sm:text-4xl font-bold text-white mb-2">50K+</div>
-              <div class="text-xs sm:text-sm text-white/70">Active Users</div>
+              <div class="text-xl sm:text-3xl font-bold text-white mb-1">
+                Up to {{ enterpriseChars() }}
+              </div>
+              <div class="text-xs sm:text-sm text-white/85">Characters Per Request</div>
             </div>
             <div class="text-center">
-              <div class="text-2xl sm:text-4xl font-bold text-white mb-2">4.9</div>
-              <div class="text-xs sm:text-sm text-white/70">User Rating</div>
+              <div class="text-xl sm:text-3xl font-bold text-white mb-1">MP3 Export</div>
+              <div class="text-xs sm:text-sm text-white/85">Included Across All Plans</div>
             </div>
           </div>
         </div>
@@ -527,9 +373,9 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
           >
             <!-- Free Plan -->
             <div
-              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 flex flex-col transition-all"
+              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 flex flex-col"
             >
-              <div class="text-sm font-medium text-primary-500 mb-2">Basic</div>
+              <div class="text-sm font-medium text-primary-600 dark:text-primary-300 mb-2">Basic</div>
               <div class="flex items-baseline gap-1 mb-6">
                 <span class="text-4xl font-bold text-primary-900 dark:text-white">Free</span>
               </div>
@@ -537,10 +383,11 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
                 @for (feature of freeFeatures(); track feature) {
                   <li class="flex items-center gap-3 text-primary-600 dark:text-primary-300">
                     <svg
-                      class="w-5 h-5 text-accent-500"
+                      class="w-5 h-5 text-accent-500 shrink-0"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
+                      aria-hidden="true"
                     >
                       <path
                         stroke-linecap="round"
@@ -558,10 +405,10 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
                 [disabled]="authService.currentPlanType() === 'FREE' && authService.isLoggedIn()"
                 [ngClass]="
                   authService.currentPlanType() === 'FREE' && authService.isLoggedIn()
-                    ? 'bg-primary-100 dark:bg-primary-800 text-primary-400 cursor-not-allowed opacity-50'
-                    : 'bg-primary-900 dark:bg-white text-white dark:text-primary-900 hover:opacity-90 active:scale-95'
+                    ? 'bg-primary-100 dark:bg-primary-800 text-primary-500 cursor-not-allowed'
+                    : 'bg-primary-900 dark:bg-white text-white dark:text-primary-900 hover:bg-primary-800 dark:hover:bg-primary-100'
                 "
-                class="block w-full py-3 text-center font-bold rounded-xl transition-all shadow-lg text-sm uppercase tracking-wider"
+                class="w-full min-h-[44px] py-3 text-center font-semibold rounded-xl transition-colors text-sm flex items-center justify-center"
               >
                 {{
                   authService.currentPlanType() === 'FREE' && authService.isLoggedIn()
@@ -575,23 +422,24 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
 
             <!-- PRO Plan -->
             <div
-              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 flex flex-col transition-all"
+              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 flex flex-col"
             >
-              <div class="text-sm font-medium text-orange-500 mb-2">PRO</div>
+              <div class="text-sm font-medium text-amber-700 dark:text-amber-400 mb-2">PRO</div>
               <div class="flex items-baseline gap-1 mb-6">
                 <span class="text-4xl font-bold text-primary-900 dark:text-white"
                   >₹{{ proPrice() }}</span
                 >
-                <span class="text-primary-400">/mo</span>
+                <span class="text-primary-500 dark:text-primary-400">/mo</span>
               </div>
               <ul class="space-y-4 mb-8 flex-grow text-left">
                 @for (feature of proFeatures(); track feature) {
                   <li class="flex items-center gap-3 text-primary-600 dark:text-primary-300">
                     <svg
-                      class="w-5 h-5 text-accent-500"
+                      class="w-5 h-5 text-accent-500 shrink-0"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
+                      aria-hidden="true"
                     >
                       <path
                         stroke-linecap="round"
@@ -609,10 +457,10 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
                 [disabled]="authService.currentPlanType() === 'PRO'"
                 [ngClass]="
                   authService.currentPlanType() === 'PRO'
-                    ? 'bg-primary-100 dark:bg-primary-800 text-primary-400 cursor-not-allowed opacity-50'
-                    : 'bg-brand-blue text-white hover:bg-blue-600 shadow-brand-blue/20 active:scale-95'
+                    ? 'bg-primary-100 dark:bg-primary-800 text-primary-500 cursor-not-allowed'
+                    : 'bg-[#6366F1] text-white hover:bg-[#4F46E5]'
                 "
-                class="block w-full py-3 text-center font-bold rounded-xl shadow-lg transition-all text-sm uppercase tracking-wider"
+                class="w-full min-h-[44px] py-3 text-center font-semibold rounded-xl shadow-sm transition-colors text-sm flex items-center justify-center"
               >
                 {{ authService.currentPlanType() === 'PRO' ? 'Current Plan' : 'Go PRO' }}
               </button>
@@ -620,28 +468,29 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
 
             <!-- Pro Plus Plan -->
             <div
-              class="relative p-8 rounded-2xl bg-white dark:bg-primary-900 border-2 border-brand-blue flex flex-col transform lg:scale-105 shadow-xl transition-all"
+              class="relative p-8 rounded-2xl bg-white dark:bg-primary-900 border-2 border-[#6366F1] flex flex-col shadow-sm"
             >
               <div
-                class="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1 bg-brand-blue text-white text-sm font-semibold rounded-full shadow-lg"
+                class="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 bg-[#6366F1] text-white text-xs font-semibold rounded-full shadow-sm"
               >
                 Recommended
               </div>
-              <div class="text-sm font-medium text-brand-blue mb-2">Pro Plus</div>
+              <div class="text-sm font-medium text-[#6366F1] dark:text-[#818CF8] mb-2">Pro Plus</div>
               <div class="flex items-baseline gap-1 mb-6">
                 <span class="text-4xl font-bold text-primary-900 dark:text-white"
                   >₹{{ proPlusPrice() }}</span
                 >
-                <span class="text-primary-400">/mo</span>
+                <span class="text-primary-500 dark:text-primary-400">/mo</span>
               </div>
               <ul class="space-y-4 mb-8 flex-grow text-left">
                 @for (feature of proPlusFeatures(); track feature) {
                   <li class="flex items-center gap-3 text-primary-600 dark:text-primary-300">
                     <svg
-                      class="w-5 h-5 text-accent-500"
+                      class="w-5 h-5 text-accent-500 shrink-0"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
+                      aria-hidden="true"
                     >
                       <path
                         stroke-linecap="round"
@@ -659,10 +508,10 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
                 [disabled]="authService.currentPlanType() === 'PRO_PLUS'"
                 [ngClass]="
                   authService.currentPlanType() === 'PRO_PLUS'
-                    ? 'bg-primary-100 dark:bg-primary-800 text-primary-400 cursor-not-allowed opacity-50'
-                    : 'bg-brand-blue text-white hover:bg-blue-600 shadow-brand-blue/20 active:scale-95'
+                    ? 'bg-primary-100 dark:bg-primary-800 text-primary-500 cursor-not-allowed'
+                    : 'bg-[#6366F1] text-white hover:bg-[#4F46E5]'
                 "
-                class="block w-full py-3 text-center font-bold rounded-xl shadow-lg transition-all text-sm uppercase tracking-wider"
+                class="w-full min-h-[44px] py-3 text-center font-semibold rounded-xl shadow-sm transition-colors text-sm flex items-center justify-center"
               >
                 {{ authService.currentPlanType() === 'PRO_PLUS' ? 'Current Plan' : 'Go Pro Plus' }}
               </button>
@@ -670,9 +519,9 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
 
             <!-- Enterprise Plan -->
             <div
-              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 flex flex-col transition-all"
+              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 flex flex-col"
             >
-              <div class="text-sm font-medium text-primary-500 mb-2">Enterprise</div>
+              <div class="text-sm font-medium text-primary-600 dark:text-primary-300 mb-2">Enterprise</div>
               <div class="flex items-baseline gap-1 mb-6">
                 <span class="text-4xl font-bold text-primary-900 dark:text-white">Custom</span>
               </div>
@@ -680,10 +529,11 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
                 @for (feature of enterpriseFeatures(); track feature) {
                   <li class="flex items-center gap-3 text-primary-600 dark:text-primary-300">
                     <svg
-                      class="w-5 h-5 text-accent-500"
+                      class="w-5 h-5 text-accent-500 shrink-0"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
+                      aria-hidden="true"
                     >
                       <path
                         stroke-linecap="round"
@@ -701,10 +551,10 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
                 [queryParams]="{ topic: 'enterprise' }"
                 [ngClass]="
                   authService.currentPlanType() === 'ENTERPRISE'
-                    ? 'bg-primary-100 dark:bg-primary-800 text-primary-400 cursor-not-allowed opacity-50 pointer-events-none'
-                    : 'bg-primary-900 dark:bg-white text-white dark:text-primary-900 hover:opacity-90 active:scale-95'
+                    ? 'bg-primary-100 dark:bg-primary-800 text-primary-500 cursor-not-allowed pointer-events-none'
+                    : 'bg-primary-900 dark:bg-white text-white dark:text-primary-900 hover:bg-primary-800 dark:hover:bg-primary-100'
                 "
-                class="block w-full py-3 text-center font-bold rounded-xl shadow-lg transition-all text-sm uppercase tracking-wider"
+                class="w-full min-h-[44px] py-3 text-center font-semibold rounded-xl transition-colors text-sm flex items-center justify-center"
               >
                 {{
                   authService.currentPlanType() === 'ENTERPRISE' ? 'Current Plan' : 'Contact Sales'

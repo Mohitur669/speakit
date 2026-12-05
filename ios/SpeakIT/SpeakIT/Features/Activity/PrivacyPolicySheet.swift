@@ -17,18 +17,18 @@ struct PrivacyPolicySheet: View {
                     // Header
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Privacy Policy")
-                            .font(.system(size: 26, weight: .bold))
+                            .font(.speakitTitleLarge)
                             .foregroundColor(Color.speakitTextPrimary)
                         
                         Text("Last updated: May 31, 2026")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.speakitCaption.weight(.medium))
                             .foregroundColor(Color.speakitTextSecondary)
                     }
                     .padding(.top, 8)
                     
                     // Introductory Note
                     Text("SpeakIT values your trust. This Privacy Policy explains how we collect, store, and process your personal data in accordance with the Digital Personal Data Protection Act, 2023 (DPDP Act) and the Information Technology Rules, 2011.")
-                        .font(.system(size: 14, weight: .regular))
+                        .font(.speakitSecondary)
                         .foregroundColor(Color.speakitTextSecondary)
                         .padding(14)
                         .background(Color.speakitBadgeBackground)
@@ -37,11 +37,11 @@ struct PrivacyPolicySheet: View {
                     // Section 1
                     VStack(alignment: .leading, spacing: 10) {
                         Text("1. Consent and Data Collection")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(.speakitHeadline)
                             .foregroundColor(Color.speakitTextPrimary)
                         
                         Text("By creating an account or using our service, you provide free, specific, informed, and unambiguous consent under Section 6 of the DPDP Act. We collect:")
-                            .font(.system(size: 14, weight: .regular))
+                            .font(.speakitSecondary)
                             .foregroundColor(Color.speakitTextSecondary)
                         
                         VStack(alignment: .leading, spacing: 8) {
@@ -79,22 +79,22 @@ struct PrivacyPolicySheet: View {
                     // Section 5 - Grievance Officer
                     VStack(alignment: .leading, spacing: 10) {
                         Text("5. Grievance Redressal Officer")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(.speakitHeadline)
                             .foregroundColor(Color.speakitTextPrimary)
                         
                         Text("As mandated by Rule 3(11) of the IT Rules, 2021, any privacy inquiries or grievances may be directed to:")
-                            .font(.system(size: 14, weight: .regular))
+                            .font(.speakitSecondary)
                             .foregroundColor(Color.speakitTextSecondary)
                         
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Name: Mohd Mohitur Rahaman")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.speakitSecondary.weight(.semibold))
                                 .foregroundColor(Color.speakitTextPrimary)
                             Text("Email: grievance@mohitur.com")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundColor(Color.speakitPrimary)
+                                .font(.speakitCaption.weight(.medium))
+                                .foregroundColor(Color.speakitAccentText)
                             Text("Jurisdiction: West Bengal, India")
-                                .font(.system(size: 13, weight: .regular))
+                                .font(.speakitCaption)
                                 .foregroundColor(Color.speakitTextSecondary)
                         }
                         .padding(12)
@@ -117,12 +117,12 @@ struct PrivacyPolicySheet: View {
             .navigationTitle("Privacy Policy")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         dismiss()
                     }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitHeadline)
+                    .foregroundColor(Color.speakitAccentText)
                 }
             }
         }
@@ -131,11 +131,11 @@ struct PrivacyPolicySheet: View {
     private func sectionCard(title: String, bodyText: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.system(size: 16, weight: .bold))
+                .font(.speakitHeadline)
                 .foregroundColor(Color.speakitTextPrimary)
             
             Text(bodyText)
-                .font(.system(size: 14, weight: .regular))
+                .font(.speakitSecondary)
                 .foregroundColor(Color.speakitTextSecondary)
                 .lineSpacing(4)
         }
@@ -151,17 +151,17 @@ struct PrivacyPolicySheet: View {
     
     private func bulletItem(title: String, detail: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Circle()
-                .fill(Color.speakitPrimary)
-                .frame(width: 6, height: 6)
-                .padding(.top, 6)
+            Text("•")
+                .font(.speakitSecondary.weight(.bold))
+                .foregroundColor(Color.speakitAccentText)
+                .accessibilityHidden(true)
             
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextPrimary)
                 Text(detail)
-                    .font(.system(size: 13, weight: .regular))
+                    .font(.speakitCaption)
                     .foregroundColor(Color.speakitTextSecondary)
             }
         }

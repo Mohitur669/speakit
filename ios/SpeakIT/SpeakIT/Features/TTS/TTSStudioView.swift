@@ -17,13 +17,16 @@ struct TTSStudioView: View {
     @Environment(AppState.self) private var appState
     
     @State private var selectedMode: TTSStudioMode = .text
-    @State private var inputText: String = "Good ideas can change the world when spoken with clarity."
-    @State private var selectedVoice: Voice = Voice.samples[0] // Defaults to "Aditi"
+    @State private var inputText: String = ""
+    @State private var selectedVoice: Voice = Voice.samples[0] // Defaults to "Joanna"
     @State private var showVoiceCatalog: Bool = false
     @State private var isSynthesizing: Bool = false
     @State private var showShareSheet: Bool = false
     @State private var synthesizedAudioURL: URL? = nil
+    @State private var audiobookAudioURL: URL? = nil
     @State private var errorMessage: String? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     /// Selected emotion style for ElevenLabs v4 direction tags.
     @State private var selectedVoiceStyle: String? = nil
@@ -44,54 +47,54 @@ struct TTSStudioView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 // Header Row
-                HStack(alignment: .center) {
-                    Text(selectedMode == .text ? "Translate" : "Audiobook")
-                        .font(.system(size: 30, weight: .bold))
-                        .foregroundColor(Color.speakitTextPrimary)
-                    
-                    Spacer()
-                    
-                    // Quota Badge
-                    let remaining = appState.currentUser?.remainingCharacters ?? 1450
-                    SpeakITQuotaBadge(text: "\(remaining.formatted()) left")
-                        .accessibilityIdentifier("tts.quota")
-                        .contentTransition(.numericText())
-                        .animation(.easeInOut(duration: 0.25), value: remaining)
-                }
-                .padding(.top, 8)
-                
-                // Segmented Mode Switch matching STTStudioView
-                HStack(spacing: 0) {
-                    ForEach(TTSStudioMode.allCases, id: \.self) { mode in
-                        let isSelected = selectedMode == mode
-                        Button(action: {
-                            HapticManager.shared.selection()
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                selectedMode = mode
+                Group {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(selectedMode == .text ? "Text to Speech" : "Audiobook")
+                                .font(.speakitTitleLarge)
+                                .foregroundColor(Color.speakitTextPrimary)
+                            
+                            if let user = appState.currentUser {
+                                let remaining = appState.effectiveRemainingCharacters(for: user)
+                                SpeakITQuotaBadge(text: "\(remaining.formatted()) left")
+                                    .accessibilityIdentifier("tts.quota")
+                                    .accessibilityLabel("\(remaining.formatted()) characters remaining")
+                                    .contentTransition(.numericText())
+                                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: remaining)
                             }
-                        }) {
-                            Text(mode.rawValue)
-                                .font(.system(size: 12, weight: isSelected ? .bold : .semibold))
-                                .foregroundColor(isSelected ? Color.speakitPrimary : Color.speakitTextSecondary)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 36)
-                                .background(isSelected ? Color.speakitCardSurface : Color.clear)
-                                .cornerRadius(18)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 18)
-                                        .stroke(isSelected ? Color.speakitBorder : Color.clear, lineWidth: 1)
-                                )
-                                .shadow(color: isSelected ? Color.black.opacity(0.06) : Color.clear, radius: 4, x: 0, y: 2)
+                        }
+                    } else {
+                        HStack(alignment: .center) {
+                            Text(selectedMode == .text ? "Text to Speech" : "Audiobook")
+                                .font(.speakitTitleLarge)
+                                .foregroundColor(Color.speakitTextPrimary)
+                            
+                            Spacer()
+                            
+                            // Quota Badge (only shown when user quota is loaded)
+                            if let user = appState.currentUser {
+                                let remaining = appState.effectiveRemainingCharacters(for: user)
+                                SpeakITQuotaBadge(text: "\(remaining.formatted()) left")
+                                    .accessibilityIdentifier("tts.quota")
+                                    .accessibilityLabel("\(remaining.formatted()) characters remaining")
+                                    .contentTransition(.numericText())
+                                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: remaining)
+                            }
                         }
                     }
                 }
-                .padding(2)
-                .background(Color.speakitCard)
-                .cornerRadius(20)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20)
-                        .stroke(Color.speakitBorder, lineWidth: 1)
-                )
+                .padding(.top, 8)
+                
+                // Native Segmented Mode Switch
+                Picker("Synthesis Mode", selection: $selectedMode) {
+                    ForEach(TTSStudioMode.allCases, id: \.self) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: selectedMode) { _, _ in
+                    HapticManager.shared.selection()
+                }
                 
                 // Voice Selector Card (Shared across both modes)
                 Button(action: {
@@ -99,34 +102,38 @@ struct TTSStudioView: View {
                     showVoiceCatalog = true
                 }) {
                     HStack(spacing: 12) {
-                        ZStack {
-                            Circle()
-                                .fill(Color.speakitBadgeBackground)
-                                .frame(width: 36, height: 36)
-                            
-                            Image(systemName: "waveform")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundColor(Color.speakitPrimary)
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            ZStack {
+                                Circle()
+                                    .fill(Color.speakitBadgeBackground)
+                                    .frame(width: 36, height: 36)
+                                
+                                Image(systemName: "waveform")
+                                    .font(.speakitBody.weight(.bold))
+                                    .foregroundColor(Color.speakitAccentText)
+                            }
+                            .accessibilityHidden(true)
                         }
                         
                         VStack(alignment: .leading, spacing: 2) {
                             Text(selectedVoice.name)
-                                .font(.system(size: 17, weight: .semibold))
+                                .font(.speakitHeadline)
                                 .foregroundColor(Color.speakitTextPrimary)
                             
                             Text(selectedVoice.subtitle)
-                                .font(.system(size: 12, weight: .regular))
+                                .font(.speakitCaption)
                                 .foregroundColor(Color.speakitTextSecondary)
                         }
                         
                         Spacer()
                         
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.speakitSecondary.weight(.semibold))
                             .foregroundColor(Color.speakitTextTertiary)
                     }
                     .padding(.horizontal, 16)
-                    .frame(height: 64)
+                    .padding(.vertical, 12)
+                    .frame(minHeight: 64)
                     .background(Color.speakitCardSurface)
                     .cornerRadius(SpeakITSpacing.cardRadius)
                     .overlay(
@@ -136,6 +143,8 @@ struct TTSStudioView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("tts.voiceSelector")
+                .accessibilityLabel("Selected voice: \(selectedVoice.name), \(selectedVoice.subtitle)")
+                .accessibilityHint("Opens voice catalog")
                 
                 // ElevenLabs v4 Emotion Style Chips — only visible when ElevenLabs voice is selected
                 if selectedVoice.engine.lowercased() == "elevenlabs" {
@@ -151,6 +160,15 @@ struct TTSStudioView: View {
             .padding(.horizontal, SpeakITSpacing.screenMargin)
         }
         .background(Color.speakitScreenBackground.ignoresSafeArea())
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+            }
+        }
         .sheet(isPresented: $showVoiceCatalog) {
             VoiceCatalogSheet(selectedVoice: $selectedVoice)
         }
@@ -182,22 +200,25 @@ struct TTSStudioView: View {
                 ZStack(alignment: .topLeading) {
                     if inputText.isEmpty {
                         Text("Enter or paste text here to synthesize…")
-                            .font(.system(size: 16))
+                            .font(.speakitBody)
                             .foregroundColor(Color.speakitTextTertiary)
                             .padding(.horizontal, 4)
                             .padding(.vertical, 8)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
                     }
                     
                     TextEditor(text: $inputText)
-                        .font(.system(size: 16))
+                        .font(.speakitBody)
                         .foregroundColor(Color.speakitTextPrimary)
                         .scrollContentBackground(.hidden)
-                        .frame(minHeight: 160, maxHeight: 220)
+                        .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? 100 : 160, maxHeight: 240)
                         .accessibilityIdentifier("tts.textEditor")
+                        .accessibilityLabel("Text to synthesize")
                 }
                 
                 // Quick Action Row & Character Counter
-                HStack {
+                HStack(spacing: 12) {
                     Button(action: {
                         if let clipboard = UIPasteboard.general.string {
                             HapticManager.shared.light()
@@ -206,12 +227,14 @@ struct TTSStudioView: View {
                     }) {
                         HStack(spacing: 4) {
                             Image(systemName: "doc.on.clipboard")
-                                .font(.system(size: 12))
                             Text("Paste")
-                                .font(.system(size: 12, weight: .medium))
                         }
+                        .font(.speakitCaption.weight(.medium))
                         .foregroundColor(Color.speakitTextSecondary)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
                     }
+                    .accessibilityLabel("Paste text from clipboard")
                     
                     if !inputText.isEmpty {
                         Button(action: {
@@ -220,22 +243,23 @@ struct TTSStudioView: View {
                         }) {
                             HStack(spacing: 4) {
                                 Image(systemName: "xmark.circle")
-                                    .font(.system(size: 12))
                                 Text("Clear")
-                                    .font(.system(size: 12, weight: .medium))
                             }
+                            .font(.speakitCaption.weight(.medium))
                             .foregroundColor(Color.speakitTextTertiary)
+                            .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                            .contentShape(Rectangle())
                         }
-                        .padding(.leading, 8)
+                        .accessibilityLabel("Clear text")
                     }
                     
                     Spacer()
                     
-                    let currentPlan = appState.currentUser?.planType ?? .free
+                    let currentPlan = appState.currentUser?.effectivePlanType ?? .free
                     let maxChars = appState.getMaxCharacters(for: currentPlan)
                     Text("\(inputText.count) / \(maxChars)")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(inputText.count > maxChars ? Color.speakitDestructive : Color.speakitPrimary)
+                        .font(.speakitCaption.weight(.semibold).monospacedDigit())
+                        .foregroundColor(inputText.count > maxChars ? Color.speakitDestructive : Color.speakitAccentText)
                 }
             }
             .padding(16)
@@ -246,7 +270,7 @@ struct TTSStudioView: View {
                     .stroke(Color.speakitBorder, lineWidth: 1)
             )
             
-            let currentPlan = appState.currentUser?.planType ?? .free
+            let currentPlan = appState.currentUser?.effectivePlanType ?? .free
             let maxChars = appState.getMaxCharacters(for: currentPlan)
             let isVoiceLocked = currentPlan < selectedVoice.requiresPlan
             let isCharLimitExceeded = inputText.count > maxChars
@@ -260,7 +284,7 @@ struct TTSStudioView: View {
             }
             
             // Generate Speech CTA
-            let canGenerate = !inputText.trimmingCharacters(in: .whitespaces).isEmpty && !isVoiceLocked && !isCharLimitExceeded
+            let canGenerate = !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isVoiceLocked && !isCharLimitExceeded
             let buttonTitle: String = {
                 if isVoiceLocked {
                     return "Locked — \(selectedVoice.requiresPlan.displayName) Required"
@@ -297,7 +321,7 @@ struct TTSStudioView: View {
                 .accessibilityIdentifier("tts.audioPlayer")
                 .padding(.top, 4)
                 .padding(.bottom, 24)
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
             }
         }
     }
@@ -312,10 +336,10 @@ struct TTSStudioView: View {
                         .progressViewStyle(CircularProgressViewStyle(tint: Color.speakitPrimary))
                         .scaleEffect(1.2)
                     Text("Analyzing PDF & extracting text…")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.speakitSecondary.weight(.semibold))
                         .foregroundColor(Color.speakitTextPrimary)
                     Text("Validating pages, word count, and structure")
-                        .font(.system(size: 12))
+                        .font(.speakitCaption)
                         .foregroundColor(Color.speakitTextSecondary)
                 }
                 .frame(maxWidth: .infinity)
@@ -332,22 +356,23 @@ struct TTSStudioView: View {
                     HStack(spacing: 14) {
                         ZStack {
                             Circle()
-                                .fill(Color.red.opacity(0.12))
+                                .fill(Color.speakitDestructive.opacity(0.12))
                                 .frame(width: 44, height: 44)
                             Image(systemName: "doc.text.fill")
-                                .font(.system(size: 20, weight: .bold))
-                                .foregroundColor(.red)
+                                .font(.speakitHeadline)
+                                .foregroundColor(Color.speakitDestructive)
                         }
+                        .accessibilityHidden(true)
                         
                         VStack(alignment: .leading, spacing: 2) {
                             Text(doc.fileName)
-                                .font(.system(size: 16, weight: .bold))
+                                .font(.speakitBody.weight(.bold))
                                 .foregroundColor(Color.speakitTextPrimary)
                                 .lineLimit(1)
                             
                             let mb = Double(doc.fileSizeBytes) / 1024.0 / 1024.0
                             Text(String(format: "%.1f MB • Ready for synthesis", mb))
-                                .font(.system(size: 12))
+                                .font(.speakitCaption)
                                 .foregroundColor(Color.speakitTextSecondary)
                         }
                         
@@ -357,8 +382,10 @@ struct TTSStudioView: View {
                             clearDocument()
                         }) {
                             Text("Change")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(Color.speakitPrimary)
+                                .font(.speakitSecondary.weight(.semibold))
+                                .foregroundColor(Color.speakitAccentText)
+                                .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                                .contentShape(Rectangle())
                         }
                     }
                     
@@ -385,40 +412,23 @@ struct TTSStudioView: View {
                     VStack(spacing: 14) {
                         ZStack {
                             Circle()
-                                .fill(Color.speakitPrimary.opacity(0.1))
+                                .fill(Color.speakitBadgeBackground)
                                 .frame(width: 56, height: 56)
                             Image(systemName: "doc.badge.plus")
-                                .font(.system(size: 26, weight: .semibold))
-                                .foregroundColor(Color.speakitPrimary)
+                                .font(.speakitTitleSection)
+                                .foregroundColor(Color.speakitAccentText)
                         }
+                        .accessibilityHidden(true)
                         
                         VStack(spacing: 4) {
                             Text("Select PDF Document")
-                                .font(.system(size: 16, weight: .bold))
+                                .font(.speakitHeadline)
                                 .foregroundColor(Color.speakitTextPrimary)
-                            Text("Synthesize full audiobooks from long PDFs without timeouts")
-                                .font(.system(size: 12))
+                            Text("Synthesize audiobooks from PDF documents in the background")
+                                .font(.speakitCaption)
                                 .foregroundColor(Color.speakitTextSecondary)
                                 .multilineTextAlignment(.center)
                                 .padding(.horizontal, 16)
-                        }
-                        
-                        HStack(spacing: 6) {
-                            Text("PDF Only")
-                                .font(.system(size: 11, weight: .bold))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(Color.speakitBadgeBackground)
-                                .foregroundColor(Color.speakitPrimary)
-                                .cornerRadius(6)
-                            
-                            Text("10,000+ Words")
-                                .font(.system(size: 11, weight: .bold))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(Color.speakitBadgeBackground)
-                                .foregroundColor(Color.speakitPrimary)
-                                .cornerRadius(6)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -431,26 +441,22 @@ struct TTSStudioView: View {
                     )
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Select PDF Document")
             }
             
             // Background Synthesis Progress Card
             if let job = activeJob, job.isProcessing {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(Color.speakitPrimary)
-                                .frame(width: 8, height: 8)
-                            Text("Synthesizing Audiobook…")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(Color.speakitPrimary)
-                        }
+                        Text("Synthesizing Audiobook…")
+                            .font(.speakitSecondary.weight(.bold))
+                            .foregroundColor(Color.speakitAccentText)
                         
                         Spacer()
                         
                         Text("\(job.progressPercent)%")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundColor(Color.speakitPrimary)
+                            .font(.speakitSecondary.weight(.bold).monospacedDigit())
+                            .foregroundColor(Color.speakitAccentText)
                     }
                     
                     ProgressView(value: Double(job.progressPercent), total: 100.0)
@@ -458,11 +464,11 @@ struct TTSStudioView: View {
                     
                     HStack {
                         Text("Chunk \(job.completedChunks) of \(job.totalChunks)")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.speakitCaption.weight(.medium).monospacedDigit())
                             .foregroundColor(Color.speakitTextSecondary)
                         Spacer()
-                        Text("Runs in background safely")
-                            .font(.system(size: 11))
+                        Text("Runs in background")
+                            .font(.speakitCaptionSmall)
                             .foregroundColor(Color.speakitTextTertiary)
                     }
                 }
@@ -476,13 +482,13 @@ struct TTSStudioView: View {
             }
             
             // Completed Audiobook Player & Export Action
-            if let job = activeJob, job.isComplete, let audioUrlString = job.audioUrl, let url = URL(string: audioUrlString) {
+            if let job = activeJob, job.isComplete, let audioUrlString = job.audioUrl, URL(string: audioUrlString) != nil {
                 VStack(spacing: 12) {
                     HStack {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundColor(Color.speakitSuccess)
                         Text("Audiobook Ready")
-                            .font(.system(size: 15, weight: .bold))
+                            .font(.speakitHeadline)
                             .foregroundColor(Color.speakitTextPrimary)
                         Spacer()
                     }
@@ -498,8 +504,10 @@ struct TTSStudioView: View {
                         clearDocument()
                     }) {
                         Text("Synthesize Another Document")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.speakitSecondary.weight(.semibold))
                             .foregroundColor(Color.speakitTextSecondary)
+                            .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                            .contentShape(Rectangle())
                     }
                     .padding(.top, 4)
                 }
@@ -530,11 +538,10 @@ struct TTSStudioView: View {
     private func statPill(title: String, value: String) -> some View {
         VStack(spacing: 3) {
             Text(title)
-                .font(.system(size: 10, weight: .medium))
+                .font(.speakitCaptionSmall.weight(.medium))
                 .foregroundColor(Color.speakitTextTertiary)
-                .textCase(.uppercase)
             Text(value)
-                .font(.system(size: 14, weight: .bold))
+                .font(.speakitSecondary.weight(.bold).monospacedDigit())
                 .foregroundColor(Color.speakitTextPrimary)
         }
         .frame(maxWidth: .infinity)
@@ -549,19 +556,20 @@ struct TTSStudioView: View {
             HStack(spacing: 12) {
                 ZStack {
                     Circle()
-                        .fill(Color.speakitPrimary.opacity(0.12))
+                        .fill(Color.speakitBadgeBackground)
                         .frame(width: 40, height: 40)
                     Image(systemName: "lock.fill")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(Color.speakitPrimary)
+                        .font(.speakitBody.weight(.bold))
+                        .foregroundColor(Color.speakitAccentText)
                 }
+                .accessibilityHidden(true)
                 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(selectedVoice.name) requires \(selectedVoice.requiresPlan.displayName)")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.speakitSecondary.weight(.bold))
                         .foregroundColor(Color.speakitTextPrimary)
-                    Text("Standard voices are available in Free. Upgrade to unlock \(selectedVoice.engineDisplayName) AI voices.")
-                        .font(.system(size: 12))
+                    Text("Standard voices are included in Free. Upgrade to unlock \(selectedVoice.engineDisplayName) voices.")
+                        .font(.speakitCaption)
                         .foregroundColor(Color.speakitTextSecondary)
                 }
             }
@@ -571,14 +579,13 @@ struct TTSStudioView: View {
                 appState.showPaywallSheet = true
             }) {
                 HStack {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 13, weight: .bold))
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.speakitSecondary.weight(.bold))
                     Text("Upgrade to \(selectedVoice.requiresPlan.displayName)")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.speakitSecondary.weight(.bold))
                 }
                 .foregroundColor(.white)
-                .frame(maxWidth: .infinity)
-                .frame(height: 40)
+                .frame(maxWidth: .infinity, minHeight: SpeakITSpacing.minTouchTarget)
                 .background(Color.speakitPrimary)
                 .cornerRadius(10)
             }
@@ -599,17 +606,18 @@ struct TTSStudioView: View {
                     Circle()
                         .fill(Color.speakitWarning.opacity(0.12))
                         .frame(width: 40, height: 40)
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 16, weight: .bold))
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.speakitBody.weight(.bold))
                         .foregroundColor(Color.speakitWarning)
                 }
+                .accessibilityHidden(true)
                 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Character limit exceeded (\(inputText.count)/\(maxChars))")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.speakitSecondary.weight(.bold))
                         .foregroundColor(Color.speakitTextPrimary)
-                    Text("\(currentPlan.displayName) allows up to \(maxChars) characters per request. Upgrade for up to 2,000 characters.")
-                        .font(.system(size: 12))
+                    Text("\(currentPlan.displayName) allows up to \(maxChars) characters per request. Upgrade for up to \(appState.formattedMaxCharacters(for: .enterprise)) characters.")
+                        .font(.speakitCaption)
                         .foregroundColor(Color.speakitTextSecondary)
                 }
             }
@@ -620,13 +628,12 @@ struct TTSStudioView: View {
             }) {
                 HStack {
                     Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.speakitSecondary.weight(.bold))
                     Text("Upgrade Plan for Higher Limits")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.speakitSecondary.weight(.bold))
                 }
                 .foregroundColor(.white)
-                .frame(maxWidth: .infinity)
-                .frame(height: 40)
+                .frame(maxWidth: .infinity, minHeight: SpeakITSpacing.minTouchTarget)
                 .background(Color.speakitPrimary)
                 .cornerRadius(10)
             }
@@ -755,6 +762,7 @@ struct TTSStudioView: View {
                         self.activeJob = updatedJob
                         if updatedJob.isComplete {
                             self.isSynthesizingJob = false
+                            self.persistedJobId = ""
                             
                             // Update character usage immediately in the top bar and sync with backend
                             let chars = updatedJob.totalCharacters ?? self.documentAnalysis?.characterCount ?? 0
@@ -772,6 +780,7 @@ struct TTSStudioView: View {
                             HapticManager.shared.success()
                         } else if updatedJob.isFailed {
                             self.isSynthesizingJob = false
+                            self.persistedJobId = ""
                             self.errorMessage = updatedJob.errorMessage ?? "Audiobook synthesis failed."
                             HapticManager.shared.error()
                         }
@@ -818,19 +827,20 @@ struct TTSStudioView: View {
             autoPlay: autoPlay
         )
         
-        // Cache to local temporary file for instant scrubber seeking and native file export
+        // Cache to local temporary file via streaming download for scrubber seeking and export
         if url.scheme == "http" || url.scheme == "https" {
             Task.detached(priority: .userInitiated) {
                 do {
                     var request = URLRequest(url: url)
                     request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)", forHTTPHeaderField: "User-Agent")
-                    let (data, response) = try await URLSession.shared.data(for: request)
+                    let (tempDownloadURL, response) = try await URLSession.shared.download(for: request)
                     if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 {
                         let localURL = FileManager.default.temporaryDirectory
                             .appendingPathComponent("audiobook_\(abs(url.absoluteString.hashValue)).mp3")
-                        try data.write(to: localURL, options: .atomic)
+                        try? FileManager.default.removeItem(at: localURL)
+                        try FileManager.default.moveItem(at: tempDownloadURL, to: localURL)
                         await MainActor.run {
-                            self.synthesizedAudioURL = localURL
+                            self.audiobookAudioURL = localURL
                         }
                     }
                 } catch {
@@ -845,6 +855,7 @@ struct TTSStudioView: View {
         pollingTask = nil
         documentAnalysis = nil
         activeJob = nil
+        audiobookAudioURL = nil
         isSynthesizingJob = false
         persistedJobId = ""
     }
@@ -860,7 +871,11 @@ struct TTSStudioView: View {
             ("Cheerful", "sun.max.fill", "cheerful")
         ]
         
-        return ScrollView(.horizontal, showsIndicators: false) {
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Voice Style")
+                .font(.speakitCaption.weight(.semibold))
+                .foregroundColor(Color.speakitTextSecondary)
+            ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(emotions, id: \.label) { emotion in
                     let isSelected = selectedVoiceStyle == emotion.value
@@ -870,25 +885,27 @@ struct TTSStudioView: View {
                     }) {
                         HStack(spacing: 5) {
                             Image(systemName: emotion.icon)
-                                .font(.system(size: 11, weight: .bold))
+                                .font(.speakitCaptionSmall.weight(.bold))
                             Text(emotion.label)
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.speakitCaption.weight(.semibold))
                         }
                         .foregroundColor(isSelected ? .white : Color.speakitTextSecondary)
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
+                        .padding(.vertical, 8)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
                         .background(isSelected ? Color.speakitPrimary : Color.speakitCardSurface)
-                        .cornerRadius(20)
+                        .cornerRadius(22)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 20)
+                            RoundedRectangle(cornerRadius: 22)
                                 .stroke(isSelected ? Color.clear : Color.speakitBorder, lineWidth: 1)
                         )
-                        .animation(.easeInOut(duration: 0.15), value: isSelected)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isSelected)
                     }
                     .buttonStyle(.plain)
                 }
             }
             .padding(.vertical, 2)
+        }
         }
     }
     
@@ -941,7 +958,7 @@ struct TTSStudioView: View {
                 
                 await MainActor.run {
                     self.isSynthesizing = false
-                    withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.8)) {
                         self.synthesizedAudioURL = audioURL
                     }
                     // Deduct credit immediately at the top bar
@@ -957,8 +974,8 @@ struct TTSStudioView: View {
             } catch {
                 await MainActor.run {
                     self.isSynthesizing = false
-                    if case APIError.networkError = error {
-                        // In offline or simulator testing, simulate playback of bundle sound or test audio
+                    if case APIError.networkError = error,
+                       ProcessInfo.processInfo.arguments.contains("-mockAuth") {
                         self.simulatePlayback()
                     } else if case APIError.forbidden = error {
                         self.errorMessage = "This voice engine requires an upgraded plan."
@@ -978,7 +995,7 @@ struct TTSStudioView: View {
         let fallbackURL = tempDir.appendingPathComponent("sample_preview.mp3")
         try? Data(repeating: 0, count: 1024).write(to: fallbackURL)
         self.appState.recordCharacterUsage(inputText.count)
-        withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
+        withAnimation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.8)) {
             self.synthesizedAudioURL = fallbackURL
         }
         self.playerManager.load(

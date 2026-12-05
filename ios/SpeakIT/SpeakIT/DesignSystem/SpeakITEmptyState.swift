@@ -22,16 +22,18 @@ struct SpeakITEmptyState: View {
                     .frame(width: 64, height: 64)
                 
                 Image(systemName: icon)
-                    .font(.system(size: 28))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitTitleLarge)
+                    .foregroundColor(Color.speakitAccentText)
             }
+            .accessibilityHidden(true)
             
             Text(title)
-                .font(.system(size: 18, weight: .bold))
+                .font(.speakitHeadline)
                 .foregroundColor(Color.speakitTextPrimary)
+                .multilineTextAlignment(.center)
             
             Text(description)
-                .font(.system(size: 14, weight: .regular))
+                .font(.speakitSecondary)
                 .foregroundColor(Color.speakitTextSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
@@ -39,10 +41,10 @@ struct SpeakITEmptyState: View {
             if let buttonTitle = buttonTitle, let action = action {
                 Button(action: action) {
                     Text(buttonTitle)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Color.speakitPrimary)
+                        .font(.speakitSecondary.weight(.semibold))
+                        .foregroundColor(Color.speakitAccentText)
                         .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
                         .background(Color.speakitBadgeBackground)
                         .clipShape(Capsule())
                 }

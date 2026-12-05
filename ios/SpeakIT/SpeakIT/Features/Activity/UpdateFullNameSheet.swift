@@ -27,16 +27,16 @@ struct UpdateFullNameSheet: View {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Display Name")
-                            .font(.system(size: 17, weight: .bold))
+                            .font(.speakitHeadline)
                             .foregroundColor(Color.speakitTextPrimary)
                         Text("This name will be shown on your profile and synthesis history.")
-                            .font(.system(size: 13))
+                            .font(.speakitCaption)
                             .foregroundColor(Color.speakitTextSecondary)
                     }
                     
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Full Name *")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.speakitCaption.weight(.semibold))
                             .foregroundColor(Color.speakitTextSecondary)
                         
                         SpeakITTextField(

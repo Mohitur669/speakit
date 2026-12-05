@@ -5,8 +5,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,15 +27,18 @@ public interface OtpVerificationRepository extends JpaRepository<OtpVerification
     int invalidateExistingOtps(@Param("email") String email, @Param("purpose") String purpose);
 
     @Modifying
-    @Query("DELETE FROM OtpVerification o WHERE o.expiresAt < :now")
-    int pruneExpiredOtps(@Param("now") LocalDateTime now);
+    @Query("UPDATE OtpVerification o SET o.effectiveEndDate = :deletedAt WHERE o.expiresAt < :now AND o.effectiveEndDate IS NULL")
+    int softDeleteExpiredOtps(@Param("now") LocalDateTime now, @Param("deletedAt") OffsetDateTime deletedAt);
 
     @Modifying
-    @Query("DELETE FROM OtpVerification o WHERE o.user.id IN (SELECT u.id FROM User u WHERE u.emailVerified = false AND u.createdAt < :cutoff)")
-    int deleteOtpsForUnverifiedUsersOlderThan(@Param("cutoff") LocalDateTime cutoff);
+    @Query("UPDATE OtpVerification o SET o.effectiveEndDate = :deletedAt WHERE o.user.id IN (SELECT u.id FROM User u WHERE u.emailVerified = false AND u.createdAt < :cutoff) AND o.effectiveEndDate IS NULL")
+    int softDeleteOtpsForUnverifiedUsersOlderThan(@Param("cutoff") LocalDateTime cutoff, @Param("deletedAt") OffsetDateTime deletedAt);
+
+    @Query(value = "SELECT * FROM speakit_user.t_otp_verifications WHERE user_id = :userId ORDER BY created_at DESC", nativeQuery = true)
+    List<OtpVerification> findAllIncludingDeletedByUserId(@Param("userId") Long userId);
 
     @Modifying
-    @org.springframework.transaction.annotation.Transactional
-    @Query("DELETE FROM OtpVerification o WHERE o.user.id = :userId OR LOWER(TRIM(o.email)) = LOWER(TRIM(:email))")
-    int deleteAllByUserIdOrEmail(@Param("userId") Long userId, @Param("email") String email);
+    @Transactional
+    @Query(value = "DELETE FROM speakit_user.t_otp_verifications WHERE user_id = :userId OR LOWER(TRIM(email)) = LOWER(TRIM(:email))", nativeQuery = true)
+    int hardDeleteAllByUserIdOrEmail(@Param("userId") Long userId, @Param("email") String email);
 }

@@ -12,7 +12,7 @@ import { ToastService } from '../../../core/services/toast.service';
   imports: [CommonModule],
   template: `
     @if (toastService.toastState().visible) {
-      <div class="fixed bottom-6 right-6 z-[9999] animate-slide-up">
+      <div role="status" aria-live="polite" class="fixed bottom-6 right-6 z-[9999] motion-safe:animate-slide-up">
         <div
           [ngClass]="{
             'flex items-center gap-3 px-5 py-4 rounded-xl shadow-elevated border font-medium text-sm': true,

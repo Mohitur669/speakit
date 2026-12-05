@@ -27,29 +27,29 @@ struct SignUpView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Create Account")
-                    .font(.system(size: 30, weight: .bold))
+                    .font(.speakitTitleLarge)
                     .foregroundColor(Color.speakitTextPrimary)
                     .padding(.top, 16)
                 
-                Text("Start converting text to lifelike speech.")
-                    .font(.system(size: 15, weight: .regular))
+                Text("Start converting text to speech and transcribing audio.")
+                    .font(.speakitSecondary)
                     .foregroundColor(Color.speakitTextSecondary)
                     .padding(.top, 6)
                     .padding(.bottom, 24)
                 
                 VStack(spacing: 14) {
-                    SpeakITTextField(placeholder: "Full Name", text: $fullName, icon: "person.crop.circle")
+                    SpeakITTextField(placeholder: "Full Name", text: $fullName, icon: "person.crop.circle", autoCapitalization: .words, textContentType: .name)
                     SpeakITTextField(
-                        placeholder: "Username",
+                        placeholder: "Username (3+ characters)",
                         text: $username,
                         icon: "at",
                         autoCapitalization: .never,
                         textContentType: isSubmitting ? .username : nil
                     )
-                    SpeakITTextField(placeholder: "Email Address", text: $email, icon: "envelope.fill", keyboardType: .emailAddress, autoCapitalization: .never)
-                    SpeakITTextField(placeholder: "Phone Number (Optional)", text: $phoneNumber, icon: "phone", keyboardType: .numberPad)
+                    SpeakITTextField(placeholder: "Email Address", text: $email, icon: "envelope.fill", keyboardType: .emailAddress, autoCapitalization: .never, textContentType: .emailAddress)
+                    SpeakITTextField(placeholder: "Phone Number (Optional)", text: $phoneNumber, icon: "phone", keyboardType: .phonePad, textContentType: .telephoneNumber)
                     SpeakITTextField(
-                        placeholder: "Password",
+                        placeholder: "Password (8+ characters)",
                         text: $password,
                         icon: "lock.fill",
                         isSecure: true,
@@ -64,6 +64,13 @@ struct SignUpView: View {
                     )
                 }
                 
+                if let hint = validationHint {
+                    Text(hint)
+                        .font(.speakitCaption)
+                        .foregroundColor(Color.speakitTextSecondary)
+                        .padding(.top, 12)
+                }
+                
                 SpeakITButton(
                     title: "Create Account",
                     style: .primary,
@@ -72,7 +79,7 @@ struct SignUpView: View {
                 ) {
                     performSignUp()
                 }
-                .padding(.top, 24)
+                .padding(.top, 16)
                 
                 HStack {
                     Spacer()
@@ -85,17 +92,29 @@ struct SignUpView: View {
                                 .foregroundColor(Color.speakitTextSecondary)
                             Text("Sign In")
                                 .fontWeight(.semibold)
-                                .foregroundColor(Color.speakitPrimary)
+                                .foregroundColor(Color.speakitAccentText)
                         }
-                        .font(.system(size: 14))
+                        .font(.speakitSecondary)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
                     }
                     Spacer()
                 }
-                .padding(.top, 24)
+                .padding(.top, 16)
+                .padding(.bottom, 24)
             }
             .padding(.horizontal, SpeakITSpacing.screenMargin)
         }
         .background(Color.speakitScreenBackground.ignoresSafeArea())
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+            }
+        }
         .speakITToast(message: $errorMessage, style: .error, bottomPadding: 20)
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: username) { _, newValue in
@@ -110,7 +129,7 @@ struct SignUpView: View {
         }
         .onChange(of: phoneNumber) { _, newValue in
             let digits = newValue.filter { $0.isNumber }
-            let truncated = String(digits.prefix(10))
+            let truncated = String(digits.prefix(15))
             if phoneNumber != truncated {
                 phoneNumber = truncated
             }
@@ -132,13 +151,29 @@ struct SignUpView: View {
         }
     }
     
+    private var validationHint: String? {
+        if !username.isEmpty && username.count < 3 {
+            return "Username must be at least 3 characters."
+        }
+        if !phoneNumber.isEmpty && !(7...15).contains(phoneNumber.count) {
+            return "Phone number must be 7 to 15 digits."
+        }
+        if !password.isEmpty && password.count < 8 {
+            return "Password must be at least 8 characters."
+        }
+        if !confirmPassword.isEmpty && password != confirmPassword {
+            return "Passwords do not match."
+        }
+        return nil
+    }
+    
     private var isFormValid: Bool {
         !fullName.trimmingCharacters(in: .whitespaces).isEmpty &&
         username.count >= 3 &&
         !email.trimmingCharacters(in: .whitespaces).isEmpty &&
         password.count >= 8 &&
         password == confirmPassword &&
-        (phoneNumber.isEmpty || phoneNumber.count == 10)
+        (phoneNumber.isEmpty || (7...15).contains(phoneNumber.count))
     }
     
     private func performSignUp() {
@@ -171,6 +206,10 @@ struct SignUpView: View {
                     let phoneNumber: String?
                     let role: String?
                     let planType: String?
+                    let subscriptionStatus: String?
+                    let planExpiry: String?
+                    let characterLimit: Int?
+                    let charactersUsed: Int?
                 }
                 
                 let reqBody = try JSONEncoder().encode(RegisterRequest(
@@ -188,12 +227,17 @@ struct SignUpView: View {
                     HapticManager.shared.success()
                     if let token = response.token {
                         let resolvedPlan = PlanType(rawValue: (response.planType ?? "FREE").uppercased()) ?? .free
+                        let resolvedExpiry = response.planExpiry.flatMap { User.parseDate($0) }
                         let user = User(
                             username: response.username ?? normalizedUsername,
                             email: response.email ?? normalizedEmail,
                             fullName: fullName.isEmpty ? nil : fullName,
                             role: response.role ?? "ROLE_USER",
                             planType: resolvedPlan,
+                            subscriptionStatus: response.subscriptionStatus ?? "ACTIVE",
+                            planExpiry: resolvedExpiry,
+                            characterLimit: response.characterLimit,
+                            charactersUsed: response.charactersUsed ?? 0,
                             phoneNumber: response.phoneNumber ?? (cleanPhone.isEmpty ? nil : cleanPhone)
                         )
                         self.appState.login(token: token, user: user)

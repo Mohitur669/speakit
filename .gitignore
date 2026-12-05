@@ -33,3 +33,6 @@ ios/SpeakIT/.env
 # data-source and exports
 *.csv
 *.jsonl
+
+# custom files
+gitcommands.txt

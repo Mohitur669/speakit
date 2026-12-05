@@ -17,18 +17,18 @@ struct TermsOfServiceSheet: View {
                     // Header
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Terms of Service")
-                            .font(.system(size: 26, weight: .bold))
+                            .font(.speakitTitleLarge)
                             .foregroundColor(Color.speakitTextPrimary)
                         
                         Text("Last updated: May 31, 2026")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.speakitCaption.weight(.medium))
                             .foregroundColor(Color.speakitTextSecondary)
                     }
                     .padding(.top, 8)
                     
                     // Introductory Legal Note
                     Text("These Terms constitute a \"Record\" under the Information Technology Act, 2000 and a legally binding contract under the Indian Contract Act, 1872.")
-                        .font(.system(size: 14, weight: .regular))
+                        .font(.speakitSecondary)
                         .foregroundColor(Color.speakitTextSecondary)
                         .padding(14)
                         .background(Color.speakitBadgeBackground)
@@ -43,11 +43,11 @@ struct TermsOfServiceSheet: View {
                     // Section 2
                     VStack(alignment: .leading, spacing: 10) {
                         Text("2. Prohibited Content (Rule 3(1)(b) Compliance)")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(.speakitHeadline)
                             .foregroundColor(Color.speakitTextPrimary)
                         
                         Text("In accordance with Rule 3(1)(b) of the IT Rules, 2021, you shall not host, display, synthesize, or upload any text that:")
-                            .font(.system(size: 14, weight: .regular))
+                            .font(.speakitSecondary)
                             .foregroundColor(Color.speakitTextSecondary)
                         
                         VStack(alignment: .leading, spacing: 8) {
@@ -59,7 +59,7 @@ struct TermsOfServiceSheet: View {
                         .padding(.top, 4)
                         
                         Text("Any violation will result in immediate termination of service and reporting to relevant authorities if required by law.")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.speakitCaption.weight(.medium))
                             .foregroundColor(Color.speakitDestructive)
                             .padding(.top, 4)
                     }
@@ -96,12 +96,12 @@ struct TermsOfServiceSheet: View {
             .navigationTitle("Terms of Service")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         dismiss()
                     }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitHeadline)
+                    .foregroundColor(Color.speakitAccentText)
                 }
             }
         }
@@ -110,11 +110,11 @@ struct TermsOfServiceSheet: View {
     private func sectionCard(title: String, bodyText: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.system(size: 16, weight: .bold))
+                .font(.speakitHeadline)
                 .foregroundColor(Color.speakitTextPrimary)
             
             Text(bodyText)
-                .font(.system(size: 14, weight: .regular))
+                .font(.speakitSecondary)
                 .foregroundColor(Color.speakitTextSecondary)
                 .lineSpacing(4)
         }
@@ -131,12 +131,12 @@ struct TermsOfServiceSheet: View {
     private func prohibitedBullet(_ text: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "xmark.circle.fill")
-                .font(.system(size: 13))
+                .font(.speakitCaption)
                 .foregroundColor(Color.speakitDestructive)
                 .padding(.top, 2)
             
             Text(text)
-                .font(.system(size: 13, weight: .regular))
+                .font(.speakitCaption)
                 .foregroundColor(Color.speakitTextPrimary)
         }
     }

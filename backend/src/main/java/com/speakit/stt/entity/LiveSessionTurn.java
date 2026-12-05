@@ -1,24 +1,29 @@
 package com.speakit.stt.entity;
 
-import com.speakit.shared.entity.BaseEntity;
+import com.speakit.shared.entity.SoftDeletableEntity;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 @Entity
-@Table(name = "live_session_turns")
+@Table(name = "t_live_session_turns", schema = "speakit_stt")
+@SQLRestriction("effective_end_date IS NULL")
+@SQLDelete(sql = "UPDATE speakit_stt.t_live_session_turns SET effective_end_date = COALESCE(effective_end_date, CURRENT_TIMESTAMP) WHERE id = ? AND version = ?")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @SuperBuilder
-public class LiveSessionTurn extends BaseEntity {
+public class LiveSessionTurn extends SoftDeletableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "live_session_turn_seq")
     @SequenceGenerator(
         name = "live_session_turn_seq",
         sequenceName = "live_session_turn_seq",
+        schema = "speakit_stt",
         allocationSize = 50
     )
     private Long id;

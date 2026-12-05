@@ -9,6 +9,11 @@
 
 import SwiftUI
 
+private struct ShareExportItem: Identifiable {
+    let id = UUID()
+    let content: String
+}
+
 struct TranscriptionResultSheet: View {
     @State var result: TranscriptionResult
     @Environment(\.dismiss) private var dismiss
@@ -20,14 +25,14 @@ struct TranscriptionResultSheet: View {
     
     // Voice & TTS State
     @State private var voices: [Voice] = Voice.samples
-    @State private var selectedVoice: Voice = Voice.samples[6] // Default Ananya / Hindi
+    @State private var selectedVoice: Voice = Voice.samples.first(where: { $0.languageCode == "hi-IN" }) ?? Voice.samples[0]
     @State private var selectedGender: String = "ALL" // "ALL", "FEMALE", "MALE"
     @State private var isSynthesizingTranslation: Bool = false
     @State private var isSynthesizingOriginal: Bool = false
     @State private var showCopiedOriginalToast: Bool = false
     @State private var showCopiedTranslationToast: Bool = false
-    @State private var exportedContent: String? = nil
-    @State private var showShareSheet: Bool = false
+    @State private var shareItem: ShareExportItem? = nil
+    @State private var synthesisError: String? = nil
     
     private var playerManager = AudioPlayerManager.shared
     
@@ -36,64 +41,34 @@ struct TranscriptionResultSheet: View {
     }
     
     var body: some View {
-        VStack(spacing: 0) {
-            // Header Bar
-            HStack {
-                Button(action: {
-                    dismiss()
-                }) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundColor(Color.speakitTextPrimary)
-                        .frame(width: 44, height: 44)
-                }
-                
-                Spacer()
-                
-                Text("Transcription")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(Color.speakitTextPrimary)
-                
-                Spacer()
-                
-                Button(action: {
-                    dismiss()
-                }) {
-                    Text("Done")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(Color.speakitPrimary)
-                        .frame(height: 44)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            
+        NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
                     // Metadata Bar (Clean human-readable language name, duration, words)
                     HStack {
                         HStack(spacing: 4) {
                             Image(systemName: "waveform")
-                                .font(.system(size: 10, weight: .bold))
+                                .font(.speakitCaptionSmall.weight(.bold))
                             Text(result.displayLanguage)
-                                .font(.system(size: 11, weight: .bold))
+                                .font(.speakitCaptionSmall.weight(.bold))
                         }
-                        .foregroundColor(Color.speakitPrimary)
+                        .foregroundColor(Color.speakitAccentText)
                         
                         Spacer()
                         
                         Text(result.formattedDuration)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.speakitCaptionSmall.weight(.semibold))
                             .foregroundColor(Color.speakitTextSecondary)
                         
                         Spacer()
                         
                         Text("\(result.wordCount) words")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.speakitCaptionSmall.weight(.semibold).monospacedDigit())
                             .foregroundColor(Color.speakitTextSecondary)
                     }
-                    .padding(.horizontal, 20)
-                    .frame(height: 36)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: 36)
                     .background(Color.speakitCardSurface)
                     .clipShape(Capsule())
                     .overlay(Capsule().stroke(Color.speakitBorder, lineWidth: 1))
@@ -102,10 +77,9 @@ struct TranscriptionResultSheet: View {
                     // Original Transcribed Text Card
                     VStack(alignment: .leading, spacing: 14) {
                         HStack {
-                            Text("ORIGINAL TRANSCRIPT")
-                                .font(.system(size: 11, weight: .bold))
+                            Text("Original Transcript")
+                                .font(.speakitCaption.weight(.semibold))
                                 .foregroundColor(Color.speakitTextSecondary)
-                                .tracking(0.8)
                             
                             Spacer()
                             
@@ -120,16 +94,17 @@ struct TranscriptionResultSheet: View {
                             }) {
                                 HStack(spacing: 4) {
                                     Image(systemName: showCopiedOriginalToast ? "checkmark" : "doc.on.doc")
-                                        .font(.system(size: 11, weight: .semibold))
                                     Text(showCopiedOriginalToast ? "Copied" : "Copy")
-                                        .font(.system(size: 11, weight: .semibold))
                                 }
-                                .foregroundColor(Color.speakitPrimary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
+                                .font(.speakitCaption.weight(.semibold))
+                                .foregroundColor(Color.speakitAccentText)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .frame(minHeight: SpeakITSpacing.minTouchTarget)
                                 .background(Color.speakitBadgeBackground)
                                 .clipShape(Capsule())
                             }
+                            .accessibilityLabel("Copy original transcript")
 
                             // Export format picker menu
                             Menu {
@@ -148,31 +123,32 @@ struct TranscriptionResultSheet: View {
                             } label: {
                                 HStack(spacing: 4) {
                                     Image(systemName: "square.and.arrow.up")
-                                        .font(.system(size: 11, weight: .semibold))
                                     Text("Export")
-                                        .font(.system(size: 11, weight: .semibold))
                                 }
-                                .foregroundColor(Color.speakitPrimary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
+                                .font(.speakitCaption.weight(.semibold))
+                                .foregroundColor(Color.speakitAccentText)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .frame(minHeight: SpeakITSpacing.minTouchTarget)
                                 .background(Color.speakitBadgeBackground)
                                 .clipShape(Capsule())
                             }
+                            .accessibilityLabel("Export transcript")
                         }
                         
                         Text(result.text)
-                            .font(.system(size: 15, weight: .regular))
+                            .font(.speakitBody)
                             .foregroundColor(Color.speakitTextPrimary)
                             .lineSpacing(5)
                             .textSelection(.enabled)
                         
                         if let translit = result.transliteration, !translit.isEmpty, translit != result.text {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("TRANSLITERATION (ROMANIZED)")
-                                    .font(.system(size: 10, weight: .bold))
+                                Text("Transliteration (Romanized)")
+                                    .font(.speakitCaptionSmall.weight(.semibold))
                                     .foregroundColor(Color.speakitTextTertiary)
                                 Text(translit)
-                                    .font(.system(size: 13, weight: .regular))
+                                    .font(.speakitSecondary)
                                     .italic()
                                     .foregroundColor(Color.speakitTextSecondary)
                                     .textSelection(.enabled)
@@ -185,7 +161,7 @@ struct TranscriptionResultSheet: View {
                         
                         HStack {
                             Text(result.timestamp)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.speakitCaptionSmall.weight(.medium))
                                 .foregroundColor(Color.speakitTextTertiary)
                             
                             Spacer()
@@ -196,21 +172,21 @@ struct TranscriptionResultSheet: View {
                             }) {
                                 HStack(spacing: 5) {
                                     if isSynthesizingOriginal {
-                                        ProgressView().scaleEffect(0.7)
+                                        ProgressView().scaleEffect(0.75)
                                     } else {
                                         Image(systemName: "speaker.wave.2.fill")
-                                            .font(.system(size: 11, weight: .semibold))
                                     }
-                                    Text(isSynthesizingOriginal ? "Generating..." : "Listen")
-                                        .font(.system(size: 11, weight: .bold))
+                                    Text(isSynthesizingOriginal ? "Generating…" : "Listen")
                                 }
-                                .foregroundColor(Color.speakitPrimary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
+                                .font(.speakitCaption.weight(.bold))
+                                .foregroundColor(Color.speakitAccentText)
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: SpeakITSpacing.minTouchTarget)
                                 .background(Color.speakitBadgeBackground)
-                                .cornerRadius(8)
+                                .cornerRadius(10)
                             }
                             .disabled(isSynthesizingOriginal)
+                            .accessibilityLabel("Listen to original transcript")
                         }
                     }
                     .padding(18)
@@ -224,219 +200,141 @@ struct TranscriptionResultSheet: View {
                     
                     // Translation & Voice Controls Section
                     VStack(alignment: .leading, spacing: 14) {
-                        HStack {
-                            Text("TRANSLATE & VOICE SYNTHESIS")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundColor(Color.speakitTextSecondary)
-                                .tracking(0.8)
-                            
-                            Spacer()
+                        Text("Translate & Speak")
+                            .font(.speakitCaption.weight(.semibold))
+                            .foregroundColor(Color.speakitTextSecondary)
+                        
+                        // Target Language Menu
+                        Menu {
+                            ForEach(LanguageHelper.supportedTranslationLanguages) { lang in
+                                Button(action: {
+                                    HapticManager.shared.selection()
+                                    selectedTargetLanguage = lang
+                                    updateSelectedVoiceForLanguage(lang)
+                                }) {
+                                    if selectedTargetLanguage.code == lang.code {
+                                        Label(lang.name, systemImage: "checkmark")
+                                    } else {
+                                        Text(lang.name)
+                                    }
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "globe")
+                                    .font(.speakitSecondary.weight(.semibold))
+                                Text("Target Language: \(selectedTargetLanguage.name)")
+                                    .font(.speakitSecondary.weight(.semibold))
+                                Spacer()
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(.speakitCaption.weight(.semibold))
+                            }
+                            .padding(.horizontal, 14)
+                            .frame(maxWidth: .infinity, minHeight: SpeakITSpacing.minTouchTarget)
+                            .background(Color.speakitBadgeBackground)
+                            .foregroundColor(Color.speakitAccentText)
+                            .cornerRadius(10)
                         }
                         
-                        // Row 1: Target Language Picker & Gender Filter
-                        HStack(spacing: 8) {
-                            // Target Language Dropdown Menu
-                            SpeakITDropdownContainer {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "globe")
-                                        .font(.system(size: 12, weight: .semibold))
-                                    Text(selectedTargetLanguage.name)
-                                        .font(.system(size: 12, weight: .bold))
-                                        .lineLimit(1)
-                                    Image(systemName: "chevron.down")
-                                        .font(.system(size: 10, weight: .semibold))
-                                }
-                                .padding(.horizontal, 12)
-                                .frame(height: 34)
-                                .background(Color.speakitBadgeBackground)
-                                .foregroundColor(Color.speakitPrimary)
-                                .cornerRadius(10)
-                            } content: { isPresented in
-                                ScrollView {
-                                    VStack(alignment: .leading, spacing: 0) {
-                                        ForEach(LanguageHelper.supportedTranslationLanguages) { lang in
-                                            SpeakITDropdownOptionRow(
-                                                title: lang.name,
-                                                icon: "globe",
-                                                isSelected: selectedTargetLanguage.code == lang.code,
-                                                accentColor: Color.speakitPrimary
-                                            ) {
-                                                selectedTargetLanguage = lang
-                                                updateSelectedVoiceForLanguage(lang)
-                                                isPresented.wrappedValue = false
-                                            }
-
-                                            if lang.code != LanguageHelper.supportedTranslationLanguages.last?.code {
-                                                Divider().padding(.horizontal, 10).opacity(0.3)
-                                            }
-                                        }
-                                    }
-                                    .padding(.vertical, 4)
-                                }
-                                .frame(minWidth: 190)
-                                .frame(maxHeight: 300)
-                                .background(Color.speakitCardSurface)
-                            }
-                            
-                            Spacer()
-                            
-                            // Gender Filter Segmented Capsule (All, Female, Male)
-                            HStack(spacing: 2) {
-                                ForEach(["ALL", "FEMALE", "MALE"], id: \.self) { g in
-                                    let isSelected = selectedGender == g
+                        // Native Gender Filter Segmented Picker
+                        Picker("Voice Gender", selection: $selectedGender) {
+                            Text("All").tag("ALL")
+                            Text("Female").tag("FEMALE")
+                            Text("Male").tag("MALE")
+                        }
+                        .pickerStyle(.segmented)
+                        .onChange(of: selectedGender) { _, _ in
+                            HapticManager.shared.selection()
+                            ensureValidSelectedVoice()
+                        }
+                        
+                        // Native Narrator Voice Menu
+                        Menu {
+                            Section("Matching \(selectedTargetLanguage.name) Voices") {
+                                ForEach(filteredVoices) { voice in
                                     Button(action: {
                                         HapticManager.shared.selection()
-                                        withAnimation(.easeInOut(duration: 0.15)) {
-                                            selectedGender = g
-                                            ensureValidSelectedVoice()
-                                        }
+                                        selectedVoice = voice
                                     }) {
-                                        HStack(spacing: 3) {
-                                            if g == "FEMALE" {
-                                                Text("♀")
-                                                    .font(.system(size: 10, weight: .bold))
-                                            } else if g == "MALE" {
-                                                Text("♂")
-                                                    .font(.system(size: 10, weight: .bold))
-                                            }
-                                            Text(g == "ALL" ? "All" : (g == "FEMALE" ? "Female" : "Male"))
-                                                .font(.system(size: 11, weight: isSelected ? .bold : .semibold))
+                                        let label = "\(voice.name) (\(voice.engineDisplayName) • \(voice.gender.capitalized))"
+                                        if selectedVoice.id == voice.id {
+                                            Label(label, systemImage: "checkmark")
+                                        } else {
+                                            Text(label)
                                         }
-                                        .padding(.horizontal, 8)
-                                        .frame(height: 30)
-                                        .background(isSelected ? Color.speakitPrimary : Color.clear)
-                                        .foregroundColor(isSelected ? .white : Color.speakitTextSecondary)
-                                        .clipShape(Capsule())
                                     }
-                                    .buttonStyle(.plain)
                                 }
                             }
-                            .padding(2)
-                            .background(Color.speakitCardSurface)
-                            .clipShape(Capsule())
-                            .overlay(Capsule().stroke(Color.speakitBorder, lineWidth: 1))
-                        }
-                        
-                        // Row 2: Narrator Voice Selector Dropdown (Merged Sarvam, ElevenLabs & Standard)
-                        SpeakITDropdownContainer {
+                            if filteredVoices.count < voices.count {
+                                let otherVoices = voices.filter { v in
+                                    selectedGender == "ALL" || v.gender.uppercased() == selectedGender
+                                }
+                                Section("All Voices") {
+                                    ForEach(otherVoices) { voice in
+                                        Button(action: {
+                                            HapticManager.shared.selection()
+                                            selectedVoice = voice
+                                        }) {
+                                            let label = "\(voice.name) (\(voice.languageName) • \(voice.engineDisplayName))"
+                                            if selectedVoice.id == voice.id {
+                                                Label(label, systemImage: "checkmark")
+                                            } else {
+                                                Text(label)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: "person.wave.2.fill")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundColor(Color.speakitPrimary)
+                                    .font(.speakitSecondary.weight(.semibold))
+                                    .foregroundColor(Color.speakitAccentText)
                                 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Voice Narrator")
-                                        .font(.system(size: 10, weight: .medium))
+                                        .font(.speakitCaptionSmall.weight(.medium))
                                         .foregroundColor(Color.speakitTextSecondary)
                                     Text("\(selectedVoice.name) (\(selectedVoice.engineDisplayName) • \(selectedVoice.gender.capitalized))")
-                                        .font(.system(size: 13, weight: .bold))
+                                        .font(.speakitSecondary.weight(.bold))
                                         .foregroundColor(Color.speakitTextPrimary)
-                                        .lineLimit(1)
+                                        .multilineTextAlignment(.leading)
                                 }
                                 
                                 Spacer()
                                 
                                 Image(systemName: "chevron.up.chevron.down")
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(.speakitCaption.weight(.semibold))
                                     .foregroundColor(Color.speakitTextTertiary)
                             }
                             .padding(12)
+                            .frame(minHeight: SpeakITSpacing.minTouchTarget)
                             .background(Color.speakitCardSurface)
                             .cornerRadius(12)
                             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.speakitBorder, lineWidth: 1))
-                        } content: { isPresented in
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text("Matching Voices (\(selectedTargetLanguage.name))")
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundColor(Color.speakitTextTertiary)
-                                        .padding(.horizontal, 14)
-                                        .padding(.top, 8)
-                                        .padding(.bottom, 4)
-
-                                    ForEach(filteredVoices) { voice in
-                                        SpeakITDropdownOptionRow(
-                                            title: voice.name,
-                                            subtitle: "\(voice.engineDisplayName) • \(voice.gender.capitalized)",
-                                            icon: "waveform",
-                                            isSelected: selectedVoice.id == voice.id,
-                                            accentColor: Color.speakitPrimary
-                                        ) {
-                                            selectedVoice = voice
-                                            isPresented.wrappedValue = false
-                                        }
-
-                                        if voice.id != filteredVoices.last?.id {
-                                            Divider().padding(.horizontal, 10).opacity(0.3)
-                                        }
-                                    }
-
-                                    if filteredVoices.count < voices.count {
-                                        Divider().padding(.horizontal, 10).opacity(0.6)
-
-                                        Text("All Available Voices")
-                                            .font(.system(size: 11, weight: .bold))
-                                            .foregroundColor(Color.speakitTextTertiary)
-                                            .padding(.horizontal, 14)
-                                            .padding(.top, 8)
-                                            .padding(.bottom, 4)
-
-                                        let otherVoices = voices.filter { v in
-                                            if selectedGender == "ALL" { return true }
-                                            return v.gender.uppercased() == selectedGender
-                                        }
-
-                                        ForEach(otherVoices) { voice in
-                                            SpeakITDropdownOptionRow(
-                                                title: voice.name,
-                                                subtitle: "\(voice.languageName) • \(voice.engineDisplayName)",
-                                                icon: "waveform",
-                                                isSelected: selectedVoice.id == voice.id,
-                                                accentColor: Color.speakitPrimary
-                                            ) {
-                                                selectedVoice = voice
-                                                isPresented.wrappedValue = false
-                                            }
-
-                                            if voice.id != otherVoices.last?.id {
-                                                Divider().padding(.horizontal, 10).opacity(0.3)
-                                            }
-                                        }
-                                    }
-                                }
-                                .padding(.vertical, 4)
-                            }
-                            .frame(minWidth: 240)
-                            .frame(maxHeight: 320)
-                            .background(Color.speakitCardSurface)
                         }
+                        .accessibilityLabel("Voice narrator: \(selectedVoice.name)")
                         
                         // Translate Button
-                        Button(action: {
+                        SpeakITButton(
+                            title: isTranslating ? "Translating…" : "Translate to \(selectedTargetLanguage.name)",
+                            icon: "arrow.triangle.2.circlepath",
+                            style: .primary,
+                            isLoading: isTranslating,
+                            isEnabled: !isTranslating
+                        ) {
                             performTranslation()
-                        }) {
-                            HStack(spacing: 6) {
-                                if isTranslating {
-                                    ProgressView().scaleEffect(0.8)
-                                } else {
-                                    Image(systemName: "arrow.triangle.2.circlepath")
-                                        .font(.system(size: 12, weight: .bold))
-                                }
-                                Text(isTranslating ? "Translating..." : "Translate to \(selectedTargetLanguage.name)")
-                                    .font(.system(size: 13, weight: .bold))
-                            }
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 42)
-                            .background(Color.speakitPrimary)
-                            .cornerRadius(10)
                         }
-                        .disabled(isTranslating)
                         
-                        // Translation Error Message
+                        // Translation / Synthesis Error Message
                         if let error = translationError {
                             Text(error)
-                                .font(.system(size: 12, weight: .medium))
+                                .font(.speakitCaption.weight(.medium))
+                                .foregroundColor(Color.speakitDestructive)
+                        }
+                        if let synthErr = synthesisError {
+                            Text(synthErr)
+                                .font(.speakitCaption.weight(.medium))
                                 .foregroundColor(Color.speakitDestructive)
                         }
                         
@@ -447,10 +345,9 @@ struct TranscriptionResultSheet: View {
                                     .padding(.vertical, 4)
                                 
                                 HStack {
-                                    Text("\(selectedTargetLanguage.name.uppercased()) TRANSLATION")
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundColor(Color.speakitPrimary)
-                                        .tracking(0.6)
+                                    Text("\(selectedTargetLanguage.name) Translation")
+                                        .font(.speakitCaption.weight(.bold))
+                                        .foregroundColor(Color.speakitAccentText)
                                     
                                     Spacer()
                                     
@@ -465,20 +362,20 @@ struct TranscriptionResultSheet: View {
                                     }) {
                                         HStack(spacing: 4) {
                                             Image(systemName: showCopiedTranslationToast ? "checkmark" : "doc.on.doc")
-                                                .font(.system(size: 11, weight: .semibold))
                                             Text(showCopiedTranslationToast ? "Copied" : "Copy")
-                                                .font(.system(size: 11, weight: .semibold))
                                         }
-                                        .foregroundColor(Color.speakitPrimary)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 4)
+                                        .font(.speakitCaption.weight(.semibold))
+                                        .foregroundColor(Color.speakitAccentText)
+                                        .padding(.horizontal, 12)
+                                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
                                         .background(Color.speakitBadgeBackground)
                                         .clipShape(Capsule())
                                     }
+                                    .accessibilityLabel("Copy translated text")
                                 }
                                 
                                 Text(translated)
-                                    .font(.system(size: 15, weight: .regular))
+                                    .font(.speakitBody)
                                     .foregroundColor(Color.speakitTextPrimary)
                                     .lineSpacing(5)
                                     .textSelection(.enabled)
@@ -491,17 +388,19 @@ struct TranscriptionResultSheet: View {
                                     }) {
                                         HStack(spacing: 6) {
                                             if isSynthesizingTranslation {
-                                                ProgressView().scaleEffect(0.7)
+                                                ProgressView()
+                                                    .tint(.white)
+                                                    .scaleEffect(0.8)
                                             } else {
                                                 Image(systemName: "speaker.wave.3.fill")
-                                                    .font(.system(size: 12, weight: .bold))
+                                                    .font(.speakitCaption.weight(.bold))
                                             }
-                                            Text(isSynthesizingTranslation ? "Synthesizing Speech..." : "Listen with \(selectedVoice.name)")
-                                                .font(.system(size: 12, weight: .bold))
+                                            Text(isSynthesizingTranslation ? "Synthesizing…" : "Listen with \(selectedVoice.name)")
+                                                .font(.speakitCaption.weight(.bold))
                                         }
                                         .foregroundColor(.white)
-                                        .padding(.horizontal, 14)
-                                        .frame(height: 38)
+                                        .padding(.horizontal, 16)
+                                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
                                         .background(Color.speakitPrimary)
                                         .cornerRadius(10)
                                     }
@@ -521,31 +420,36 @@ struct TranscriptionResultSheet: View {
                     
                     // Original Audio Replay Card (if recorded file exists)
                     if let audioURL = result.originalAudioURL {
+                        let isPlayingThis = playerManager.isPlaying && playerManager.currentAudioURL == audioURL
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("RECORDED AUDIO")
-                                .font(.system(size: 11, weight: .bold))
+                            Text("Recorded Audio")
+                                .font(.speakitCaption.weight(.semibold))
                                 .foregroundColor(Color.speakitTextSecondary)
-                                .tracking(0.8)
                             
                             HStack(spacing: 14) {
                                 Button(action: {
-                                 HapticManager.shared.medium()
-                                 playerManager.loadAndPlay(url: audioURL, title: "Voice Memo", subtitle: "\(result.formattedDuration) recorded")
-                                 }) {
+                                    HapticManager.shared.medium()
+                                    if playerManager.currentAudioURL == audioURL {
+                                        playerManager.togglePlayPause()
+                                    } else {
+                                        playerManager.loadAndPlay(url: audioURL, title: "Voice Memo", subtitle: "\(result.formattedDuration) recorded")
+                                    }
+                                }) {
                                     ZStack {
                                         Circle()
                                             .fill(Color.speakitPrimary)
-                                            .frame(width: 40, height: 40)
+                                            .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
                                         
-                                        Image(systemName: "play.fill")
-                                            .font(.system(size: 12, weight: .bold))
+                                        Image(systemName: isPlayingThis ? "pause.fill" : "play.fill")
+                                            .font(.speakitCaption.weight(.bold))
                                             .foregroundColor(.white)
-                                            .offset(x: 1)
+                                            .offset(x: isPlayingThis ? 0 : 1)
                                     }
                                 }
+                                .accessibilityLabel(isPlayingThis ? "Pause recorded audio" : "Play recorded audio")
                                 
                                 Text("\(result.formattedDuration) recorded")
-                                    .font(.system(size: 14, weight: .medium))
+                                    .font(.speakitSecondary.weight(.medium))
                                     .foregroundColor(Color.speakitTextPrimary)
                                 
                                 Spacer()
@@ -559,27 +463,26 @@ struct TranscriptionResultSheet: View {
                                 .stroke(Color.speakitBorder, lineWidth: 1)
                         )
                     }
-                    
-                    // New Recording CTA Button
-                    SpeakITButton(
-                        title: "New Recording",
-                        style: .primary
-                    ) {
-                        dismiss()
-                    }
-                    .padding(.top, 8)
-                    .padding(.bottom, 24)
                 }
                 .padding(.horizontal, SpeakITSpacing.screenMargin)
+                .padding(.bottom, 24)
             }
-        }
-        .background(Color.speakitScreenBackground.ignoresSafeArea())
-        .task {
-            await loadVoicesFromBackend()
-        }
-        .sheet(isPresented: $showShareSheet) {
-            if let content = exportedContent {
-                ShareActivityView(activityItems: [content])
+            .background(Color.speakitScreenBackground.ignoresSafeArea())
+            .navigationTitle("Transcription")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+            .task {
+                await loadVoicesFromBackend()
+            }
+            .sheet(item: $shareItem) { item in
+                ShareActivityView(activityItems: [item.content])
             }
         }
     }
@@ -673,13 +576,14 @@ struct TranscriptionResultSheet: View {
             } catch {
                 await MainActor.run {
                     self.isTranslating = false
-                    self.translationError = error.localizedDescription
+                    self.translationError = error.userFriendlyMessage
                 }
             }
         }
     }
     
     private func speakTranslatedText(_ text: String) {
+        synthesisError = nil
         isSynthesizingTranslation = true
         synthesizeAndPlay(text: text, voice: selectedVoice) {
             self.isSynthesizingTranslation = false
@@ -687,6 +591,7 @@ struct TranscriptionResultSheet: View {
     }
     
     private func speakOriginalTranscript() {
+        synthesisError = nil
         isSynthesizingOriginal = true
         // Pick an original voice matching result language
         let origVoice = voices.first(where: { v in
@@ -747,7 +652,8 @@ struct TranscriptionResultSheet: View {
             } catch {
                 await MainActor.run {
                     completion()
-                    print("Speech synthesis failed: \(error)")
+                    self.synthesisError = error.userFriendlyMessage
+                    HapticManager.shared.error()
                 }
             }
         }
@@ -759,21 +665,26 @@ struct TranscriptionResultSheet: View {
         let text = result.text
         let language = result.displayLanguage
         let duration = result.formattedDuration
+        let totalSecs = max(1, result.durationSeconds)
+        let hours = totalSecs / 3600
+        let mins = (totalSecs % 3600) / 60
+        let secs = totalSecs % 60
+        let srtEnd = String(format: "%02d:%02d:%02d,000", hours, mins, secs)
+        let vttEnd = String(format: "%02d:%02d:%02d.000", hours, mins, secs)
         
         let formatted: String
         switch fmt {
         case "SRT":
-            formatted = "1\n00:00:00,000 --> 00:00:10,000\n\(text)\n"
+            formatted = "1\n00:00:00,000 --> \(srtEnd)\n\(text)\n"
         case "VTT":
-            formatted = "WEBVTT\n\n1\n00:00:00.000 --> 00:00:10.000\n\(text)\n"
+            formatted = "WEBVTT\n\n1\n00:00:00.000 --> \(vttEnd)\n\(text)\n"
         case "MARKDOWN", "MD":
             formatted = "# SpeakIT Transcription\n\n- **Language:** \(language)\n- **Duration:** \(duration)\n\n---\n\n\(text)\n"
         default:
             formatted = text
         }
         
-        self.exportedContent = formatted
-        self.showShareSheet = true
+        self.shareItem = ShareExportItem(content: formatted)
     }
 }
 

@@ -40,13 +40,25 @@ import com.speakit.user.dto.AvatarResponse;
 import com.speakit.user.entity.UserAvatarHistory;
 import com.speakit.user.repository.UserAvatarHistoryRepository;
 import com.speakit.tts.repository.TtsHistoryRepository;
+import com.speakit.tts.service.AudioStorageService;
 import com.speakit.stt.repository.SpeechToTextRequestRepository;
 import com.speakit.billing.service.SubscriptionService;
+import com.speakit.shared.repository.StorageObjectProjection;
 import java.time.temporal.ChronoUnit;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 
 @Service
 @Slf4j
@@ -72,7 +84,58 @@ public class AuthService {
     private final com.speakit.notification.repository.LogBackupAuditRepository logBackupAuditRepository;
     private final com.speakit.notification.service.EmailService emailService;
     private final com.speakit.notification.service.DiscordService discordService;
+    private final AudioStorageService audioStorageService;
 
+    private static final int ACCOUNT_DELETE_R2_CONCURRENCY = 16;
+
+    public AuthService(
+            UserRepository userRepository,
+            PendingRegistrationRepository pendingRegistrationRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            OtpVerificationRepository otpVerificationRepository,
+            OtpEmailSender otpEmailSender,
+            WSTicketService wsTicketService,
+            WebSocketConfig webSocketConfig,
+            TtsHistoryRepository ttsHistoryRepository,
+            SpeechToTextRequestRepository speechToTextRequestRepository,
+            SubscriptionService subscriptionService,
+            AvatarStorageService avatarStorageService,
+            UserAvatarHistoryRepository userAvatarHistoryRepository,
+            com.speakit.user.service.UserSessionCacheService userSessionCacheService,
+            com.speakit.stt.repository.LiveSessionTurnRepository liveSessionTurnRepository,
+            com.speakit.billing.repository.SubscriptionRepository subscriptionRepository,
+            com.speakit.billing.repository.PaymentRepository paymentRepository,
+            com.speakit.notification.repository.LogBackupAuditRepository logBackupAuditRepository,
+            com.speakit.notification.service.EmailService emailService,
+            com.speakit.notification.service.DiscordService discordService
+    ) {
+        this(
+                userRepository,
+                pendingRegistrationRepository,
+                passwordEncoder,
+                jwtService,
+                otpVerificationRepository,
+                otpEmailSender,
+                wsTicketService,
+                webSocketConfig,
+                ttsHistoryRepository,
+                speechToTextRequestRepository,
+                subscriptionService,
+                avatarStorageService,
+                userAvatarHistoryRepository,
+                userSessionCacheService,
+                liveSessionTurnRepository,
+                subscriptionRepository,
+                paymentRepository,
+                logBackupAuditRepository,
+                emailService,
+                discordService,
+                null
+        );
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
     public AuthService(
             UserRepository userRepository,
             PendingRegistrationRepository pendingRegistrationRepository,
@@ -100,7 +163,9 @@ public class AuthService {
             @org.springframework.beans.factory.annotation.Autowired(required = false)
             com.speakit.notification.service.EmailService emailService,
             @org.springframework.beans.factory.annotation.Autowired(required = false)
-            com.speakit.notification.service.DiscordService discordService
+            com.speakit.notification.service.DiscordService discordService,
+            @org.springframework.beans.factory.annotation.Autowired(required = false)
+            AudioStorageService audioStorageService
     ) {
         this.userRepository = userRepository;
         this.pendingRegistrationRepository = pendingRegistrationRepository;
@@ -122,6 +187,7 @@ public class AuthService {
         this.logBackupAuditRepository = logBackupAuditRepository;
         this.emailService = emailService;
         this.discordService = discordService;
+        this.audioStorageService = audioStorageService;
     }
 
     @Value("${auth.session-duration-ms:7200000}")
@@ -906,15 +972,10 @@ public class AuthService {
             ));
         }
 
-        String oldAvatarUrl = user.getAvatarUrl();
         AvatarStorageService.StoredAvatar stored = avatarStorageService.storeAvatar(user.getId(), file);
 
         user.setAvatarUrl(stored.url());
         userRepository.save(user);
-
-        if (oldAvatarUrl != null && !oldAvatarUrl.equals(stored.url())) {
-            avatarStorageService.deleteAvatar(oldAvatarUrl);
-        }
 
         UserAvatarHistory history = UserAvatarHistory.builder()
                 .user(user)
@@ -947,7 +1008,6 @@ public class AuthService {
         if (oldAvatarUrl != null) {
             user.setAvatarUrl(null);
             userRepository.save(user);
-            avatarStorageService.deleteAvatar(oldAvatarUrl);
         }
 
         UserAvatarHistory history = UserAvatarHistory.builder()
@@ -1015,7 +1075,10 @@ public class AuthService {
             try {
                 long t0 = System.currentTimeMillis();
                 dailyLimit = subscriptionService.getDailySynthesisLimit(user.getPlanType(), user.getSubscriptionStatus(), user.getPlanExpiry());
-                characterLimit = subscriptionService.getMonthlyCharacterLimit(user.getPlanType());
+                PlanType effectivePlan = subscriptionService.hasActivePremiumAccess(user.getPlanType(), user.getSubscriptionStatus(), user.getPlanExpiry())
+                        ? user.getPlanType()
+                        : PlanType.FREE;
+                characterLimit = subscriptionService.getMonthlyCharacterLimit(effectivePlan);
                 long tLimits = System.currentTimeMillis() - t0;
 
                 LocalDateTime todayStart = LocalDateTime.now().truncatedTo(ChronoUnit.DAYS);
@@ -1135,7 +1198,10 @@ public class AuthService {
             }
         }
 
-        // 5. Anonymize retained financial / statutory records per DPDP Act 2023 & statutory accounting rules
+        // 5. Collect all personal R2 storage targets (active + previously soft-deleted) before DB purge
+        List<Runnable> storageDeleteTasks = collectAccountStorageDeleteTasks(userId, user.getAvatarUrl());
+
+        // 6. Anonymize retained financial / statutory records per DPDP Act 2023 & statutory accounting rules
         if (paymentRepository != null) {
             paymentRepository.anonymizePaymentsByUserId(userId);
         }
@@ -1146,33 +1212,21 @@ public class AuthService {
             logBackupAuditRepository.disassociateUserFromAudits(userId);
         }
 
-        // 6. Cascade purge personal avatar files & history
-        try {
-            if (avatarStorageService != null && user.getAvatarUrl() != null) {
-                avatarStorageService.deleteAvatar(user.getAvatarUrl());
-            }
-        } catch (Exception e) {
-            log.warn("Could not delete avatar file from storage during account deletion: {}", e.getMessage());
-        }
-        userAvatarHistoryRepository.deleteAllByUserId(userId);
-
-        // 7. Cascade purge personal voice jobs & transcriptions
-        ttsHistoryRepository.deleteAllByUserId(userId);
+        // 7. Ordered child-before-parent PostgreSQL hard purge (includes previously soft-deleted rows)
+        userAvatarHistoryRepository.hardDeleteAllByUserId(userId);
+        ttsHistoryRepository.hardDeleteAllByUserId(userId);
         if (liveSessionTurnRepository != null) {
-            liveSessionTurnRepository.deleteAllByUserId(userId);
+            liveSessionTurnRepository.hardDeleteAllByUserId(userId);
         }
-        speechToTextRequestRepository.deleteAllByUserId(userId);
+        speechToTextRequestRepository.hardDeleteAllByUserId(userId);
+        otpVerificationRepository.hardDeleteAllByUserIdOrEmail(userId, email);
+        pendingRegistrationRepository.hardDeleteAllByEmailOrUsername(email, username);
 
-        // 8. Cascade purge security OTP verifications
-        otpVerificationRepository.deleteAllByUserIdOrEmail(userId, email);
+        // 8. Permanently remove the User record (bypasses @SQLDelete soft-delete)
+        userRepository.hardDeleteById(userId);
 
-        // 9. Evict active JWT session from in-memory cache
-        if (userSessionCacheService != null) {
-            userSessionCacheService.evictSession(username);
-        }
-
-        // 10. Permanently remove the User record
-        userRepository.delete(user);
+        // 9. Concurrently purge R2 objects and evict JWT session cache with bounded concurrency
+        executeAccountExternalCleanupConcurrently(username, storageDeleteTasks);
 
         log.info("ACCOUNT_DELETION_AUDIT: Successfully completed cascading purge for userId={}, username={}", userId, username);
 
@@ -1182,23 +1236,109 @@ public class AuthService {
         );
     }
 
+    private record StorageTarget(String storageKey, String mediaUrl) {}
+
+    private List<Runnable> collectAccountStorageDeleteTasks(Long userId, String currentAvatarUrl) {
+        List<Runnable> tasks = new ArrayList<>();
+
+        if (avatarStorageService != null) {
+            Set<StorageTarget> avatarTargets = new LinkedHashSet<>();
+            if (currentAvatarUrl != null && !currentAvatarUrl.isBlank()) {
+                avatarTargets.add(new StorageTarget(null, currentAvatarUrl));
+            }
+            for (StorageObjectProjection obj : safeList(userAvatarHistoryRepository.findAllStorageObjectsIncludingDeletedByUserId(userId))) {
+                addStorageTargetIfPresent(avatarTargets, obj);
+            }
+            for (StorageTarget target : avatarTargets) {
+                tasks.add(() -> avatarStorageService.deleteAvatar(target.storageKey(), target.mediaUrl()));
+            }
+        }
+
+        if (audioStorageService != null) {
+            Set<StorageTarget> audioTargets = new LinkedHashSet<>();
+            for (StorageObjectProjection obj : safeList(ttsHistoryRepository.findAllStorageObjectsIncludingDeletedByUserId(userId))) {
+                addStorageTargetIfPresent(audioTargets, obj);
+            }
+            for (StorageObjectProjection obj : safeList(speechToTextRequestRepository.findAllStorageObjectsIncludingDeletedByUserId(userId))) {
+                addStorageTargetIfPresent(audioTargets, obj);
+            }
+            for (StorageTarget target : audioTargets) {
+                tasks.add(() -> audioStorageService.deleteAudio(target.storageKey(), target.mediaUrl()));
+            }
+        }
+
+        return tasks;
+    }
+
+    private void addStorageTargetIfPresent(Set<StorageTarget> targets, StorageObjectProjection obj) {
+        if (obj == null) {
+            return;
+        }
+        String key = (obj.getStorageKey() != null && !obj.getStorageKey().isBlank()) ? obj.getStorageKey() : null;
+        String url = (obj.getMediaUrl() != null && !obj.getMediaUrl().isBlank()) ? obj.getMediaUrl() : null;
+        if (key != null || url != null) {
+            targets.add(new StorageTarget(key, url));
+        }
+    }
+
+    private <T> List<T> safeList(List<T> items) {
+        return (items != null) ? items : List.of();
+    }
+
+    private void executeAccountExternalCleanupConcurrently(String username, List<Runnable> storageDeleteTasks) {
+        List<Runnable> allTasks = new ArrayList<>(storageDeleteTasks.size() + 1);
+        allTasks.addAll(storageDeleteTasks);
+        if (userSessionCacheService != null) {
+            allTasks.add(() -> userSessionCacheService.evictSession(username));
+        }
+        if (allTasks.isEmpty()) {
+            return;
+        }
+
+        Semaphore limiter = new Semaphore(ACCOUNT_DELETE_R2_CONCURRENCY);
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<CompletableFuture<Void>> futures = allTasks.stream()
+                    .map(task -> CompletableFuture.runAsync(() -> {
+                        boolean acquired = false;
+                        try {
+                            limiter.acquire();
+                            acquired = true;
+                            task.run();
+                        } catch (InterruptedException ie) {
+                            Thread.currentThread().interrupt();
+                            log.warn("Interrupted during external account cleanup for user={}", username);
+                        } catch (Exception e) {
+                            log.warn("External object cleanup task failed during account deletion for user={}: {}", username, e.getMessage());
+                        } finally {
+                            if (acquired) {
+                                limiter.release();
+                            }
+                        }
+                    }, executor))
+                    .toList();
+
+            CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).join();
+        }
+    }
+
     /**
      * Periodic maintenance task to expire abandoned staging registrations
-     * and purge stale staging audit records older than 30 days (GDPR data minimization).
+     * and soft-delete stale staging audit records older than 30 days.
      */
     @Scheduled(cron = "0 0 3 * * *") // Daily at 3 AM server time
     @Transactional
     public void purgeStaleUnverifiedAccounts() {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime purgeCutoff = now.minusDays(30);
+        OffsetDateTime softDeletedAt = OffsetDateTime.now(ZoneOffset.UTC);
         try {
             int expiredCount = pendingRegistrationRepository.expireStaleRegistrations(now);
-            int deletedPending = pendingRegistrationRepository.deleteExpiredRegistrationsOlderThan(purgeCutoff);
-            int deletedOtps = otpVerificationRepository.pruneExpiredOtps(now);
+            int softDeletedPending = pendingRegistrationRepository.softDeleteExpiredRegistrationsOlderThan(purgeCutoff, softDeletedAt);
+            int softDeletedOtps = otpVerificationRepository.softDeleteExpiredOtps(now, softDeletedAt);
 
-            if (expiredCount > 0 || deletedPending > 0 || deletedOtps > 0) {
-                log.info("Staging maintenance: expired {} pending registrations, purged {} stale records (>30d), pruned {} expired OTPs",
-                        expiredCount, deletedPending, deletedOtps);
+            if (expiredCount > 0 || softDeletedPending > 0 || softDeletedOtps > 0) {
+                log.info("Staging maintenance: expired {} pending registrations, soft-deleted {} stale records (>30d), soft-deleted {} expired OTPs",
+                        expiredCount, softDeletedPending, softDeletedOtps);
             }
         } catch (Exception e) {
             log.error("Failed to run staging registrations maintenance: {}", e.getMessage(), e);

@@ -16,11 +16,11 @@ struct PasswordPolicySheet: View {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("SpeakIT Password Standards")
-                            .font(.system(size: 20, weight: .bold))
+                            .font(.speakitTitleSection)
                             .foregroundColor(Color.speakitTextPrimary)
                         
                         Text("To protect your voice synthesis generations, cloned voices, and account privacy, SpeakIT enforces industry-standard password complexity.")
-                            .font(.system(size: 13))
+                            .font(.speakitCaption)
                             .foregroundColor(Color.speakitTextSecondary)
                     }
                     
@@ -54,7 +54,7 @@ struct PasswordPolicySheet: View {
             .navigationTitle("Security Guidelines")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         dismiss()
                     }
@@ -71,16 +71,16 @@ struct PasswordPolicySheet: View {
                     .fill(Color.speakitPrimary.opacity(0.12))
                     .frame(width: 38, height: 38)
                 Image(systemName: icon)
-                    .font(.system(size: 16))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitHeadline)
+                    .foregroundColor(Color.speakitAccentText)
             }
             
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.speakitSecondary.weight(.bold))
                     .foregroundColor(Color.speakitTextPrimary)
                 Text(description)
-                    .font(.system(size: 12))
+                    .font(.speakitCaption)
                     .foregroundColor(Color.speakitTextSecondary)
             }
             

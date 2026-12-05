@@ -19,8 +19,8 @@ import { CommonModule } from '@angular/common';
             <span class="font-medium text-primary-700 dark:text-primary-300">{{ textLength | number }} / {{ maxChars | number }}</span>
           </div>
           <div class="h-2 bg-primary-100 dark:bg-primary-800 rounded-full overflow-hidden">
-            <div [ngClass]="textLength > (maxChars * 0.9) ? 'bg-red-500' : 'bg-brand-blue'"
-              class="h-full rounded-full transition-all duration-500"
+            <div [ngClass]="textLength > (maxChars * 0.9) ? 'bg-red-500' : 'bg-[#6366F1]'"
+              class="h-full rounded-full transition-[width] duration-500"
               [style.width.%]="progress"></div>
           </div>
         </div>

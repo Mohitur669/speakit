@@ -1,6 +1,7 @@
 package com.speakit.tts.controller;
 
 import com.speakit.stt.entity.SpeechToTextRequest;
+import com.speakit.stt.repository.LiveSessionTurnRepository;
 import com.speakit.stt.repository.SpeechToTextRequestRepository;
 import com.speakit.tts.dto.TtsHistoryDto;
 import com.speakit.tts.entity.TtsHistory;
@@ -38,6 +39,9 @@ class HistoryControllerTest {
     private SpeechToTextRequestRepository speechToTextRequestRepository;
 
     @Mock
+    private LiveSessionTurnRepository liveSessionTurnRepository;
+
+    @Mock
     private AudioStorageService audioStorageService;
 
     @Mock
@@ -61,6 +65,7 @@ class HistoryControllerTest {
         historyController = new HistoryController(
                 ttsHistoryRepository,
                 speechToTextRequestRepository,
+                liveSessionTurnRepository,
                 audioStorageService,
                 pollyService,
                 elevenLabsService,
@@ -164,25 +169,26 @@ class HistoryControllerTest {
     }
 
     @Test
-    void testDeleteSelected_All() {
+    void testDeleteSelected_All_SoftDeletesRowsAndRetainsR2Objects() {
         List<Long> ids = List.of(1L, 2L);
-        when(ttsHistoryRepository.findAllByIdInAndUserId(ids, userId)).thenReturn(List.of());
 
         ResponseEntity<Void> response = historyController.deleteSelected(httpRequest, ids, "ALL");
 
         assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
-        verify(ttsHistoryRepository).deleteAllByIdInAndUserId(ids, userId);
-        verify(speechToTextRequestRepository).deleteAllByIdInAndUserId(ids, userId);
+        verify(ttsHistoryRepository).softDeleteAllByIdInAndUserId(eq(ids), eq(userId), any());
+        verify(liveSessionTurnRepository).softDeleteAllByRequestIdInAndUserId(eq(ids), eq(userId), any());
+        verify(speechToTextRequestRepository).softDeleteAllByIdInAndUserId(eq(ids), eq(userId), any());
+        verifyNoInteractions(audioStorageService);
     }
 
     @Test
-    void testClearAll_All() {
-        when(ttsHistoryRepository.findAllByUserId(userId)).thenReturn(List.of());
-
+    void testClearAll_All_SoftDeletesRowsAndRetainsR2Objects() {
         ResponseEntity<Void> response = historyController.clearAll(httpRequest, "ALL");
 
         assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
-        verify(ttsHistoryRepository).deleteAllByUserId(userId);
-        verify(speechToTextRequestRepository).deleteAllByUserId(userId);
+        verify(ttsHistoryRepository).softDeleteAllByUserId(eq(userId), any());
+        verify(liveSessionTurnRepository).softDeleteAllByUserId(eq(userId), any());
+        verify(speechToTextRequestRepository).softDeleteAllByUserId(eq(userId), any());
+        verifyNoInteractions(audioStorageService);
     }
 }

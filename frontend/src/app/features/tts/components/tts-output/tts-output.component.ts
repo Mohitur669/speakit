@@ -26,8 +26,10 @@ import { CommonModule } from '@angular/common';
         <div class="flex flex-col sm:flex-row items-center justify-between gap-6 w-full">
           <div class="flex items-center gap-4 w-full sm:flex-1">
             <button
+              type="button"
+              [attr.aria-label]="isPlaying ? 'Pause generated audio' : 'Play generated audio'"
               (click)="togglePlayPause()"
-              class="w-14 h-14 rounded-full bg-gradient-to-br from-brand-blue to-brand-purple text-white flex items-center justify-center hover:scale-105 hover:shadow-xl hover:shadow-brand-blue/30 active:scale-95 transition-all shadow-lg shrink-0"
+              class="w-14 h-14 rounded-full bg-[#6366F1] hover:bg-[#4F46E5] text-white flex items-center justify-center active:scale-95 transition-colors shadow-sm shrink-0"
             >
               @if (!isPlaying) {
                 <svg class="w-6 h-6 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
@@ -42,25 +44,34 @@ import { CommonModule } from '@angular/common';
             </button>
 
             <div class="flex-1 w-full">
-              <div class="flex justify-between text-xs text-primary-400 mb-2">
+              <div class="flex justify-between text-xs text-primary-500 mb-1">
                 <span>{{ currentTime | number: '1.1-1' }}s</span>
                 <span>{{ duration | number: '1.1-1' }}s</span>
               </div>
-              <div
-                class="h-2 bg-primary-100 dark:bg-primary-800 rounded-full cursor-pointer overflow-hidden group"
+              <button
+                type="button"
+                role="slider"
+                aria-label="Audio playback timeline"
+                [attr.aria-valuemin]="0"
+                [attr.aria-valuemax]="duration"
+                [attr.aria-valuenow]="currentTime"
                 (click)="seekAudio($event)"
+                class="w-full h-11 flex items-center cursor-pointer group"
               >
-                <div
-                  class="h-full bg-brand-blue rounded-full group-hover:shadow-lg group-hover:shadow-brand-blue/30"
-                  [style.width.%]="progressPercent"
-                ></div>
-              </div>
+                <span class="w-full h-2 bg-primary-100 dark:bg-primary-800 rounded-full overflow-hidden block">
+                  <span
+                    class="block h-full bg-[#6366F1] rounded-full"
+                    [style.width.%]="progressPercent"
+                  ></span>
+                </span>
+              </button>
             </div>
           </div>
 
           <button
+            type="button"
             (click)="download.emit()"
-            class="flex items-center justify-center gap-2 w-full sm:w-40 h-12 rounded-xl font-semibold text-sm text-white bg-accent-500 hover:bg-accent-600 transition-all shadow-lg hover:shadow-xl hover:-translate-y-0.5 active:scale-95 shrink-0"
+            class="flex items-center justify-center gap-2 w-full sm:w-40 min-h-[48px] h-12 rounded-xl font-semibold text-sm text-white bg-accent-600 hover:bg-accent-700 transition-colors shadow-sm active:scale-95 shrink-0"
           >
             <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path

@@ -2,7 +2,7 @@ package com.speakit.user.entity;
 
 import com.speakit.billing.entity.PlanType;
 import com.speakit.billing.entity.SubscriptionStatus;
-import com.speakit.shared.entity.BaseEntity;
+import com.speakit.shared.entity.SoftDeletableEntity;
 
 /**
  * User entity representing authenticated users with
@@ -11,23 +11,27 @@ import com.speakit.shared.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 import lombok.experimental.SuperBuilder;
 
 @Entity
-@Table(name = "users", indexes = {
+@Table(name = "t_users", schema = "speakit_user", indexes = {
         @Index(name = "idx_users_username", columnList = "username"),
         @Index(name = "idx_users_email", columnList = "email")
 })
+@SQLRestriction("effective_end_date IS NULL")
+@SQLDelete(sql = "UPDATE speakit_user.t_users SET effective_end_date = COALESCE(effective_end_date, CURRENT_TIMESTAMP) WHERE id = ? AND version = ?")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @SuperBuilder
-public class User extends BaseEntity {
+public class User extends SoftDeletableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "users_seq")
-    @SequenceGenerator(name = "users_seq", sequenceName = "users_seq", allocationSize = 50)
+    @SequenceGenerator(name = "users_seq", sequenceName = "users_seq", schema = "speakit_user", allocationSize = 50)
     private Long id;
 
     @Column(unique = true, nullable = false, length = 50)

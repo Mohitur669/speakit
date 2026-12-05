@@ -20,6 +20,8 @@ struct VoiceCatalogSheet: View {
     @State private var selectedLanguage: String = "ALL"
     @State private var voices: [Voice] = Voice.samples
     @State private var tempSelectedVoice: Voice
+    @State private var voicesLoadError: String? = nil
+    @State private var showPaywall: Bool = false
     
     init(selectedVoice: Binding<Voice>) {
         self._selectedVoice = selectedVoice
@@ -27,341 +29,288 @@ struct VoiceCatalogSheet: View {
     }
     
     var body: some View {
-        VStack(spacing: 0) {
-            // Header Bar
-            HStack {
-                Button(action: {
-                    dismiss()
-                }) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(Color.speakitTextPrimary)
-                        .frame(width: 44, height: 44)
-                }
-                
-                Spacer()
-                
-                Text("Select Voice")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(Color.speakitTextPrimary)
-                
-                Spacer()
-                
-                Button(action: {
-                    selectedVoice = tempSelectedVoice
-                    dismiss()
-                }) {
-                    Text("Done")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(Color.speakitPrimary)
-                        .frame(height: 44)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            
-            // Search Bar
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundColor(Color.speakitTextTertiary)
-                
-                TextField("Search by name, language or dialect…", text: $searchText)
-                    .font(.system(size: 15))
-                    .foregroundColor(Color.speakitTextPrimary)
-                
-                if !searchText.isEmpty {
-                    Button(action: { searchText = "" }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(Color.speakitTextTertiary)
-                    }
-                }
-            }
-            .padding(.horizontal, 12)
-            .frame(height: 44)
-            .background(Color.speakitCardSurface)
-            .cornerRadius(12)
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.speakitBorder, lineWidth: 1)
-            )
-            .padding(.horizontal, SpeakITSpacing.screenMargin)
-            .padding(.top, 8)
-            
-            // Primary Engine Filter Chips Horizontal Bar
-            ScrollView(.horizontal, showsIndicators: false) {
+        NavigationStack {
+            VStack(spacing: 0) {
+                // Search Bar
                 HStack(spacing: 8) {
-                    ForEach(VoiceCategory.allCases) { category in
-                        let isSelected = selectedCategory == category
-                        Button(action: {
-                            HapticManager.shared.selection()
-                            withAnimation(.easeInOut(duration: 0.15)) {
-                                selectedCategory = category
-                                validateLanguageSelection()
-                            }
-                        }) {
-                            Text(category.rawValue)
-                                .font(.system(size: 13, weight: isSelected ? .bold : .semibold))
-                                .foregroundColor(isSelected ? .white : Color.speakitTextPrimary)
-                                .padding(.horizontal, 16)
-                                .frame(height: 34)
-                                .background(isSelected ? Color.speakitPrimary : Color.speakitCardSurface)
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule()
-                                        .stroke(isSelected ? Color.speakitPrimary : Color.speakitBorder, lineWidth: 1)
-                                 )
-                                 .shadow(color: isSelected ? Color.speakitPrimary.opacity(0.3) : .clear, radius: 4, y: 2)
+                    Image(systemName: "magnifyingglass")
+                        .font(.speakitSecondary.weight(.medium))
+                        .foregroundColor(Color.speakitTextTertiary)
+                        .accessibilityHidden(true)
+                    
+                    TextField("Search by name, language or dialect…", text: $searchText)
+                        .font(.speakitBody)
+                        .foregroundColor(Color.speakitTextPrimary)
+                    
+                    if !searchText.isEmpty {
+                        Button(action: { searchText = "" }) {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundColor(Color.speakitTextTertiary)
+                                .frame(minWidth: SpeakITSpacing.minTouchTarget, minHeight: SpeakITSpacing.minTouchTarget)
+                                .contentShape(Rectangle())
                         }
+                        .accessibilityLabel("Clear search")
                     }
                 }
-                .padding(.horizontal, SpeakITSpacing.screenMargin)
-            }
-            .padding(.top, 10)
-            .padding(.bottom, 6)
-            
-            // Secondary Visual Filter Bar: Gender, Language, and Reset Icon
-            HStack(spacing: 8) {
-                // Gender Filter Segmented Capsule
-                HStack(spacing: 2) {
-                    ForEach(["ALL", "FEMALE", "MALE"], id: \.self) { g in
-                        let isSelected = selectedGender == g
-                        Button(action: {
-                            HapticManager.shared.selection()
-                            withAnimation(.easeInOut(duration: 0.15)) {
-                                selectedGender = g
-                            }
-                        }) {
-                            HStack(spacing: 3) {
-                                if g == "FEMALE" {
-                                    Text("♀")
-                                        .font(.system(size: 11, weight: .bold))
-                                } else if g == "MALE" {
-                                    Text("♂")
-                                        .font(.system(size: 11, weight: .bold))
-                                }
-                                Text(g == "ALL" ? "All" : (g == "FEMALE" ? "Female" : "Male"))
-                                    .font(.system(size: 11, weight: isSelected ? .bold : .semibold))
-                                    .lineLimit(1)
-                            }
-                            .padding(.horizontal, 8)
-                            .frame(height: 30)
-                            .background(
-                                isSelected
-                                    ? (g == "FEMALE" ? Color(hex: "E85D75") : (g == "MALE" ? Color(hex: "2563EB") : Color.speakitPrimary))
-                                    : Color.clear
-                            )
-                            .foregroundColor(isSelected ? .white : Color.speakitTextPrimary)
-                            .clipShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(2)
+                .padding(.leading, 12)
+                .padding(.trailing, searchText.isEmpty ? 12 : 2)
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
                 .background(Color.speakitCardSurface)
-                .clipShape(Capsule())
+                .cornerRadius(12)
                 .overlay(
-                    Capsule()
+                    RoundedRectangle(cornerRadius: 12)
                         .stroke(Color.speakitBorder, lineWidth: 1)
                 )
-                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, SpeakITSpacing.screenMargin)
+                .padding(.top, 8)
                 
-                // Language Dropdown Menu (directly adjacent to Gender, zero gap margin)
-                SpeakITDropdownContainer {
-                    HStack(spacing: 4) {
-                        Image(systemName: "globe")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(selectedLanguage == "ALL" ? Color.speakitPrimary : .white)
-                        Text(selectedLanguage == "ALL" ? "Language" : selectedLanguage)
-                            .font(.system(size: 11, weight: isSelectedLanguageActive ? .bold : .semibold))
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .frame(maxWidth: 88)
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundColor(selectedLanguage == "ALL" ? Color.speakitTextTertiary : .white)
-                    }
-                    .padding(.horizontal, 10)
-                    .frame(height: 34)
-                    .background(selectedLanguage == "ALL" ? Color.speakitCardSurface : Color.speakitPrimary)
-                    .foregroundColor(selectedLanguage == "ALL" ? Color.speakitTextPrimary : .white)
-                    .clipShape(Capsule())
-                    .overlay(
-                        Capsule()
-                            .stroke(selectedLanguage == "ALL" ? Color.speakitBorder : Color.speakitPrimary, lineWidth: 1)
-                    )
-                } content: { isPresented in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            SpeakITDropdownOptionRow(
-                                title: "All Languages",
-                                icon: "globe",
-                                isSelected: selectedLanguage == "ALL",
-                                accentColor: Color.speakitPrimary
-                            ) {
+                // Primary Engine Filter Chips Horizontal Bar
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(VoiceCategory.allCases) { category in
+                            let isSelected = selectedCategory == category
+                            Button(action: {
+                                HapticManager.shared.selection()
                                 withAnimation(.easeInOut(duration: 0.15)) {
-                                    selectedLanguage = "ALL"
+                                    selectedCategory = category
+                                    validateLanguageSelection()
                                 }
-                                isPresented.wrappedValue = false
-                            }
-
-                            Divider().padding(.horizontal, 10).opacity(0.4)
-
-                            ForEach(availableLanguages, id: \.self) { lang in
-                                SpeakITDropdownOptionRow(
-                                    title: lang,
-                                    isSelected: selectedLanguage == lang,
-                                    accentColor: Color.speakitPrimary
-                                ) {
-                                    withAnimation(.easeInOut(duration: 0.15)) {
-                                        selectedLanguage = lang
-                                    }
-                                    isPresented.wrappedValue = false
-                                }
-
-                                if lang != availableLanguages.last {
-                                    Divider().padding(.horizontal, 10).opacity(0.3)
-                                }
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                    .frame(minWidth: 180)
-                    .frame(maxHeight: 300)
-                    .background(Color.speakitCardSurface)
-                }
-                .fixedSize(horizontal: true, vertical: false)
-                
-                Spacer()
-            }
-            .padding(.horizontal, SpeakITSpacing.screenMargin)
-            .padding(.top, 4)
-            .padding(.bottom, 8)
-            
-            // Sub-header with Results Count and Clear Button
-            HStack {
-                Text("\(filteredVoices.count) voices")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(Color.speakitTextSecondary)
-                    .textCase(.uppercase)
-                
-                if hasActiveFilters {
-                    Text("• Filter Active")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(Color.speakitPrimary)
-                }
-                
-                Spacer()
-                
-                if hasActiveFilters {
-                    Button(action: {
-                        HapticManager.shared.selection()
-                        withAnimation(.easeInOut(duration: 0.15)) {
-                            resetFilters()
-                        }
-                    }) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "arrow.counterclockwise")
-                                .font(.system(size: 10, weight: .bold))
-                            Text("Reset")
-                                .font(.system(size: 11, weight: .bold))
-                        }
-                        .foregroundColor(Color.speakitPrimary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(Color.speakitBadgeBackground)
-                        .clipShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .transition(.opacity)
-                }
-            }
-            .padding(.horizontal, SpeakITSpacing.screenMargin)
-            .padding(.bottom, 6)
-            
-            // Middle Content: Expanding List or Empty State
-            if filteredVoices.isEmpty {
-                VStack(spacing: 14) {
-                    Spacer()
-                    Image(systemName: "speaker.slash")
-                        .font(.system(size: 44))
-                        .foregroundColor(Color.speakitTextTertiary)
-                    Text("No matching voices")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundColor(Color.speakitTextPrimary)
-                    Text("Try adjusting your filters or search keywords.")
-                        .font(.system(size: 14))
-                        .foregroundColor(Color.speakitTextSecondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
-                    Button(action: {
-                        withAnimation(.easeInOut(duration: 0.15)) {
-                            resetFilters()
-                        }
-                    }) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "arrow.counterclockwise")
-                                .font(.system(size: 12, weight: .bold))
-                            Text("Reset All Filters")
-                                .font(.system(size: 13, weight: .bold))
-                        }
-                        .foregroundColor(Color.speakitPrimary)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
-                        .background(Color.speakitBadgeBackground)
-                        .clipShape(Capsule())
-                    }
-                    Spacer()
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 10) {
-                        ForEach(filteredVoices) { voice in
-                            let isLocked = (appState.currentUser?.planType ?? .free) < voice.requiresPlan
-                            SpeakITVoiceRow(
-                                voice: voice,
-                                isSelected: tempSelectedVoice.id == voice.id,
-                                isLocked: isLocked,
-                                onSelect: {
-                                    if isLocked {
-                                        appState.showPaywallSheet = true
-                                    } else {
-                                        tempSelectedVoice = voice
-                                    }
-                                },
-                                onPreview: {
-                                    AudioPlayerManager.shared.loadAndPlay(
-                                        url: URL(string: voice.previewURL ?? "https://example.com") ?? URL(fileURLWithPath: ""),
-                                        title: voice.name,
-                                        subtitle: voice.engineDisplayName
+                            }) {
+                                Text(category.rawValue)
+                                    .font(.speakitCaption.weight(isSelected ? .bold : .semibold))
+                                    .foregroundColor(isSelected ? .white : Color.speakitTextPrimary)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 8)
+                                    .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                                    .background(isSelected ? Color.speakitPrimary : Color.speakitCardSurface)
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(isSelected ? Color.speakitPrimary : Color.speakitBorder, lineWidth: 1)
                                     )
-                                }
-                            )
+                            }
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
                         }
                     }
                     .padding(.horizontal, SpeakITSpacing.screenMargin)
-                    .padding(.top, 4)
-                    .padding(.bottom, 16)
+                }
+                .padding(.top, 10)
+                .padding(.bottom, 6)
+                
+                // Secondary Filter Bar: Native Gender Picker & Language Menu
+                HStack(spacing: 10) {
+                    Picker("Gender", selection: $selectedGender) {
+                        Text("All").tag("ALL")
+                        Text("Female").tag("FEMALE")
+                        Text("Male").tag("MALE")
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: selectedGender) { _, _ in
+                        HapticManager.shared.selection()
+                    }
+                    
+                    Menu {
+                        Button(action: { selectedLanguage = "ALL" }) {
+                            if selectedLanguage == "ALL" {
+                                Label("All Languages", systemImage: "checkmark")
+                            } else {
+                                Text("All Languages")
+                            }
+                        }
+                        Divider()
+                        ForEach(availableLanguages, id: \.self) { lang in
+                            Button(action: { selectedLanguage = lang }) {
+                                if selectedLanguage == lang {
+                                    Label(lang, systemImage: "checkmark")
+                                } else {
+                                    Text(lang)
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "globe")
+                                .font(.speakitCaption.weight(.semibold))
+                            Text(selectedLanguage == "ALL" ? "Language" : selectedLanguage)
+                                .font(.speakitCaption.weight(isSelectedLanguageActive ? .bold : .semibold))
+                                .lineLimit(1)
+                            Image(systemName: "chevron.down")
+                                .font(.speakitCaptionSmall.weight(.semibold))
+                        }
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                        .background(selectedLanguage == "ALL" ? Color.speakitCardSurface : Color.speakitPrimary)
+                        .foregroundColor(selectedLanguage == "ALL" ? Color.speakitTextPrimary : .white)
+                        .clipShape(Capsule())
+                        .overlay(
+                            Capsule()
+                                .stroke(selectedLanguage == "ALL" ? Color.speakitBorder : Color.speakitPrimary, lineWidth: 1)
+                        )
+                    }
+                    .accessibilityLabel("Filter by language: \(selectedLanguage == "ALL" ? "All Languages" : selectedLanguage)")
+                }
+                .padding(.horizontal, SpeakITSpacing.screenMargin)
+                .padding(.top, 4)
+                .padding(.bottom, 8)
+                
+                // Offline/Load Notice (only when live fetch fails)
+                if let voicesLoadError = voicesLoadError {
+                    HStack(spacing: 8) {
+                        Image(systemName: "wifi.slash")
+                            .font(.speakitCaption)
+                            .foregroundColor(Color.speakitWarning)
+                        Text(voicesLoadError)
+                            .font(.speakitCaption)
+                            .foregroundColor(Color.speakitTextSecondary)
+                        Spacer()
+                        Button("Retry") {
+                            Task { await loadVoicesFromBackend() }
+                        }
+                        .font(.speakitCaption.weight(.bold))
+                        .foregroundColor(Color.speakitAccentText)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                    }
+                    .padding(.horizontal, SpeakITSpacing.screenMargin)
+                }
+                
+                // Sub-header with Results Count and Clear Button
+                HStack {
+                    Text("\(filteredVoices.count) voices")
+                        .font(.speakitCaption.weight(.semibold))
+                        .foregroundColor(Color.speakitTextSecondary)
+                    
+                    if hasActiveFilters {
+                        Text("• Filtered")
+                            .font(.speakitCaption.weight(.bold))
+                            .foregroundColor(Color.speakitAccentText)
+                    }
+                    
+                    Spacer()
+                    
+                    if hasActiveFilters {
+                        Button(action: {
+                            HapticManager.shared.selection()
+                            withAnimation(.easeInOut(duration: 0.15)) {
+                                resetFilters()
+                            }
+                        }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.counterclockwise")
+                                Text("Reset")
+                            }
+                            .font(.speakitCaption.weight(.bold))
+                            .foregroundColor(Color.speakitAccentText)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                            .background(Color.speakitBadgeBackground)
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .transition(.opacity)
+                    }
+                }
+                .padding(.horizontal, SpeakITSpacing.screenMargin)
+                .padding(.bottom, 6)
+                
+                // Middle Content: Expanding List or Empty State
+                if filteredVoices.isEmpty {
+                    VStack(spacing: 14) {
+                        Spacer()
+                        Image(systemName: "speaker.slash")
+                            .font(.speakitTitleLarge)
+                            .foregroundColor(Color.speakitTextTertiary)
+                            .accessibilityHidden(true)
+                        Text("No matching voices")
+                            .font(.speakitHeadline)
+                            .foregroundColor(Color.speakitTextPrimary)
+                        Text("Try adjusting your filters or search keywords.")
+                            .font(.speakitSecondary)
+                            .foregroundColor(Color.speakitTextSecondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 32)
+                        Button(action: {
+                            withAnimation(.easeInOut(duration: 0.15)) {
+                                resetFilters()
+                            }
+                        }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.counterclockwise")
+                                Text("Reset All Filters")
+                            }
+                            .font(.speakitSecondary.weight(.bold))
+                            .foregroundColor(Color.speakitAccentText)
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                            .background(Color.speakitBadgeBackground)
+                            .clipShape(Capsule())
+                        }
+                        Spacer()
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 10) {
+                            ForEach(filteredVoices) { voice in
+                                let isLocked = (appState.currentUser?.effectivePlanType ?? .free) < voice.requiresPlan
+                                SpeakITVoiceRow(
+                                    voice: voice,
+                                    isSelected: tempSelectedVoice.id == voice.id,
+                                    isLocked: isLocked,
+                                    onSelect: {
+                                        if isLocked {
+                                            showPaywall = true
+                                        } else {
+                                            tempSelectedVoice = voice
+                                        }
+                                    },
+                                    onPreview: {
+                                        if let rawURL = voice.previewURL, let previewURL = URL(string: rawURL) {
+                                            AudioPlayerManager.shared.loadAndPlay(
+                                                url: previewURL,
+                                                title: voice.name,
+                                                subtitle: voice.engineDisplayName
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                        .padding(.horizontal, SpeakITSpacing.screenMargin)
+                        .padding(.top, 4)
+                        .padding(.bottom, 16)
+                    }
+                }
+                
+                // Bottom Action Button
+                SpeakITButton(
+                    title: "Select Voice",
+                    style: .primary
+                ) {
+                    selectedVoice = tempSelectedVoice
+                    dismiss()
+                }
+                .accessibilityIdentifier("voices.useVoice")
+                .padding(.horizontal, SpeakITSpacing.screenMargin)
+                .padding(.bottom, 24)
+                .padding(.top, 8)
+            }
+            .background(Color.speakitScreenBackground.ignoresSafeArea())
+            .navigationTitle("Select Voice")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
                 }
             }
-            
-            // Bottom Action Button (matching other screens button style coding)
-            SpeakITButton(
-                title: "Select Voice",
-                style: .primary
-            ) {
-                selectedVoice = tempSelectedVoice
-                dismiss()
+            .sheet(isPresented: $showPaywall) {
+                SubscriptionPaywallView()
             }
-            .accessibilityIdentifier("voices.useVoice")
-            .padding(.horizontal, SpeakITSpacing.screenMargin)
-            .padding(.bottom, 24)
-            .padding(.top, 8)
-        }
-        .background(Color.speakitScreenBackground.ignoresSafeArea())
-        .task {
-            await loadVoicesFromBackend()
+            .task {
+                await loadVoicesFromBackend()
+            }
         }
     }
     
@@ -436,10 +385,13 @@ struct VoiceCatalogSheet: View {
             if !fetchedVoices.isEmpty {
                 await MainActor.run {
                     self.voices = fetchedVoices
+                    self.voicesLoadError = nil
                 }
             }
         } catch {
-            print("Failed to load voices from backend: \(error). Using design pack defaults.")
+            await MainActor.run {
+                self.voicesLoadError = "Could not refresh voice catalog. Showing built-in voices."
+            }
         }
     }
 }

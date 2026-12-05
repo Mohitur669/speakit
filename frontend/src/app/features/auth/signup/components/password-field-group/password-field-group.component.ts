@@ -11,13 +11,13 @@ import { isPasswordValid, PasswordRequirementsComponent } from '../../../../../s
     <div class="space-y-5">
       <div>
         <div class="flex items-center justify-between mb-2">
-          <label class="block text-sm font-medium text-primary-700 dark:text-primary-300"
+          <label for="signup-password" class="block text-sm font-medium text-primary-700 dark:text-primary-300"
             >Password</label
           >
           <button
             type="button"
             (click)="showPolicyModal.emit(true)"
-            class="text-[10px] font-bold text-brand-blue hover:underline"
+            class="text-xs font-semibold text-[#6366F1] dark:text-indigo-400 hover:underline"
           >
             Password Policy
           </button>
@@ -25,18 +25,21 @@ import { isPasswordValid, PasswordRequirementsComponent } from '../../../../../s
 
         <div class="relative">
           <input
+            id="signup-password"
             [(ngModel)]="password"
             (ngModelChange)="passwordChange.emit($event)"
             name="password"
             [type]="showPassword() ? 'text' : 'password'"
+            autocomplete="new-password"
             required
             placeholder="••••••••"
-            class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all"
+            class="w-full min-h-[44px] pl-4 pr-12 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
           />
           <button
             type="button"
             (click)="showPassword.update(v => !v)"
-            class="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-primary-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"
+            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+            class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-primary-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"
           >
             @if (!showPassword()) {
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -69,23 +72,26 @@ import { isPasswordValid, PasswordRequirementsComponent } from '../../../../../s
       </div>
 
       <div>
-        <label class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
+        <label for="signup-confirm-password" class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
           >Confirm Password</label
         >
         <div class="relative">
           <input
+            id="signup-confirm-password"
             [(ngModel)]="confirmPassword"
             (ngModelChange)="confirmPasswordChange.emit($event)"
             name="confirmPassword"
             [type]="showConfirmPassword() ? 'text' : 'password'"
+            autocomplete="new-password"
             required
             placeholder="••••••••"
-            class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/50 focus:border-brand-blue transition-all"
+            class="w-full min-h-[44px] pl-4 pr-12 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
           />
           <button
             type="button"
             (click)="showConfirmPassword.update(v => !v)"
-            class="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-primary-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"
+            [attr.aria-label]="showConfirmPassword() ? 'Hide confirm password' : 'Show confirm password'"
+            class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-primary-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"
           >
             @if (!showConfirmPassword()) {
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

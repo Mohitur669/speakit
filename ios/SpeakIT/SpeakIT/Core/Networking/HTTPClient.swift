@@ -521,7 +521,7 @@ final class HTTPClient {
         case 422: return "Unable to process the submitted data. Please review and try again."
         case 429: return "Rate limit exceeded. Please wait a moment and try again."
         case 500...599: return "Our servers are temporarily experiencing issues. Please try again shortly."
-        default: return "An unexpected error occurred. Please try again."
+        default: return "The request failed (status \(statusCode)). Check your connection and try again."
         }
     }
 }
@@ -530,7 +530,7 @@ final class HTTPClient {
 extension Error {
     var userFriendlyMessage: String {
         if let apiError = self as? APIError {
-            return apiError.errorDescription ?? "An unexpected error occurred."
+            return apiError.errorDescription ?? "The request could not be completed. Check your connection and try again."
         }
         return HTTPClient.sanitizeUserFacingMessage(self.localizedDescription)
     }

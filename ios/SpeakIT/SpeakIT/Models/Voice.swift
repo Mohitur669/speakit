@@ -153,8 +153,8 @@ struct Voice: Codable, Identifiable, Hashable {
             requiresPlan: .free
         ),
         Voice(
-            id: "Matthew",
-            name: "Matthew",
+            id: "Matthew-Neural",
+            name: "Matthew (Neural)",
             languageCode: "en-US",
             languageName: "US English",
             gender: "MALE",
@@ -193,8 +193,8 @@ struct Voice: Codable, Identifiable, Hashable {
             requiresPlan: .pro
         ),
         Voice(
-            id: "Matthew",
-            name: "Matthew",
+            id: "Matthew-Neural",
+            name: "Matthew (Neural)",
             languageCode: "en-US",
             languageName: "US English",
             gender: "MALE",

@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import Combine
 
 struct UpdateEmailSheet: View {
     @Environment(AppState.self) private var appState
@@ -17,11 +16,10 @@ struct UpdateEmailSheet: View {
     @State private var currentPassword: String = ""
     @State private var otp: String = ""
     @State private var step: Int = 1 // 1: Password entry & OTP request, 2: OTP & New Email
-    @State private var showPassword: Bool = false
     @State private var isLoading: Bool = false
     @State private var errorMessage: String? = nil
     @State private var cooldownSeconds: Int = 0
-    @State private var timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    @State private var cooldownTask: Task<Void, Never>? = nil
     
     var body: some View {
         NavigationStack {
@@ -49,10 +47,8 @@ struct UpdateEmailSheet: View {
                     }
                 }
             }
-            .onReceive(timer) { _ in
-                if cooldownSeconds > 0 {
-                    cooldownSeconds -= 1
-                }
+            .onDisappear {
+                cooldownTask?.cancel()
             }
             .speakITToast(message: $errorMessage, style: .error, bottomPadding: 20)
         }
@@ -69,25 +65,25 @@ struct UpdateEmailSheet: View {
                         .fill(Color.speakitPrimary.opacity(0.12))
                         .frame(width: 44, height: 44)
                     Image(systemName: "envelope.badge.shield.half.filled")
-                        .foregroundColor(Color.speakitPrimary)
-                        .font(.system(size: 18))
+                        .foregroundColor(Color.speakitAccentText)
+                        .font(.speakitHeadline)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Security Verification")
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.speakitHeadline)
                         .foregroundColor(Color.speakitTextPrimary)
                     Text("Enter your password to authorize an email change.")
-                        .font(.system(size: 13))
+                        .font(.speakitCaption)
                         .foregroundColor(Color.speakitTextSecondary)
                 }
             }
             
             VStack(alignment: .leading, spacing: 6) {
                 Text("Current Email")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextSecondary)
                 Text(appState.currentUser?.email ?? "")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.speakitBody.weight(.medium))
                     .foregroundColor(Color.speakitTextPrimary)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -97,29 +93,15 @@ struct UpdateEmailSheet: View {
             
             VStack(alignment: .leading, spacing: 6) {
                 Text("Current Password *")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextSecondary)
                 
-                HStack {
-                    if showPassword {
-                        TextField("Enter current password", text: $currentPassword)
-                            .autocapitalization(.none)
-                            .disableAutocorrection(true)
-                    } else {
-                        SecureField("Enter current password", text: $currentPassword)
-                    }
-                    
-                    Button(action: { showPassword.toggle() }) {
-                        Image(systemName: showPassword ? "eye.slash" : "eye")
-                            .foregroundColor(Color.speakitTextTertiary)
-                    }
-                }
-                .padding(12)
-                .background(Color.speakitCard)
-                .cornerRadius(12)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color.speakitBorder, lineWidth: 1)
+                SpeakITTextField(
+                    placeholder: "Enter current password",
+                    text: $currentPassword,
+                    icon: "lock.fill",
+                    isSecure: true,
+                    textContentType: .password
                 )
             }
             
@@ -145,22 +127,22 @@ struct UpdateEmailSheet: View {
                         .fill(Color.speakitPrimary.opacity(0.12))
                         .frame(width: 44, height: 44)
                     Image(systemName: "lock.shield.fill")
-                        .foregroundColor(Color.speakitPrimary)
-                        .font(.system(size: 18))
+                        .foregroundColor(Color.speakitAccentText)
+                        .font(.speakitHeadline)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Enter Verification Code")
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.speakitHeadline)
                         .foregroundColor(Color.speakitTextPrimary)
                     Text("Sent to \(appState.currentUser?.email ?? "your current email")")
-                        .font(.system(size: 13))
+                        .font(.speakitCaption)
                         .foregroundColor(Color.speakitTextSecondary)
                 }
             }
             
             VStack(alignment: .leading, spacing: 6) {
                 Text("New Email Address *")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextSecondary)
                 
                 SpeakITTextField(
@@ -174,7 +156,7 @@ struct UpdateEmailSheet: View {
             
             VStack(alignment: .leading, spacing: 6) {
                 Text("Verification Code (OTP) *")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextSecondary)
                 
                 SpeakITTextField(
@@ -191,14 +173,15 @@ struct UpdateEmailSheet: View {
                 }) {
                     if cooldownSeconds > 0 {
                         Text("Resend code in \(cooldownSeconds)s")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.speakitCaption.weight(.medium))
                             .foregroundColor(Color.speakitTextTertiary)
                     } else {
                         Text("Resend Code")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(Color.speakitPrimary)
+                            .font(.speakitCaption.weight(.semibold))
+                            .foregroundColor(Color.speakitAccentText)
                     }
                 }
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
                 .disabled(cooldownSeconds > 0 || isLoading)
                 
                 Spacer()
@@ -231,13 +214,28 @@ struct UpdateEmailSheet: View {
                 
                 await MainActor.run {
                     self.isLoading = false
-                    self.cooldownSeconds = 60
+                    self.startCooldown()
                     self.step = 2
                 }
             } catch {
                 await MainActor.run {
                     self.isLoading = false
                     self.errorMessage = error.userFriendlyMessage
+                }
+            }
+        }
+    }
+    
+    private func startCooldown() {
+        cooldownTask?.cancel()
+        cooldownSeconds = 60
+        cooldownTask = Task {
+            while cooldownSeconds > 0 && !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                if !Task.isCancelled && cooldownSeconds > 0 {
+                    await MainActor.run {
+                        cooldownSeconds -= 1
+                    }
                 }
             }
         }

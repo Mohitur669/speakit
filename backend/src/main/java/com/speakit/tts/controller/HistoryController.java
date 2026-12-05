@@ -1,6 +1,7 @@
 package com.speakit.tts.controller;
 
 import com.speakit.stt.entity.SpeechToTextRequest;
+import com.speakit.stt.repository.LiveSessionTurnRepository;
 import org.jspecify.annotations.Nullable;
 import com.speakit.stt.repository.SpeechToTextRequestRepository;
 import com.speakit.tts.dto.TtsHistoryDto;
@@ -40,6 +41,7 @@ public class HistoryController {
 
     private final TtsHistoryRepository ttsHistoryRepository;
     private final SpeechToTextRequestRepository speechToTextRequestRepository;
+    private final LiveSessionTurnRepository liveSessionTurnRepository;
     private final AudioStorageService audioStorageService;
     private final PollyService pollyService;
     private final ElevenLabsService elevenLabsService;
@@ -327,17 +329,17 @@ public class HistoryController {
         }
 
         String filterType = (type != null) ? type.trim().toUpperCase() : "ALL";
+        java.time.OffsetDateTime now = java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC);
 
         if (!"STT".equals(filterType)) {
-            List<com.speakit.tts.entity.TtsHistory> items = ttsHistoryRepository.findAllByIdInAndUserId(ids, userId);
-            for (var item : items) {
-                audioStorageService.deleteAudio(item.getStorageKey(), item.getAudioUrl());
-            }
-            ttsHistoryRepository.deleteAllByIdInAndUserId(ids, userId);
+            ttsHistoryRepository.softDeleteAllByIdInAndUserId(ids, userId, now);
         }
 
         if (!"TTS".equals(filterType)) {
-            speechToTextRequestRepository.deleteAllByIdInAndUserId(ids, userId);
+            if (liveSessionTurnRepository != null) {
+                liveSessionTurnRepository.softDeleteAllByRequestIdInAndUserId(ids, userId, now);
+            }
+            speechToTextRequestRepository.softDeleteAllByIdInAndUserId(ids, userId, now);
         }
 
         return ResponseEntity.noContent().build();
@@ -354,17 +356,17 @@ public class HistoryController {
         }
 
         String filterType = (type != null) ? type.trim().toUpperCase() : "ALL";
+        java.time.OffsetDateTime now = java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC);
 
         if (!"STT".equals(filterType)) {
-            List<com.speakit.tts.entity.TtsHistory> items = ttsHistoryRepository.findAllByUserId(userId);
-            for (var item : items) {
-                audioStorageService.deleteAudio(item.getStorageKey(), item.getAudioUrl());
-            }
-            ttsHistoryRepository.deleteAllByUserId(userId);
+            ttsHistoryRepository.softDeleteAllByUserId(userId, now);
         }
 
         if (!"TTS".equals(filterType)) {
-            speechToTextRequestRepository.deleteAllByUserId(userId);
+            if (liveSessionTurnRepository != null) {
+                liveSessionTurnRepository.softDeleteAllByUserId(userId, now);
+            }
+            speechToTextRequestRepository.softDeleteAllByUserId(userId, now);
         }
 
         return ResponseEntity.noContent().build();

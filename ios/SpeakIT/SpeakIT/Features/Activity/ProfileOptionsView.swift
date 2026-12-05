@@ -29,10 +29,8 @@ struct ProfileOptionsView: View {
     }
     
     @State private var activeSheet: ActiveProfileSheet? = nil
-    @State private var sheetDetent: PresentationDetent = .medium
     @State private var successMessage: String? = nil
     @State private var errorMessage: String? = nil
-    @AppStorage("hapticsEnabled") private var hapticsEnabled: Bool = true
     
     var body: some View {
         ScrollView {
@@ -60,7 +58,7 @@ struct ProfileOptionsView: View {
                         )
                         
                         Text("Tap photo to change")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.speakitCaption.weight(.medium))
                             .foregroundColor(Color.speakitTextSecondary)
                     }
                     Spacer()
@@ -117,21 +115,11 @@ struct ProfileOptionsView: View {
         .background(Color.speakitScreenBackground.ignoresSafeArea())
         .navigationTitle("Personal Information")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: Binding(
-            get: { activeSheet != nil },
-            set: { isPresented in
-                if !isPresented {
-                    activeSheet = nil
-                    sheetDetent = .medium
-                }
-            }
-        )) {
-            if let sheet = activeSheet {
-                sheetDestination(for: sheet)
-                    .presentationDetents([.medium], selection: $sheetDetent)
-                    .presentationDragIndicator(.visible)
-                    .presentationBackground(Color.speakitScreenBackground)
-            }
+        .sheet(item: $activeSheet) { sheet in
+            sheetDestination(for: sheet)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Color.speakitScreenBackground)
         }
         .speakITToast(successMessage: $successMessage, errorMessage: $errorMessage, bottomPadding: 16)
     }
@@ -183,21 +171,20 @@ struct ProfileOptionsView: View {
         Button(action: {
             guard activeSheet == nil else { return }
             HapticManager.shared.selection()
-            sheetDetent = .medium
             action()
         }) {
             HStack(spacing: 12) {
                 Image(systemName: icon)
-                    .font(.system(size: 15))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitSecondary)
+                    .foregroundColor(Color.speakitAccentText)
                     .frame(width: 24)
                 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.speakitSecondary.weight(.semibold))
                         .foregroundColor(Color.speakitTextPrimary)
                     Text(subtitle)
-                        .font(.system(size: 11))
+                        .font(.speakitCaptionSmall)
                         .foregroundColor(Color.speakitTextSecondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -205,11 +192,11 @@ struct ProfileOptionsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextTertiary)
             }
             .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: SpeakITSpacing.minTouchTarget, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

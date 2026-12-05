@@ -1,34 +1,39 @@
 package com.speakit.notification.entity;
 
-import com.speakit.shared.entity.BaseEntity;
+import com.speakit.shared.entity.SoftDeletableEntity;
 import com.speakit.user.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 /**
  * Audit ledger entity capturing the full lifecycle of automated midnight
  * and manual disaster-recovery log backups to Cloudflare R2.
  */
 @Entity
-@Table(name = "log_backup_audits", indexes = {
+@Table(name = "t_log_backup_audits", schema = "speakit_common", indexes = {
     @Index(name = "idx_log_backup_audits_user_id", columnList = "user_id"),
     @Index(name = "idx_log_backup_audits_status", columnList = "status"),
     @Index(name = "idx_log_backup_audits_created_at", columnList = "created_at"),
     @Index(name = "idx_log_backup_audits_trigger", columnList = "trigger_type, status")
 })
+@SQLRestriction("effective_end_date IS NULL")
+@SQLDelete(sql = "UPDATE speakit_common.t_log_backup_audits SET effective_end_date = COALESCE(effective_end_date, CURRENT_TIMESTAMP) WHERE id = ? AND version = ?")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @SuperBuilder
-public class LogBackupAudit extends BaseEntity {
+public class LogBackupAudit extends SoftDeletableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "log_backup_audit_seq")
     @SequenceGenerator(
         name = "log_backup_audit_seq",
         sequenceName = "log_backup_audit_seq",
+        schema = "speakit_common",
         allocationSize = 50
     )
     private Long id;

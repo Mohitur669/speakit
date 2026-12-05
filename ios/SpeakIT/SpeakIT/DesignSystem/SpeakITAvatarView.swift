@@ -17,6 +17,7 @@ import PhotosUI
 struct SpeakITAvatarView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
     let user: User?
     var size: CGFloat = 54
@@ -44,69 +45,33 @@ struct SpeakITAvatarView: View {
         [Color(red: 0.95, green: 0.32, blue: 0.48), Color(red: 0.98, green: 0.50, blue: 0.35)]  // Rose-Peach
     ]
     
-    private var resolvedUser: User {
-        user ?? appState.currentUser ?? User.sample
+    private var resolvedUser: User? {
+        user ?? appState.currentUser
     }
     
     private var hasCustomPhoto: Bool {
-        if let url = resolvedUser.avatarUrl, !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if let url = resolvedUser?.avatarUrl, !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return true
         }
         return false
     }
     
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            // Main Circular Avatar
-            Group {
-                if let image = loadedImage {
-                    // Tier 1: Custom Photo
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: size, height: size)
-                        .clipShape(Circle())
-                } else if !resolvedUser.initials.isEmpty && resolvedUser.initials != "U" {
-                    // Tier 2: Deterministic Monogram Initials
-                    initialsMonogramView
-                } else {
-                    // Tier 3: SF Symbol Fallback
-                    sfSymbolFallbackView
-                }
-            }
-            .frame(width: size, height: size)
-            // Subtle 1pt border preventing bright/dark images from blending into background
-            .overlay(
-                Circle()
-                    .stroke(
-                        colorScheme == .dark ? Color.white.opacity(0.12) : Color.black.opacity(0.08),
-                        lineWidth: 1
-                    )
-            )
-            // Progress spinner while uploading or removing
-            .overlay {
-                if isProcessing {
-                    ZStack {
-                        Circle()
-                            .fill(Color.black.opacity(0.45))
-                        ProgressView()
-                            .tint(.white)
-                            .scaleEffect(max(0.7, size / 70.0))
-                    }
-                    .clipShape(Circle())
-                }
-            }
-            
-            // Edit Badge (Camera Icon)
+        Group {
             if isEditable {
-                cameraEditBadge
-            }
-        }
-        .contentShape(Circle())
-        .onTapGesture {
-            if isEditable && !isProcessing {
-                HapticManager.shared.impact(.light)
-                showActionSheet = true
+                Button {
+                    if !isProcessing {
+                        HapticManager.shared.impact(.light)
+                        showActionSheet = true
+                    }
+                } label: {
+                    avatarContent
+                }
+                .buttonStyle(.plain)
+                .disabled(isProcessing)
+                .frame(minWidth: SpeakITSpacing.minTouchTarget, minHeight: SpeakITSpacing.minTouchTarget)
+            } else {
+                avatarContent
             }
         }
         .confirmationDialog("Profile Photo", isPresented: $showActionSheet, titleVisibility: .visible) {
@@ -150,7 +115,7 @@ struct SpeakITAvatarView: View {
                 }
             }
         }
-        .task(id: resolvedUser.avatarUrl) {
+        .task(id: resolvedUser?.avatarUrl) {
             await loadAvatarImage()
         }
         .accessibilityElement(children: .combine)
@@ -158,10 +123,62 @@ struct SpeakITAvatarView: View {
         .accessibilityAddTraits(isEditable ? .isButton : .isImage)
     }
     
+    @ViewBuilder
+    private var avatarContent: some View {
+        ZStack(alignment: .bottomTrailing) {
+            // Main Circular Avatar
+            Group {
+                if let image = loadedImage {
+                    // Tier 1: Custom Photo
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: size, height: size)
+                        .clipShape(Circle())
+                } else if let currentUser = resolvedUser,
+                          !currentUser.initials.isEmpty && currentUser.initials != "U" {
+                    // Tier 2: Deterministic Monogram Initials
+                    initialsMonogramView(for: currentUser)
+                } else {
+                    // Tier 3: SF Symbol Fallback
+                    sfSymbolFallbackView
+                }
+            }
+            .frame(width: size, height: size)
+            // Subtle 1pt border preventing bright/dark images from blending into background
+            .overlay(
+                Circle()
+                    .stroke(
+                        colorScheme == .dark ? Color.white.opacity(0.12) : Color.black.opacity(0.08),
+                        lineWidth: 1
+                    )
+            )
+            // Progress spinner while uploading or removing
+            .overlay {
+                if isProcessing {
+                    ZStack {
+                        Circle()
+                            .fill(Color.black.opacity(0.45))
+                        ProgressView()
+                            .tint(.white)
+                            .scaleEffect(max(0.7, size / 70.0))
+                    }
+                    .clipShape(Circle())
+                }
+            }
+            
+            // Edit Badge (Camera Icon)
+            if isEditable {
+                cameraEditBadge
+            }
+        }
+        .contentShape(Circle())
+    }
+    
     // MARK: - Tier 2: Initials Monogram
     @ViewBuilder
-    private var initialsMonogramView: some View {
-        let gradient = deterministicGradient(for: resolvedUser.id, name: resolvedUser.username)
+    private func initialsMonogramView(for currentUser: User) -> some View {
+        let gradient = deterministicGradient(for: currentUser.id, name: currentUser.username)
         ZStack {
             Circle()
                 .fill(
@@ -172,9 +189,12 @@ struct SpeakITAvatarView: View {
                     )
                 )
             
-            Text(resolvedUser.initials)
-                .font(.system(size: size * 0.38, weight: .bold, design: .rounded))
+            Text(currentUser.initials)
+                .font(size >= 70 ? .speakitTitleLarge : (size >= 48 ? .speakitHeadline : .speakitCaption))
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
                 .foregroundColor(.white)
+                .padding(.horizontal, 4)
         }
     }
     
@@ -197,37 +217,33 @@ struct SpeakITAvatarView: View {
     @ViewBuilder
     private var cameraEditBadge: some View {
         let badgeSize = max(22, size * 0.32)
-        Button {
-            if !isProcessing {
-                HapticManager.shared.impact(.light)
-                showActionSheet = true
-            }
-        } label: {
-            ZStack {
-                Circle()
-                    .fill(Color.speakitPrimary)
-                    .frame(width: badgeSize, height: badgeSize)
-                
-                Image(systemName: "camera.fill")
-                    .font(.system(size: max(10, badgeSize * 0.45), weight: .semibold))
-                    .foregroundColor(.white)
-            }
-            .overlay(
-                Circle()
-                    .stroke(Color.speakitScreenBackground, lineWidth: 2)
-            )
-            .shadow(color: Color.black.opacity(0.18), radius: 2, x: 0, y: 1)
+        ZStack {
+            Circle()
+                .fill(Color.speakitPrimary)
+                .frame(width: badgeSize, height: badgeSize)
+            
+            Image(systemName: "camera.fill")
+                .font(.speakitCaptionSmall.weight(.semibold))
+                .minimumScaleFactor(0.7)
+                .foregroundColor(.white)
         }
-        .buttonStyle(.plain)
+        .overlay(
+            Circle()
+                .stroke(Color.speakitScreenBackground, lineWidth: 2)
+        )
         .offset(x: size * 0.04, y: size * 0.04)
     }
     
     // MARK: - Image Loading (Memory -> Disk -> Network)
     private func loadAvatarImage() async {
-        guard let urlString = resolvedUser.avatarUrl,
+        guard let urlString = resolvedUser?.avatarUrl,
               !urlString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            withAnimation(.easeInOut(duration: 0.15)) {
+            if reduceMotion {
                 self.loadedImage = nil
+            } else {
+                withAnimation(.easeInOut(duration: 0.15)) {
+                    self.loadedImage = nil
+                }
             }
             return
         }
@@ -240,8 +256,12 @@ struct SpeakITAvatarView: View {
         
         // Asynchronous disk or network fetch
         if let image = await AvatarCacheManager.shared.loadImage(from: urlString) {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            if reduceMotion {
                 self.loadedImage = image
+            } else {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    self.loadedImage = image
+                }
             }
         }
     }
@@ -285,7 +305,7 @@ struct SpeakITAvatarView: View {
                 }
             } catch {
                 await MainActor.run {
-                    let msg = error.localizedDescription
+                    let msg = error.userFriendlyMessage
                     onError?(msg)
                     HapticManager.shared.notification(.error)
                 }
@@ -307,13 +327,17 @@ struct SpeakITAvatarView: View {
             do {
                 let _: AvatarResponse = try await HTTPClient.shared.request(.deleteAvatar, method: "DELETE")
                 
-                if let oldUrl = resolvedUser.avatarUrl {
+                if let oldUrl = resolvedUser?.avatarUrl {
                     AvatarCacheManager.shared.clearCache(for: oldUrl)
                 }
                 
                 await MainActor.run {
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                    if reduceMotion {
                         self.loadedImage = nil
+                    } else {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            self.loadedImage = nil
+                        }
                     }
                     if let current = appState.currentUser {
                         let updated = current.updatingAvatarUrl(nil)
@@ -324,7 +348,7 @@ struct SpeakITAvatarView: View {
                 }
             } catch {
                 await MainActor.run {
-                    let msg = error.localizedDescription
+                    let msg = error.userFriendlyMessage
                     onError?(msg)
                     HapticManager.shared.notification(.error)
                 }
@@ -340,7 +364,10 @@ struct SpeakITAvatarView: View {
     }
     
     private var accessibilityDescription: String {
-        let name = resolvedUser.fullName.isEmpty ? resolvedUser.username : resolvedUser.fullName
+        guard let currentUser = resolvedUser else {
+            return isEditable ? "Profile photo. Double tap to change." : "Profile photo."
+        }
+        let name = currentUser.fullName.isEmpty ? currentUser.username : currentUser.fullName
         if isEditable {
             return "Profile photo of \(name). Double tap to change."
         }

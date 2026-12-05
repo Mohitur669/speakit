@@ -12,90 +12,94 @@ struct SpeakITVoiceRow: View {
     let isSelected: Bool
     let isLocked: Bool
     var onSelect: () -> Void
-    var onPreview: () -> Void
+    var onPreview: (() -> Void)? = nil
     
-    @State private var isFavorite: Bool = false
+    private var hasPreview: Bool {
+        guard let raw = voice.previewURL?.trimmingCharacters(in: .whitespacesAndNewlines) else { return false }
+        return !raw.isEmpty && URL(string: raw) != nil
+    }
     
     var body: some View {
-        HStack(spacing: 12) {
-            // Preview Button
-            Button(action: {
-                HapticManager.shared.light()
-                onPreview()
-            }) {
-                ZStack {
-                    Circle()
-                        .fill(Color.speakitBadgeBackground)
-                        .frame(width: 32, height: 32)
-                    
-                    Image(systemName: "play.fill")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(Color.speakitPrimary)
-                        .offset(x: 1)
+        HStack(spacing: 8) {
+            if let onPreview = onPreview, hasPreview {
+                Button(action: {
+                    HapticManager.shared.light()
+                    onPreview()
+                }) {
+                    ZStack {
+                        Circle()
+                            .fill(Color.speakitBadgeBackground)
+                            .frame(width: 34, height: 34)
+                        
+                        Image(systemName: "play.fill")
+                            .font(.speakitCaptionSmall.weight(.bold))
+                            .foregroundColor(Color.speakitAccentText)
+                            .offset(x: 1)
+                    }
+                    .frame(width: SpeakITSpacing.minTouchTarget, height: SpeakITSpacing.minTouchTarget)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Preview \(voice.name)")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Preview \(voice.name)")
             
-            // Name and details
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(voice.name)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(Color.speakitTextPrimary)
-                        .lineLimit(1)
-                    
-                    if voice.gender.uppercased() == "FEMALE" {
-                        Text("♀")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundColor(Color(hex: "E85D75"))
-                    } else if voice.gender.uppercased() == "MALE" {
-                        Text("♂")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundColor(Color(hex: "2563EB"))
+            // Select Voice Row Button
+            Button(action: {
+                HapticManager.shared.selection()
+                onSelect()
+            }) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(voice.name)
+                                .font(.speakitHeadline)
+                                .foregroundColor(Color.speakitTextPrimary)
+                                .lineLimit(1)
+                            
+                            if !voice.gender.isEmpty {
+                                Text(voice.gender.capitalized)
+                                    .font(.speakitCaptionSmall.weight(.medium))
+                                    .foregroundColor(Color.speakitTextTertiary)
+                            }
+                            
+                            if isLocked {
+                                Image(systemName: "lock.fill")
+                                    .font(.speakitCaptionSmall)
+                                    .foregroundColor(Color.speakitTextTertiary)
+                                    .accessibilityLabel("\(voice.requiresPlan.displayName) required")
+                            }
+                        }
+                        
+                        Text(voice.subtitle)
+                            .font(.speakitCaption)
+                            .foregroundColor(Color.speakitTextSecondary)
+                            .lineLimit(2)
                     }
                     
-                    if isLocked {
-                        Image(systemName: "lock.fill")
-                            .font(.system(size: 11))
-                            .foregroundColor(Color.speakitTextTertiary)
-                    }
+                    Spacer()
                 }
-                
-                Text(voice.subtitle)
-                    .font(.system(size: 11, weight: .regular))
-                    .foregroundColor(Color.speakitTextSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            }
-            
-            Spacer()
-            
-            // Favorite Button
-            Button(action: {
-                HapticManager.shared.light()
-                isFavorite.toggle()
-            }) {
-                Image(systemName: isFavorite ? "heart.fill" : "heart")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(isFavorite ? Color.speakitPrimary : Color.speakitTextTertiary)
-                    .frame(width: 44, height: 44)
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isFavorite ? "Remove favorite" : "Add to favorites")
+            .accessibilityLabel("\(voice.name), \(voice.gender.capitalized), \(voice.subtitle)\(isLocked ? ", requires \(voice.requiresPlan.displayName)" : "")")
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            
+            if isSelected {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.speakitHeadline)
+                    .foregroundColor(Color.speakitAccentText)
+                    .accessibilityHidden(true)
+            }
         }
-        .padding(.horizontal, 16)
-        .frame(height: 60)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(minHeight: 60)
         .background(isSelected ? Color.speakitBadgeBackground.opacity(0.7) : Color.speakitCardSurface)
         .cornerRadius(14)
         .overlay(
             RoundedRectangle(cornerRadius: 14)
                 .stroke(isSelected ? Color.speakitPrimary : Color.speakitBorder, lineWidth: isSelected ? 1.5 : 1)
         )
-        .contentShape(Rectangle())
-        .onTapGesture {
-            HapticManager.shared.selection()
-            onSelect()
-        }
     }
 }

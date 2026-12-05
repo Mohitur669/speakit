@@ -1,29 +1,34 @@
 package com.speakit.billing.entity;
 import com.speakit.user.entity.User;
-import com.speakit.shared.entity.BaseEntity;
+import com.speakit.shared.entity.SoftDeletableEntity;
 
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "payments", indexes = {
+@Table(name = "t_payments", schema = "speakit_acc", indexes = {
     @Index(name = "idx_payments_user_id", columnList = "user_id"),
     @Index(name = "idx_payments_order_id", columnList = "razorpay_order_id")
 })
+@SQLRestriction("effective_end_date IS NULL")
+@SQLDelete(sql = "UPDATE speakit_acc.t_payments SET effective_end_date = COALESCE(effective_end_date, CURRENT_TIMESTAMP) WHERE id = ? AND version = ?")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @SuperBuilder
-public class Payment extends BaseEntity {
+public class Payment extends SoftDeletableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "payments_seq")
     @SequenceGenerator(
         name = "payments_seq",
         sequenceName = "payments_seq",
+        schema = "speakit_acc",
         allocationSize = 50
     )
     private Long id;

@@ -83,19 +83,6 @@ final class AppState {
             Task {
                 await self.loadCurrentUser()
             }
-        } else {
-            // Default active guest profile with 1,450 / 1,500 initial quota matching Figma 02_TTS_Studio.svg
-            self.currentUser = User(
-                id: 1,
-                username: "guest",
-                email: "guest@speakit.local",
-                fullName: "Guest User",
-                role: "ROLE_USER",
-                planType: .free,
-                status: "ACTIVE",
-                characterLimit: 1500,
-                charactersUsed: 50 // 1,450 remaining
-            )
         }
         
         // Listen for 401 session eviction from HTTPClient
@@ -159,10 +146,6 @@ final class AppState {
             }
         } catch {
             print("Failed to load user profile: \(error)")
-            // If offline, use cached or mock user so app remains functional for testing
-            if self.currentUser == nil {
-                self.currentUser = User.sample
-            }
         }
     }
     
@@ -170,20 +153,11 @@ final class AppState {
     @MainActor
     func recordCharacterUsage(_ count: Int) {
         self.isHistoryDirty = true
-        let current = currentUser ?? User(
-            id: 1,
-            username: "guest",
-            email: "guest@speakit.local",
-            fullName: "Guest User",
-            role: "ROLE_USER",
-            planType: .free,
-            status: "ACTIVE",
-            characterLimit: 1500,
-            charactersUsed: 50
-        )
-        let newUsed = current.charactersUsed + count
-        withAnimation(.easeInOut(duration: 0.25)) {
-            self.currentUser = current.updatingCharactersUsed(newUsed)
+        if let current = currentUser {
+            let newUsed = current.charactersUsed + count
+            withAnimation(.easeInOut(duration: 0.25)) {
+                self.currentUser = current.updatingCharactersUsed(newUsed)
+            }
         }
         
         if isAuthenticated {
@@ -303,6 +277,14 @@ final class AppState {
         case .proPlus: return maxProPlusCharacters
         case .enterprise: return maxEnterpriseCharacters
         }
+    }
+
+    func effectiveCharacterLimit(for user: User) -> Int {
+        user.effectiveCharacterLimit(freeLimit: monthlyFreeCharacters)
+    }
+
+    func effectiveRemainingCharacters(for user: User) -> Int {
+        max(0, effectiveCharacterLimit(for: user) - user.charactersUsed)
     }
     
     func formattedMonthlyQuota(for plan: PlanType) -> String {

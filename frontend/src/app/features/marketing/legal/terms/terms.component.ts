@@ -13,7 +13,7 @@ import { FooterComponent } from '../../../../shared/components/footer/footer.com
 
       <main class="flex-1 pt-20 pb-16 md:pt-32 md:pb-24">
         <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="mb-12 animate-slide-up">
+          <div class="mb-12 motion-safe:animate-slide-up">
             <h1 class="text-4xl font-bold text-primary-900 dark:text-white tracking-tight mb-4">
               Terms of Service
             </h1>
@@ -21,7 +21,7 @@ import { FooterComponent } from '../../../../shared/components/footer/footer.com
           </div>
 
           <div
-            class="prose prose-primary dark:prose-invert prose-lg max-w-none animate-slide-up stagger-1 text-primary-600 dark:text-primary-300"
+            class="prose prose-primary dark:prose-invert prose-lg max-w-none motion-safe:animate-slide-up stagger-1 text-primary-600 dark:text-primary-300"
           >
             <p>
               These Terms constitute a "Record" under the

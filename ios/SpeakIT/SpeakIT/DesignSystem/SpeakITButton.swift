@@ -36,32 +36,48 @@ struct SpeakITButton: View {
                 } else {
                     if let icon = icon {
                         Image(systemName: icon)
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.speakitBody.weight(.semibold))
                     }
                     Text(title)
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.speakitHeadline.weight(.bold))
                 }
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: SpeakITSpacing.buttonHeight)
-            .background(backgroundView)
-            .foregroundColor(textColor)
+            .padding(.horizontal, SpeakITSpacing.card)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: SpeakITSpacing.buttonHeight)
+            .background(effectiveBackgroundView)
+            .foregroundColor(effectiveTextColor)
             .cornerRadius(SpeakITSpacing.buttonRadius)
             .overlay(
                 RoundedRectangle(cornerRadius: SpeakITSpacing.buttonRadius)
-                    .stroke(borderColor, lineWidth: style == .outline ? 1 : 0)
+                    .stroke(borderColor, lineWidth: (style == .outline || !isEnabled) ? 1 : 0)
             )
-            .opacity(isEnabled ? 1.0 : 0.5)
         }
         .disabled(!isEnabled || isLoading)
         .accessibilityLabel(title)
+    }
+
+    @ViewBuilder
+    private var effectiveBackgroundView: some View {
+        if !isEnabled {
+            Color.speakitBadgeBackground
+        } else {
+            backgroundView
+        }
+    }
+
+    private var effectiveTextColor: Color {
+        if !isEnabled {
+            return Color.speakitAccentText
+        }
+        return textColor
     }
     
     @ViewBuilder
     private var backgroundView: some View {
         switch style {
         case .primary:
-            Color.speakitPrimaryGradient
+            Color.speakitPrimary
         case .secondary:
             Color.speakitBadgeBackground
         case .outline:
@@ -76,7 +92,7 @@ struct SpeakITButton: View {
         case .primary:
             return .white
         case .secondary:
-            return Color.speakitPrimary
+            return Color.speakitAccentText
         case .outline:
             return Color.speakitTextPrimary
         case .destructive:
@@ -85,6 +101,9 @@ struct SpeakITButton: View {
     }
     
     private var borderColor: Color {
+        if !isEnabled {
+            return Color.speakitPrimary.opacity(0.28)
+        }
         switch style {
         case .outline:
             return Color.speakitBorder

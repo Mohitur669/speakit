@@ -14,9 +14,11 @@ import com.speakit.notification.service.DiscordService;
 import com.speakit.notification.service.EmailService;
 import com.speakit.notification.service.OtpEmailSender;
 import com.speakit.security.JwtService;
+import com.speakit.shared.repository.StorageObjectProjection;
 import com.speakit.stt.repository.LiveSessionTurnRepository;
 import com.speakit.stt.repository.SpeechToTextRequestRepository;
 import com.speakit.tts.repository.TtsHistoryRepository;
+import com.speakit.tts.service.AudioStorageService;
 import com.speakit.tts.service.WSTicketService;
 import com.speakit.user.controller.UserController;
 import com.speakit.user.dto.DeleteAccountRequest;
@@ -106,6 +108,9 @@ class AccountDeletionTest {
     @Mock
     private DiscordService discordService;
 
+    @Mock
+    private AudioStorageService audioStorageService;
+
     private AuthService authService;
     private UserController userController;
     private User testUser;
@@ -132,7 +137,8 @@ class AccountDeletionTest {
                 paymentRepository,
                 logBackupAuditRepository,
                 emailService,
-                discordService
+                discordService,
+                audioStorageService
         );
 
         userController = new UserController(authService);
@@ -151,9 +157,20 @@ class AccountDeletionTest {
     }
 
     @Test
-    @DisplayName("Cascading account deletion purges personal data and anonymizes financial records per DPDP Act")
+    @DisplayName("Cascading account deletion hard-purges DB records (including soft-deleted) and concurrently deletes all R2 objects per DPDP Act")
     void testCascadingAccountDeletion_Successful() {
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
+        when(userAvatarHistoryRepository.findAllStorageObjectsIncludingDeletedByUserId(101L))
+                .thenReturn(java.util.List.of(storageObj("avatars/101_old.png", "https://r2.speakit.local/avatars/101_old.png")));
+        when(ttsHistoryRepository.findAllStorageObjectsIncludingDeletedByUserId(101L))
+                .thenReturn(java.util.List.of(
+                        storageObj("translate-audio/u_101/clip1.mp3", "https://r2.speakit.local/translate-audio/u_101/clip1.mp3"),
+                        storageObj("translate-audio/u_101/clip2.mp3", "https://r2.speakit.local/translate-audio/u_101/clip2.mp3")
+                ));
+        when(speechToTextRequestRepository.findAllStorageObjectsIncludingDeletedByUserId(101L))
+                .thenReturn(java.util.List.of(
+                        storageObj("transcribe-audio/u_101/rec1.wav", "https://r2.speakit.local/transcribe-audio/u_101/rec1.wav")
+                ));
 
         Map<String, String> response = authService.deleteAccount("testuser", null);
 
@@ -165,23 +182,47 @@ class AccountDeletionTest {
         verify(subscriptionRepository, times(1)).anonymizeSubscriptionsByUserId(101L);
         verify(logBackupAuditRepository, times(1)).disassociateUserFromAudits(101L);
 
-        // 2. Personal data cascade
-        verify(avatarStorageService, times(1)).deleteAvatar("https://r2.speakit.local/avatars/101.png");
-        verify(userAvatarHistoryRepository, times(1)).deleteAllByUserId(101L);
-        verify(ttsHistoryRepository, times(1)).deleteAllByUserId(101L);
-        verify(liveSessionTurnRepository, times(1)).deleteAllByUserId(101L);
-        verify(speechToTextRequestRepository, times(1)).deleteAllByUserId(101L);
-        verify(otpVerificationRepository, times(1)).deleteAllByUserIdOrEmail(101L, "testuser@speakit.com");
+        // 2. Native hard purge (must include previously soft-deleted records, bypass @SQLDelete)
+        verify(userAvatarHistoryRepository, times(1)).hardDeleteAllByUserId(101L);
+        verify(ttsHistoryRepository, times(1)).hardDeleteAllByUserId(101L);
+        verify(liveSessionTurnRepository, times(1)).hardDeleteAllByUserId(101L);
+        verify(speechToTextRequestRepository, times(1)).hardDeleteAllByUserId(101L);
+        verify(otpVerificationRepository, times(1)).hardDeleteAllByUserIdOrEmail(101L, "testuser@speakit.com");
+        verify(userRepository, times(1)).hardDeleteById(101L);
+        verify(userRepository, never()).delete(any());
 
-        // 3. Session eviction
+        // 3. Concurrent R2 deletion across current avatar + historical avatars + TTS & STT audio
+        verify(avatarStorageService, times(1)).deleteAvatar(null, "https://r2.speakit.local/avatars/101.png");
+        verify(avatarStorageService, times(1)).deleteAvatar("avatars/101_old.png", "https://r2.speakit.local/avatars/101_old.png");
+        verify(audioStorageService, times(1)).deleteAudio("translate-audio/u_101/clip1.mp3", "https://r2.speakit.local/translate-audio/u_101/clip1.mp3");
+        verify(audioStorageService, times(1)).deleteAudio("translate-audio/u_101/clip2.mp3", "https://r2.speakit.local/translate-audio/u_101/clip2.mp3");
+        verify(audioStorageService, times(1)).deleteAudio("transcribe-audio/u_101/rec1.wav", "https://r2.speakit.local/transcribe-audio/u_101/rec1.wav");
+
+        // 4. Session eviction
         verify(userSessionCacheService, times(1)).evictSession("testuser");
 
-        // 4. Notifications & Alerts
+        // 5. Notifications & Alerts
         verify(emailService, times(1)).sendAccountDeletionEmail("testuser@speakit.com", "testuser");
         verify(discordService, times(1)).sendAccountDeletionAlert(eq("testuser"), eq(101L), eq("testuser@speakit.com"), any());
+    }
 
-        // 5. Final User delete
-        verify(userRepository, times(1)).delete(testUser);
+    @Test
+    @DisplayName("Cascading account deletion continues parallel R2 cleanup when one object delete fails")
+    void testCascadingAccountDeletion_ToleratesSingleR2Failure() {
+        when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
+        when(ttsHistoryRepository.findAllStorageObjectsIncludingDeletedByUserId(101L))
+                .thenReturn(java.util.List.of(
+                        storageObj("translate-audio/u_101/broken.mp3", null),
+                        storageObj("translate-audio/u_101/healthy.mp3", null)
+                ));
+        doThrow(new RuntimeException("Simulated R2 timeout"))
+                .when(audioStorageService).deleteAudio("translate-audio/u_101/broken.mp3", null);
+
+        Map<String, String> response = authService.deleteAccount("testuser", null);
+
+        assertEquals("DELETED", response.get("status"));
+        verify(audioStorageService, times(1)).deleteAudio("translate-audio/u_101/healthy.mp3", null);
+        verify(userRepository, times(1)).hardDeleteById(101L);
     }
 
     @Test
@@ -199,7 +240,7 @@ class AccountDeletionTest {
 
         assertNotNull(response);
         assertEquals("DELETED", response.get("status"));
-        verify(userRepository, times(1)).delete(testUser);
+        verify(userRepository, times(1)).hardDeleteById(101L);
     }
 
     @Test
@@ -216,9 +257,25 @@ class AccountDeletionTest {
         assertThrows(BadCredentialsException.class, () -> authService.deleteAccount("testuser", request));
 
         // Ensure nothing was deleted or anonymized
+        verify(userRepository, never()).hardDeleteById(anyLong());
         verify(userRepository, never()).delete(any());
         verify(paymentRepository, never()).anonymizePaymentsByUserId(anyLong());
-        verify(ttsHistoryRepository, never()).deleteAllByUserId(anyLong());
+        verify(ttsHistoryRepository, never()).hardDeleteAllByUserId(anyLong());
+        verifyNoInteractions(audioStorageService);
+    }
+
+    private StorageObjectProjection storageObj(String key, String url) {
+        return new StorageObjectProjection() {
+            @Override
+            public String getStorageKey() {
+                return key;
+            }
+
+            @Override
+            public String getMediaUrl() {
+                return url;
+            }
+        };
     }
 
     @Test

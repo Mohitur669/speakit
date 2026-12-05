@@ -12,7 +12,6 @@ import Combine
 struct ProfileSettingsView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
     
     enum ActiveSheet: Identifiable {
         case password
@@ -59,7 +58,7 @@ struct ProfileSettingsView: View {
             VStack(alignment: .leading, spacing: 20) {
                 // Header Title
                 Text("Profile Settings")
-                    .font(.system(size: 30, weight: .bold))
+                    .font(.speakitTitleLarge)
                     .foregroundColor(Color.speakitTextPrimary)
                     .padding(.top, 8)
                 
@@ -132,141 +131,204 @@ struct ProfileSettingsView: View {
     // MARK: - 1. User Header Card
     @ViewBuilder
     private var userHeaderCard: some View {
-        let user = appState.currentUser ?? User.sample
-        HStack(spacing: 14) {
-            SpeakITAvatarView(
-                user: user,
-                size: 56,
-                isEditable: true,
-                onAvatarUpdated: { _ in
-                    successMessage = "Profile photo updated successfully!"
-                    errorMessage = nil
-                },
-                onAvatarDeleted: {
-                    successMessage = "Profile photo removed."
-                    errorMessage = nil
-                },
-                onError: { err in
-                    errorMessage = err
-                    successMessage = nil
-                }
-            )
-            
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(user.fullName.isEmpty ? user.username.capitalized : user.fullName)
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundColor(Color.speakitTextPrimary)
+        if let user = appState.currentUser {
+            HStack(spacing: 14) {
+                SpeakITAvatarView(
+                    user: user,
+                    size: 56,
+                    isEditable: true,
+                    onAvatarUpdated: { _ in
+                        successMessage = "Profile photo updated successfully!"
+                        errorMessage = nil
+                    },
+                    onAvatarDeleted: {
+                        successMessage = "Profile photo removed."
+                        errorMessage = nil
+                    },
+                    onError: { err in
+                        errorMessage = err
+                        successMessage = nil
+                    }
+                )
+                
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(user.fullName.isEmpty ? user.username.capitalized : user.fullName)
+                            .font(.speakitHeadline)
+                            .foregroundColor(Color.speakitTextPrimary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .minimumScaleFactor(0.8)
+                        
+                        if user.emailVerified {
+                            Image(systemName: "checkmark.seal.fill")
+                                .font(.speakitSecondary)
+                                .foregroundColor(Color.speakitAccentText)
+                                .accessibilityLabel("Verified email")
+                        }
+                    }
+                    
+                    Text("@\(user.username)")
+                        .font(.speakitCaption.weight(.medium))
+                        .foregroundColor(Color.speakitTextSecondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .minimumScaleFactor(0.8)
                     
-                    if user.emailVerified {
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.system(size: 14))
-                            .foregroundColor(Color.speakitPrimary)
-                    }
+                    Text(user.email)
+                        .font(.speakitCaptionSmall)
+                        .foregroundColor(Color.speakitTextTertiary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
-                
-                Text("@\(user.username)")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(Color.speakitTextSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                
-                Text(user.email)
-                    .font(.system(size: 12, weight: .regular))
-                    .foregroundColor(Color.speakitTextTertiary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(Color.speakitCardSurface)
+            .cornerRadius(16)
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(Color.speakitBorder, lineWidth: 1)
+            )
+        } else {
+            HStack(spacing: 12) {
+                SpeakITAvatarView(user: nil, size: 56, isEditable: false)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Account unavailable")
+                        .font(.speakitHeadline)
+                        .foregroundColor(Color.speakitTextPrimary)
+                    Text("Pull down or tap Retry to refresh your profile.")
+                        .font(.speakitCaption)
+                        .foregroundColor(Color.speakitTextSecondary)
+                }
+                Spacer()
+                Button("Retry") {
+                    Task { await appState.loadCurrentUser() }
+                }
+                .font(.speakitCaption.weight(.semibold))
+                .foregroundColor(Color.speakitAccentText)
+                .frame(minWidth: SpeakITSpacing.minTouchTarget, minHeight: SpeakITSpacing.minTouchTarget)
+            }
+            .padding(16)
+            .background(Color.speakitCardSurface)
+            .cornerRadius(16)
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(Color.speakitBorder, lineWidth: 1)
+            )
         }
-        .padding(16)
-        .background(Color.speakitCardSurface)
-        .cornerRadius(16)
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(Color.speakitBorder, lineWidth: 1)
-        )
     }
     
     // MARK: - 2. Quota & Usage Card
     @ViewBuilder
     private var quotaCard: some View {
-        let user = appState.currentUser ?? User.sample
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center) {
-                Text("Plan & Quota")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(Color.speakitTextPrimary)
-                
-                Spacer()
-                
-                SpeakITQuotaBadge(text: "\(user.planType.displayName) Plan")
-            }
-            
-            // Progress Bar
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(Color.speakitBorder)
-                        .frame(height: 8)
+        if let user = appState.currentUser {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .center) {
+                    Text("Plan & Quota")
+                        .font(.speakitSecondary.weight(.bold))
+                        .foregroundColor(Color.speakitTextPrimary)
                     
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(Color.speakitPrimary)
-                        .frame(width: geo.size.width * CGFloat(user.usagePercentage), height: 8)
-                }
-            }
-            .frame(height: 8)
-            
-            HStack {
-                Text("\(user.charactersUsed.formatted()) / \(user.characterLimit.formatted()) chars")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Color.speakitTextPrimary)
-                
-                Spacer()
-                
-                Text("\(Int(user.usagePercentage * 100))% used")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(Color.speakitPrimary)
-            }
-            
-            // Subscription Validity Display
-            if user.planType != .free, let expiry = user.formattedExpiry {
-                HStack(spacing: 6) {
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 13))
-                        .foregroundColor(Color.speakitSuccess)
+                    Spacer()
                     
-                    Text("Valid until \(expiry)")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(Color.speakitSuccess)
-                    
-                    if let days = user.daysRemaining {
-                        Text("• \(days) days remaining")
-                            .font(.system(size: 11, weight: .regular))
-                            .foregroundColor(Color.speakitTextTertiary)
+                    if user.isPlanExpired {
+                        SpeakITQuotaBadge(
+                            text: "\(user.planType.displayName) Expired",
+                            foregroundColor: Color.speakitWarning,
+                            backgroundColor: Color.speakitWarning.opacity(0.14)
+                        )
+                    } else {
+                        SpeakITQuotaBadge(text: "\(user.planType.displayName) Plan")
                     }
                 }
-                .padding(.top, 2)
+                
+                let effectiveLimit = appState.effectiveCharacterLimit(for: user)
+                let effectivePct = effectiveLimit > 0 ? min(1.0, Double(user.charactersUsed) / Double(effectiveLimit)) : 0
+                
+                ProgressView(value: effectivePct)
+                    .progressViewStyle(.linear)
+                    .tint(user.isPlanExpired ? Color.speakitWarning : Color.speakitPrimary)
+                    .accessibilityLabel("Character quota used")
+                    .accessibilityValue("\(Int(effectivePct * 100)) percent")
+                
+                HStack {
+                    Text("\(user.charactersUsed.formatted()) / \(effectiveLimit.formatted()) chars")
+                        .font(.speakitCaption.weight(.semibold))
+                        .foregroundColor(Color.speakitTextPrimary)
+                    
+                    Spacer()
+                    
+                    Text("\(Int(effectivePct * 100))% used")
+                        .font(.speakitCaption.weight(.bold))
+                        .foregroundColor(Color.speakitAccentText)
+                }
+                
+                // Subscription Validity Display
+                if user.isPlanExpired {
+                    HStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.speakitCaption)
+                            .foregroundColor(Color.speakitWarning)
+                        
+                        if let expiry = user.formattedExpiry {
+                            Text("Expired on \(expiry) • Free tier active")
+                                .font(.speakitCaption.weight(.semibold))
+                                .foregroundColor(Color.speakitWarning)
+                        } else {
+                            Text("Subscription expired • Free tier active")
+                                .font(.speakitCaption.weight(.semibold))
+                                .foregroundColor(Color.speakitWarning)
+                        }
+                        
+                        Spacer()
+                        
+                        Button("Renew") {
+                            HapticManager.shared.light()
+                            activeSheet = .paywall
+                        }
+                        .font(.speakitCaption.weight(.bold))
+                        .foregroundColor(Color.speakitAccentText)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                    }
+                    .padding(.top, 2)
+                } else if user.planType != .free, let expiry = user.formattedExpiry {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.speakitCaption)
+                            .foregroundColor(Color.speakitSuccess)
+                        
+                        Text("Valid until \(expiry)")
+                            .font(.speakitCaption.weight(.semibold))
+                            .foregroundColor(Color.speakitSuccess)
+                        
+                        if user.expiresToday {
+                            Text("• Expires today")
+                                .font(.speakitCaptionSmall)
+                                .foregroundColor(Color.speakitWarning)
+                        } else if let days = user.daysRemaining {
+                            Text("• \(days) \(days == 1 ? "day" : "days") remaining")
+                                .font(.speakitCaptionSmall)
+                                .foregroundColor(Color.speakitTextTertiary)
+                        }
+                    }
+                    .padding(.top, 2)
+                }
             }
+            .padding(16)
+            .background(Color.speakitCardSurface)
+            .cornerRadius(16)
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(Color.speakitBorder, lineWidth: 1)
+            )
         }
-        .padding(16)
-        .background(Color.speakitCardSurface)
-        .cornerRadius(16)
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(Color.speakitBorder, lineWidth: 1)
-        )
     }
     
     // MARK: - 3. Account Settings Section (Profile Settings, Password & Plan)
     @ViewBuilder
     private var accountSettingsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("ACCOUNT SETTINGS")
-                .font(.system(size: 11, weight: .bold))
+            Text("Account Settings")
+                .font(.speakitCaption.weight(.bold))
                 .foregroundColor(Color.speakitTextTertiary)
                 .padding(.leading, 4)
             
@@ -274,16 +336,16 @@ struct ProfileSettingsView: View {
                 NavigationLink(destination: ProfileOptionsView()) {
                     HStack(spacing: 12) {
                         Image(systemName: "person.crop.circle")
-                            .font(.system(size: 15))
-                            .foregroundColor(Color.speakitPrimary)
+                            .font(.speakitSecondary)
+                            .foregroundColor(Color.speakitAccentText)
                             .frame(width: 24)
                         
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Personal Information")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.speakitSecondary.weight(.semibold))
                                 .foregroundColor(Color.speakitTextPrimary)
                             Text("Full name, username & email")
-                                .font(.system(size: 11))
+                                .font(.speakitCaptionSmall)
                                 .foregroundColor(Color.speakitTextSecondary)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
@@ -291,11 +353,11 @@ struct ProfileSettingsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.speakitCaption.weight(.semibold))
                             .foregroundColor(Color.speakitTextTertiary)
                     }
                     .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: SpeakITSpacing.minTouchTarget, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -314,7 +376,7 @@ struct ProfileSettingsView: View {
                 menuItem(
                     title: "Manage Subscription",
                     subtitle: "Upgrade, downgrade, or cancel your plan",
-                    icon: "sparkles",
+                    icon: "crown.fill",
                     action: { activeSheet = .paywall }
                 )
                 
@@ -340,8 +402,8 @@ struct ProfileSettingsView: View {
     @ViewBuilder
     private var preferencesSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("PREFERENCES")
-                .font(.system(size: 11, weight: .bold))
+            Text("Preferences")
+                .font(.speakitCaption.weight(.bold))
                 .foregroundColor(Color.speakitTextTertiary)
                 .padding(.leading, 4)
             
@@ -349,40 +411,42 @@ struct ProfileSettingsView: View {
                 Toggle(isOn: $hapticsEnabled) {
                     HStack(spacing: 12) {
                         Image(systemName: "iphone.radiowaves.left.and.right")
-                            .foregroundColor(Color.speakitPrimary)
+                            .foregroundColor(Color.speakitAccentText)
                             .frame(width: 24)
                         
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Haptic Feedback")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.speakitSecondary.weight(.semibold))
                                 .foregroundColor(Color.speakitTextPrimary)
                             Text("Vibrate on button taps and synthesis actions")
-                                .font(.system(size: 11))
+                                .font(.speakitCaptionSmall)
                                 .foregroundColor(Color.speakitTextSecondary)
                         }
                     }
                 }
                 .padding(14)
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
                 
                 menuDivider
                 
                 Toggle(isOn: $autoPlayPreview) {
                     HStack(spacing: 12) {
                         Image(systemName: "play.circle.fill")
-                            .foregroundColor(Color.speakitPrimary)
+                            .foregroundColor(Color.speakitAccentText)
                             .frame(width: 24)
                         
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Auto-Play Generations")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.speakitSecondary.weight(.semibold))
                                 .foregroundColor(Color.speakitTextPrimary)
                             Text("Play synthesized audio automatically on completion")
-                                .font(.system(size: 11))
+                                .font(.speakitCaptionSmall)
                                 .foregroundColor(Color.speakitTextSecondary)
                         }
                     }
                 }
                 .padding(14)
+                .frame(minHeight: SpeakITSpacing.minTouchTarget)
             }
             .background(Color.speakitCardSurface)
             .cornerRadius(16)
@@ -397,8 +461,8 @@ struct ProfileSettingsView: View {
     @ViewBuilder
     private var securityAndLegalSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("LEGAL & COMPANY")
-                .font(.system(size: 11, weight: .bold))
+            Text("Legal & Company")
+                .font(.speakitCaption.weight(.bold))
                 .foregroundColor(Color.speakitTextTertiary)
                 .padding(.leading, 4)
             
@@ -468,8 +532,8 @@ struct ProfileSettingsView: View {
     @ViewBuilder
     private var dangerZoneSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("ACCOUNT SESSIONS")
-                .font(.system(size: 11, weight: .bold))
+            Text("Account Sessions")
+                .font(.speakitCaption.weight(.bold))
                 .foregroundColor(Color.speakitTextTertiary)
                 .padding(.leading, 4)
             
@@ -480,18 +544,18 @@ struct ProfileSettingsView: View {
                 }) {
                     HStack(spacing: 12) {
                         Image(systemName: "rectangle.portrait.and.arrow.right")
-                            .font(.system(size: 15))
+                            .font(.speakitSecondary)
                             .foregroundColor(Color.speakitDestructive)
                             .frame(width: 24)
                         
                         Text("Sign Out")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.speakitSecondary.weight(.semibold))
                             .foregroundColor(Color.speakitDestructive)
                         
                         Spacer()
                     }
                     .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: SpeakITSpacing.minTouchTarget, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -508,19 +572,19 @@ struct ProfileSettingsView: View {
                                 .frame(width: 24)
                         } else {
                             Image(systemName: "trash.fill")
-                                .font(.system(size: 15))
+                                .font(.speakitSecondary)
                                 .foregroundColor(Color.speakitDestructive)
                                 .frame(width: 24)
                         }
                         
                         Text("Delete Account Permanently")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.speakitSecondary.weight(.semibold))
                             .foregroundColor(Color.speakitDestructive)
                         
                         Spacer()
                     }
                     .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: SpeakITSpacing.minTouchTarget, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -541,7 +605,7 @@ struct ProfileSettingsView: View {
         title: String,
         subtitle: String,
         icon: String,
-        iconColor: Color = Color.speakitPrimary,
+        iconColor: Color = Color.speakitAccentText,
         badgeText: String? = nil,
         trailingIcon: String = "chevron.right",
         action: @escaping () -> Void
@@ -552,16 +616,16 @@ struct ProfileSettingsView: View {
         }) {
             HStack(spacing: 12) {
                 Image(systemName: icon)
-                    .font(.system(size: 15))
+                    .font(.speakitSecondary)
                     .foregroundColor(iconColor)
                     .frame(width: 24)
                 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.speakitSecondary.weight(.semibold))
                         .foregroundColor(Color.speakitTextPrimary)
                     Text(subtitle)
-                        .font(.system(size: 11))
+                        .font(.speakitCaptionSmall)
                         .foregroundColor(Color.speakitTextSecondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -573,19 +637,14 @@ struct ProfileSettingsView: View {
                 }
                 
                 Image(systemName: trailingIcon)
-                    .font(.system(size: trailingIcon == "chevron.right" ? 12 : 11, weight: .semibold))
+                    .font(.speakitCaption.weight(.semibold))
                     .foregroundColor(Color.speakitTextTertiary)
             }
             .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: SpeakITSpacing.minTouchTarget, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-    
-    private func openWebLink(_ urlString: String) {
-        guard let url = URL(string: urlString) else { return }
-        openURL(url)
     }
     
     private var menuDivider: some View {

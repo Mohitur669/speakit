@@ -17,20 +17,21 @@ struct AboutSpeakITSheet: View {
                     // Hero Section
                     VStack(spacing: 10) {
                         Image(systemName: "waveform.circle.fill")
-                            .font(.system(size: 60))
-                            .foregroundColor(Color.speakitPrimary)
+                            .font(.largeTitle)
+                            .imageScale(.large)
+                            .foregroundColor(Color.speakitAccentText)
                             .padding(.top, 8)
                         
                         Text("SpeakIT")
-                            .font(.system(size: 28, weight: .bold))
+                            .font(.speakitTitleLarge)
                             .foregroundColor(Color.speakitTextPrimary)
                         
                         Text("Giving voice to the internet")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(Color.speakitPrimary)
+                            .font(.speakitHeadline)
+                            .foregroundColor(Color.speakitAccentText)
                         
                         Text("We build the infrastructure for the next generation of auditory and voice synthesis experiences.")
-                            .font(.system(size: 14, weight: .regular))
+                            .font(.speakitSecondary)
                             .foregroundColor(Color.speakitTextSecondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 16)
@@ -40,8 +41,8 @@ struct AboutSpeakITSheet: View {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 8) {
                             Text("OUR MISSION")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundColor(Color.speakitPrimary)
+                                .font(.speakitCaptionSmall.weight(.bold))
+                                .foregroundColor(Color.speakitAccentText)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
                                 .background(Color.speakitBadgeBackground)
@@ -49,11 +50,11 @@ struct AboutSpeakITSheet: View {
                         }
                         
                         Text("Democratizing studio-quality speech")
-                            .font(.system(size: 18, weight: .bold))
+                            .font(.speakitTitleSection.weight(.bold))
                             .foregroundColor(Color.speakitTextPrimary)
                         
                         Text("Historically, high-quality voiceovers required expensive studio rentals, professional voice actors, and hours of post-production. SpeakIT transforms text into natural, emotional, and highly expressive speech in milliseconds using state-of-the-art neural networks.")
-                            .font(.system(size: 14, weight: .regular))
+                            .font(.speakitSecondary)
                             .foregroundColor(Color.speakitTextSecondary)
                             .lineSpacing(4)
                     }
@@ -69,7 +70,7 @@ struct AboutSpeakITSheet: View {
                     // Core Values
                     VStack(alignment: .leading, spacing: 14) {
                         Text("CORE VALUES")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.speakitCaptionSmall.weight(.bold))
                             .foregroundColor(Color.speakitTextTertiary)
                         
                         valueRow(
@@ -105,10 +106,10 @@ struct AboutSpeakITSheet: View {
                     // App Version Footer
                     VStack(spacing: 4) {
                         Text("SpeakIT iOS • Version 1.0.0 (Build 27)")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.speakitCaption.weight(.medium))
                             .foregroundColor(Color.speakitTextTertiary)
                         Text("Engineered by Mohd Mohitur Rahaman")
-                            .font(.system(size: 11, weight: .regular))
+                            .font(.speakitCaptionSmall)
                             .foregroundColor(Color.speakitTextTertiary)
                     }
                     .padding(.bottom, 16)
@@ -120,12 +121,12 @@ struct AboutSpeakITSheet: View {
             .navigationTitle("About SpeakIT")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         dismiss()
                     }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitHeadline)
+                    .foregroundColor(Color.speakitAccentText)
                 }
             }
         }
@@ -139,17 +140,17 @@ struct AboutSpeakITSheet: View {
                     .frame(width: 36, height: 36)
                 
                 Image(systemName: icon)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(Color.speakitPrimary)
+                    .font(.speakitSecondary.weight(.semibold))
+                    .foregroundColor(Color.speakitAccentText)
             }
             
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.speakitSecondary.weight(.bold))
                     .foregroundColor(Color.speakitTextPrimary)
                 
                 Text(description)
-                    .font(.system(size: 13, weight: .regular))
+                    .font(.speakitCaption)
                     .foregroundColor(Color.speakitTextSecondary)
                     .lineSpacing(2)
             }

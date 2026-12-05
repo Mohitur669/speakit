@@ -148,7 +148,8 @@ class AvatarDailyLimitTest {
         assertEquals(1, response.getRemainingChangesToday());
 
         assertNull(testUser.getAvatarUrl());
-        verify(avatarStorageService).deleteAvatar("https://cdn.speakit.com/avatars/u_101_old.jpg");
+        verify(avatarStorageService, never()).deleteAvatar(anyString());
+        verify(avatarStorageService, never()).deleteAvatar(any(), any());
         verify(userAvatarHistoryRepository).save(any(UserAvatarHistory.class));
     }
 }

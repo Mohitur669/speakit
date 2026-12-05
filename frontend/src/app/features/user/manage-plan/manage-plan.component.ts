@@ -28,28 +28,29 @@ import { ConfirmModalComponent } from '../../../shared/components/confirm-modal/
               Manage your subscription tier, upgrade with Razorpay, or view quotas.
             </p>
           </div>
-          <button
+          <a
             routerLink="/tts"
-            class="p-2 -mt-2 rounded-xl text-primary-400 hover:text-primary-600 dark:hover:text-primary-200 hover:bg-white dark:hover:bg-primary-900 border border-transparent hover:border-primary-200 dark:hover:border-primary-700 transition-all group shadow-sm hover:shadow-md shrink-0"
+            aria-label="Back to Studio"
+            class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center p-2 -mt-2 rounded-xl text-primary-400 hover:text-primary-600 dark:hover:text-primary-200 hover:bg-white dark:hover:bg-primary-900 border border-transparent hover:border-primary-200 dark:hover:border-primary-700 transition-colors shadow-sm shrink-0"
             title="Back to Studio"
           >
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
             </svg>
-          </button>
+          </a>
         </div>
 
         <!-- Navigation Tabs -->
         <div class="flex border-b border-primary-200 dark:border-primary-800 gap-6">
           <a
             routerLink="/settings/plan"
-            class="pb-3 text-sm font-bold border-b-2 border-brand-blue text-brand-blue transition-colors"
+            class="pb-3 min-h-[44px] inline-flex items-center text-sm font-bold border-b-2 border-[#6366F1] text-[#6366F1] dark:text-indigo-400 transition-colors"
           >
             Plan & Tiers
           </a>
           <a
             routerLink="/settings/payments"
-            class="pb-3 text-sm font-medium text-primary-500 hover:text-primary-800 dark:text-primary-400 dark:hover:text-white transition-colors"
+            class="pb-3 min-h-[44px] inline-flex items-center text-sm font-medium text-primary-500 hover:text-primary-800 dark:text-primary-400 dark:hover:text-white transition-colors"
           >
             Payment History
           </a>
@@ -60,8 +61,8 @@ import { ConfirmModalComponent } from '../../../shared/components/confirm-modal/
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div class="flex items-center gap-3">
-                <span class="text-xs font-bold uppercase tracking-wider text-primary-400">Current Plan</span>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-blue/10 text-brand-blue border border-brand-blue/20">
+                <span class="text-xs font-semibold text-primary-500 dark:text-primary-400">Current Plan</span>
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#6366F1]/10 text-[#6366F1] dark:text-indigo-400 border border-[#6366F1]/20">
                   {{ currentPlan() }}
                 </span>
               </div>
@@ -76,7 +77,7 @@ import { ConfirmModalComponent } from '../../../shared/components/confirm-modal/
             @if (currentPlan() !== 'FREE') {
               <button
                 (click)="showDowngradeModal.set(true)"
-                class="self-start sm:self-center px-4 py-2 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl border border-red-200 dark:border-red-900/50 transition-all"
+                class="self-start sm:self-center min-h-[44px] px-4 py-2 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl border border-red-200 dark:border-red-900/50 transition-colors"
               >
                 Downgrade to Free Tier
               </button>
@@ -120,7 +121,7 @@ import { ConfirmModalComponent } from '../../../shared/components/confirm-modal/
               } @else {
                 <button
                   (click)="showDowngradeModal.set(true)"
-                  class="w-full py-2.5 px-4 text-center rounded-xl border border-primary-200 dark:border-primary-700 hover:bg-primary-50 dark:hover:bg-primary-800 text-primary-700 dark:text-primary-200 text-xs font-bold transition-all"
+                  class="w-full min-h-[44px] py-2.5 px-4 text-center rounded-xl border border-primary-200 dark:border-primary-700 hover:bg-primary-50 dark:hover:bg-primary-800 text-primary-700 dark:text-primary-200 text-xs font-bold transition-colors"
                 >
                   Downgrade to Free
                 </button>
@@ -165,14 +166,14 @@ import { ConfirmModalComponent } from '../../../shared/components/confirm-modal/
               } @else if (currentPlan() === 'PRO_PLUS') {
                 <button
                   (click)="upgradeTo('PRO', proPrice())"
-                  class="w-full py-2.5 px-4 text-center rounded-xl border border-primary-200 dark:border-primary-700 hover:bg-primary-50 dark:hover:bg-primary-800 text-primary-700 dark:text-primary-200 text-xs font-bold transition-all"
+                  class="w-full min-h-[44px] py-2.5 px-4 text-center rounded-xl border border-primary-200 dark:border-primary-700 hover:bg-primary-50 dark:hover:bg-primary-800 text-primary-700 dark:text-primary-200 text-xs font-bold transition-colors"
                 >
                   Downgrade to Pro
                 </button>
               } @else {
                 <button
                   (click)="upgradeTo('PRO', proPrice())"
-                  class="w-full py-2.5 px-4 text-center rounded-xl bg-brand-blue hover:bg-blue-600 text-white text-xs font-bold transition-all shadow-md active:scale-[0.98]"
+                  class="w-full min-h-[44px] py-2.5 px-4 text-center rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white text-xs font-bold transition-colors shadow-sm"
                 >
                   Upgrade to Pro • ₹{{ proPrice() }}
                 </button>
@@ -220,7 +221,7 @@ import { ConfirmModalComponent } from '../../../shared/components/confirm-modal/
               } @else {
                 <button
                   (click)="upgradeTo('PRO_PLUS', proPlusPrice())"
-                  class="w-full py-2.5 px-4 text-center rounded-xl bg-accent-500 hover:bg-accent-600 text-white text-xs font-bold transition-all shadow-md active:scale-[0.98]"
+                  class="w-full min-h-[44px] py-2.5 px-4 text-center rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white text-xs font-bold transition-colors shadow-sm"
                 >
                   Upgrade to Pro Plus • ₹{{ proPlusPrice() }}
                 </button>

@@ -26,12 +26,12 @@ struct SpeakITSubscriptionCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Text(tierName)
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(Color.speakitPrimary)
+                        .font(.speakitCaption.weight(.bold))
+                        .foregroundColor(Color.speakitAccentText)
                     
                     if isPopular {
                         Text("POPULAR")
-                            .font(.system(size: 9, weight: .bold))
+                            .font(.speakitCaptionSmall.weight(.bold))
                             .foregroundColor(.white)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -41,7 +41,7 @@ struct SpeakITSubscriptionCard: View {
                     
                     if isCurrentPlan {
                         Text("ACTIVE PLAN")
-                            .font(.system(size: 9, weight: .bold))
+                            .font(.speakitCaptionSmall.weight(.bold))
                             .foregroundColor(Color.speakitSuccess)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -53,22 +53,22 @@ struct SpeakITSubscriptionCard: View {
                     
                     if isSelected {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 18))
-                            .foregroundColor(isCurrentPlan ? Color.speakitSuccess : Color.speakitPrimary)
+                            .font(.speakitTitleSection)
+                            .foregroundColor(isCurrentPlan ? Color.speakitSuccess : Color.speakitAccentText)
                     } else if isDisabled {
                         Image(systemName: "lock.fill")
-                            .font(.system(size: 13))
+                            .font(.speakitCaption)
                             .foregroundColor(Color.speakitTextTertiary)
                     }
                 }
                 
                 Text(price)
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.speakitTitleSection.weight(.bold))
                     .foregroundColor(Color.speakitTextPrimary)
                 
                 ForEach(features, id: \.self) { feature in
                     Text(feature)
-                        .font(.system(size: 12, weight: .regular))
+                        .font(.speakitCaption)
                         .foregroundColor(Color.speakitTextSecondary)
                 }
             }
@@ -93,5 +93,7 @@ struct SpeakITSubscriptionCard: View {
         }
         .buttonStyle(.plain)
         .disabled(isDisabled)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(isCurrentPlan ? "Active plan" : (isSelected ? "Selected" : ""))
     }
 }
