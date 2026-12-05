@@ -9,6 +9,7 @@ import SwiftUI
 
 struct LoginView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     @State private var usernameOrEmail: String = ""
     @State private var password: String = ""
@@ -64,16 +65,27 @@ struct LoginView: View {
     @ViewBuilder
     private var brandHeader: some View {
         VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: "waveform.circle.fill")
+                    .font(.speakitTitleLarge)
+                    .foregroundColor(Color.speakitPrimary)
+                    .accessibilityHidden(true)
+                Text("SpeakIT")
+                    .font(.speakitHeadline.weight(.bold))
+                    .foregroundColor(Color.speakitAccentText)
+            }
+            .padding(.top, dynamicTypeSize.isAccessibilitySize ? 12 : 24)
+            
             Text("Sign in to SpeakIT")
                 .font(.speakitTitleLarge)
                 .foregroundColor(Color.speakitTextPrimary)
-                .padding(.top, 24)
+                .padding(.top, 10)
             
             Text("Convert text and PDFs to speech, or transcribe audio.")
                 .font(.speakitSecondary)
                 .foregroundColor(Color.speakitTextSecondary)
                 .padding(.top, 8)
-                .padding(.bottom, 32)
+                .padding(.bottom, dynamicTypeSize.isAccessibilitySize ? 20 : 32)
         }
     }
     
@@ -104,7 +116,9 @@ struct LoginView: View {
     @ViewBuilder
     private var forgotPasswordRow: some View {
         HStack {
-            Spacer()
+            if !dynamicTypeSize.isAccessibilitySize {
+                Spacer()
+            }
             Button(action: {
                 HapticManager.shared.selection()
                 showForgotPasswordSheet = true
@@ -112,10 +126,14 @@ struct LoginView: View {
                 Text("Forgot Password?")
                     .font(.speakitSecondary.weight(.semibold))
                     .foregroundColor(Color.speakitAccentText)
+                    .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
                     .frame(minHeight: SpeakITSpacing.minTouchTarget)
                     .contentShape(Rectangle())
             }
             .padding(.top, 4)
+            if dynamicTypeSize.isAccessibilitySize {
+                Spacer()
+            }
         }
     }
     
@@ -184,8 +202,12 @@ struct LoginView: View {
                     let avatarUrl: String?
                     let role: String?
                     let planType: String?
+                    let subscriptionStatus: String?
+                    let planExpiry: String?
                     let characterLimit: Int?
                     let charactersUsed: Int?
+                    let dailyCount: Int?
+                    let dailyLimit: Int?
                 }
                 
                 let reqBody = try JSONEncoder().encode(LoginRequest(username: normalizedLogin, password: password))
@@ -194,16 +216,21 @@ struct LoginView: View {
                 await MainActor.run {
                     self.isLoading = false
                     let resolvedPlan = PlanType(rawValue: (response.planType ?? "FREE").uppercased()) ?? .free
+                    let resolvedExpiry = response.planExpiry.flatMap { User.parseDate($0) }
                     let user = User(
                         username: response.username ?? normalizedLogin,
                         email: response.email ?? "",
                         fullName: response.fullName,
                         role: response.role ?? "ROLE_USER",
                         planType: resolvedPlan,
+                        subscriptionStatus: response.subscriptionStatus ?? "ACTIVE",
+                        planExpiry: resolvedExpiry,
                         characterLimit: response.characterLimit,
                         charactersUsed: response.charactersUsed ?? 0,
                         phoneNumber: response.phoneNumber,
-                        avatarUrl: response.avatarUrl
+                        avatarUrl: response.avatarUrl,
+                        dailyCount: response.dailyCount ?? 0,
+                        dailyLimit: response.dailyLimit ?? 20
                     )
                     HapticManager.shared.success()
                     self.appState.login(token: response.token, user: user)

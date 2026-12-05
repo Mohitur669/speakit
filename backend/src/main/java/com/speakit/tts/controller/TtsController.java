@@ -286,7 +286,8 @@ public class TtsController {
             LocalDateTime monthStart = LocalDateTime.now().withDayOfMonth(1).truncatedTo(ChronoUnit.DAYS);
             long charsUsed = ttsService.sumCharactersUsed(userId, monthStart);
             usage.put("charactersUsed", charsUsed);
-            usage.put("characterLimit", subscriptionService.getMonthlyCharacterLimit(planType));
+            PlanType effectivePlan = subscriptionService.hasActivePremiumAccess(planType, status, expiry) ? planType : PlanType.FREE;
+            usage.put("characterLimit", subscriptionService.getMonthlyCharacterLimit(effectivePlan));
             usage.put("maxCharsPerRequest", subscriptionService.getMaxCharacters(planType, status, expiry));
         }
 
@@ -298,11 +299,12 @@ public class TtsController {
     public ResponseEntity<com.speakit.tts.dto.UsageAnalyticsDto> getUsageAnalytics(HttpServletRequest httpRequest, Principal principal) {
         Long userId = resolveUserId(httpRequest, principal);
         PlanType planType = (PlanType) httpRequest.getAttribute("planType");
+        SubscriptionStatus status = (SubscriptionStatus) httpRequest.getAttribute("subscriptionStatus");
         LocalDateTime planExpiry = (LocalDateTime) httpRequest.getAttribute("planExpiry");
         if (userId == null) {
             return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED).build();
         }
-        com.speakit.tts.dto.UsageAnalyticsDto analytics = ttsService.getUsageAnalytics(userId, planType, planExpiry);
+        com.speakit.tts.dto.UsageAnalyticsDto analytics = ttsService.getUsageAnalytics(userId, planType, status, planExpiry);
         return ResponseEntity.ok(analytics);
     }
 

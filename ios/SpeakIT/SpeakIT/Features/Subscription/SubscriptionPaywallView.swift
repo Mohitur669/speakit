@@ -26,7 +26,8 @@ struct SubscriptionPaywallView: View {
     @State private var prorationQuote: ProrationQuoteResponse? = nil
     
     var body: some View {
-        let currentPlan = appState.currentUser?.planType ?? .free
+        let user = appState.currentUser
+        let currentPlan = user?.effectivePlanType ?? .free
         ScrollView {
             VStack(spacing: 20) {
                 // Header Bar with Close Button
@@ -49,8 +50,34 @@ struct SubscriptionPaywallView: View {
                 }
                 .padding(.top, 16)
                 
-                // Current Plan Validity Card (if active subscription exists)
-                if currentPlan != .free, let expiry = appState.currentUser?.formattedExpiry {
+                // Current Plan Validity / Expired Card
+                if let user = user, user.isPlanExpired {
+                    HStack(spacing: 12) {
+                        Image(systemName: "calendar.badge.exclamationmark")
+                            .font(.speakitTitleSection)
+                            .foregroundColor(Color.speakitWarning)
+                        
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(user.planType.displayName) Plan Expired")
+                                .font(.speakitCaption.weight(.bold))
+                                .foregroundColor(Color.speakitTextPrimary)
+                            
+                            let expiredDetail = user.formattedExpiry.map { "Expired on \($0)" } ?? "Subscription period ended"
+                            Text("\(expiredDetail) • Reverted to Free tier")
+                                .font(.speakitCaptionSmall.weight(.medium))
+                                .foregroundColor(Color.speakitWarning)
+                        }
+                        
+                        Spacer()
+                    }
+                    .padding(12)
+                    .background(Color.speakitWarning.opacity(0.1))
+                    .cornerRadius(12)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(Color.speakitWarning.opacity(0.3), lineWidth: 1)
+                    )
+                } else if currentPlan != .free, let expiry = user?.formattedExpiry {
                     HStack(spacing: 12) {
                         Image(systemName: "calendar.badge.clock")
                             .font(.speakitTitleSection)
@@ -61,7 +88,14 @@ struct SubscriptionPaywallView: View {
                                 .font(.speakitCaption.weight(.bold))
                                 .foregroundColor(Color.speakitTextPrimary)
                             
-                            Text("Valid until \(expiry) • \(appState.currentUser?.daysRemaining ?? 0) days remaining")
+                            let remainingText: String = {
+                                if user?.expiresToday == true {
+                                    return "Valid until \(expiry) • Expires today"
+                                }
+                                let days = user?.daysRemaining ?? 0
+                                return "Valid until \(expiry) • \(days) \(days == 1 ? "day" : "days") remaining"
+                            }()
+                            Text(remainingText)
                                 .font(.speakitCaptionSmall.weight(.medium))
                                 .foregroundColor(Color.speakitSuccess)
                         }
@@ -182,7 +216,9 @@ struct SubscriptionPaywallView: View {
                     } else if selectedPlan < currentPlan {
                         return "Downgrade to \(selectedPlan.displayName)"
                     } else {
-                        if let quote = prorationQuote, quote.isUpgrade, quote.unusedCredit > 0 {
+                        let isRenewal = (user?.isPlanExpired == true && selectedPlan == user?.planType)
+                        let verb = isRenewal ? "Renew" : "Upgrade to"
+                        if !isRenewal, let quote = prorationQuote, quote.isUpgrade, quote.unusedCredit > 0 {
                             let currSymbol = quote.currency.uppercased() == "INR" ? "₹" : "$"
                             return "Upgrade to \(selectedPlan.displayName) • Pay \(currSymbol)\(Int(quote.amountToPay)) today"
                         }
@@ -192,7 +228,7 @@ struct SubscriptionPaywallView: View {
                         case .proPlus: price = appState.proPlusPriceDisplay
                         default: price = ""
                         }
-                        return price.isEmpty ? "Select \(selectedPlan.displayName)" : "Upgrade to \(selectedPlan.displayName) • \(price)"
+                        return price.isEmpty ? "Select \(selectedPlan.displayName)" : "\(verb) \(selectedPlan.displayName) • \(price)"
                     }
                 }()
                 
@@ -372,8 +408,8 @@ struct SubscriptionPaywallView: View {
             Text("Are you sure you want to turn off auto-renewal for your \(planName) plan? You will retain all your paid benefits until \(expiry).")
         }
         .task {
-            if let activePlan = appState.currentUser?.planType {
-                self.selectedPlan = activePlan
+            if let user = appState.currentUser {
+                self.selectedPlan = user.isPlanExpired ? user.planType : user.effectivePlanType
             }
             await appState.loadPlanPricing()
             await StoreKitService.shared.loadProducts()
@@ -388,7 +424,7 @@ struct SubscriptionPaywallView: View {
     // MARK: - Plan Change Handler
     private func handlePlanAction() {
         errorMessage = nil
-        let currentPlan = appState.currentUser?.planType ?? .free
+        let currentPlan = appState.currentUser?.effectivePlanType ?? .free
         
         if selectedPlan == .enterprise {
             HapticManager.shared.selection()
@@ -406,7 +442,7 @@ struct SubscriptionPaywallView: View {
     }
     
     private func fetchProrationQuote(for plan: PlanType) {
-        let currentPlan = appState.currentUser?.planType ?? .free
+        let currentPlan = appState.currentUser?.effectivePlanType ?? .free
         guard plan > currentPlan, currentPlan != .free else {
             self.prorationQuote = nil
             return

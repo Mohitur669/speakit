@@ -26,6 +26,7 @@ struct TTSStudioView: View {
     @State private var audiobookAudioURL: URL? = nil
     @State private var errorMessage: String? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     /// Selected emotion style for ElevenLabs v4 direction tags.
     @State private var selectedVoiceStyle: String? = nil
@@ -46,20 +47,40 @@ struct TTSStudioView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 // Header Row
-                HStack(alignment: .center) {
-                    Text(selectedMode == .text ? "Text to Speech" : "Audiobook")
-                        .font(.speakitTitleLarge)
-                        .foregroundColor(Color.speakitTextPrimary)
-                    
-                    Spacer()
-                    
-                    // Quota Badge (only shown when user quota is loaded)
-                    if let remaining = appState.currentUser?.remainingCharacters {
-                        SpeakITQuotaBadge(text: "\(remaining.formatted()) left")
-                            .accessibilityIdentifier("tts.quota")
-                            .accessibilityLabel("\(remaining.formatted()) characters remaining")
-                            .contentTransition(.numericText())
-                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: remaining)
+                Group {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(selectedMode == .text ? "Text to Speech" : "Audiobook")
+                                .font(.speakitTitleLarge)
+                                .foregroundColor(Color.speakitTextPrimary)
+                            
+                            if let user = appState.currentUser {
+                                let remaining = appState.effectiveRemainingCharacters(for: user)
+                                SpeakITQuotaBadge(text: "\(remaining.formatted()) left")
+                                    .accessibilityIdentifier("tts.quota")
+                                    .accessibilityLabel("\(remaining.formatted()) characters remaining")
+                                    .contentTransition(.numericText())
+                                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: remaining)
+                            }
+                        }
+                    } else {
+                        HStack(alignment: .center) {
+                            Text(selectedMode == .text ? "Text to Speech" : "Audiobook")
+                                .font(.speakitTitleLarge)
+                                .foregroundColor(Color.speakitTextPrimary)
+                            
+                            Spacer()
+                            
+                            // Quota Badge (only shown when user quota is loaded)
+                            if let user = appState.currentUser {
+                                let remaining = appState.effectiveRemainingCharacters(for: user)
+                                SpeakITQuotaBadge(text: "\(remaining.formatted()) left")
+                                    .accessibilityIdentifier("tts.quota")
+                                    .accessibilityLabel("\(remaining.formatted()) characters remaining")
+                                    .contentTransition(.numericText())
+                                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: remaining)
+                            }
+                        }
                     }
                 }
                 .padding(.top, 8)
@@ -81,16 +102,18 @@ struct TTSStudioView: View {
                     showVoiceCatalog = true
                 }) {
                     HStack(spacing: 12) {
-                        ZStack {
-                            Circle()
-                                .fill(Color.speakitBadgeBackground)
-                                .frame(width: 36, height: 36)
-                            
-                            Image(systemName: "waveform")
-                                .font(.speakitBody.weight(.bold))
-                                .foregroundColor(Color.speakitAccentText)
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            ZStack {
+                                Circle()
+                                    .fill(Color.speakitBadgeBackground)
+                                    .frame(width: 36, height: 36)
+                                
+                                Image(systemName: "waveform")
+                                    .font(.speakitBody.weight(.bold))
+                                    .foregroundColor(Color.speakitAccentText)
+                            }
+                            .accessibilityHidden(true)
                         }
-                        .accessibilityHidden(true)
                         
                         VStack(alignment: .leading, spacing: 2) {
                             Text(selectedVoice.name)
@@ -189,7 +212,7 @@ struct TTSStudioView: View {
                         .font(.speakitBody)
                         .foregroundColor(Color.speakitTextPrimary)
                         .scrollContentBackground(.hidden)
-                        .frame(minHeight: 160, maxHeight: 240)
+                        .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? 100 : 160, maxHeight: 240)
                         .accessibilityIdentifier("tts.textEditor")
                         .accessibilityLabel("Text to synthesize")
                 }
@@ -232,7 +255,7 @@ struct TTSStudioView: View {
                     
                     Spacer()
                     
-                    let currentPlan = appState.currentUser?.planType ?? .free
+                    let currentPlan = appState.currentUser?.effectivePlanType ?? .free
                     let maxChars = appState.getMaxCharacters(for: currentPlan)
                     Text("\(inputText.count) / \(maxChars)")
                         .font(.speakitCaption.weight(.semibold).monospacedDigit())
@@ -247,7 +270,7 @@ struct TTSStudioView: View {
                     .stroke(Color.speakitBorder, lineWidth: 1)
             )
             
-            let currentPlan = appState.currentUser?.planType ?? .free
+            let currentPlan = appState.currentUser?.effectivePlanType ?? .free
             let maxChars = appState.getMaxCharacters(for: currentPlan)
             let isVoiceLocked = currentPlan < selectedVoice.requiresPlan
             let isCharLimitExceeded = inputText.count > maxChars

@@ -40,4 +40,6 @@ public interface SpeechToTextRequestRepository extends JpaRepository<SpeechToTex
 
     @Query("SELECT COALESCE(SUM(r.transcriptLength), 0) FROM SpeechToTextRequest r WHERE r.user.id = :userId AND r.createdAt >= :since")
     long sumCharactersUsedSince(@Param("userId") Long userId, @Param("since") java.time.LocalDateTime since);
+
+    List<SpeechToTextRequest> findByUserIdAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(Long userId, java.time.LocalDateTime since);
 }

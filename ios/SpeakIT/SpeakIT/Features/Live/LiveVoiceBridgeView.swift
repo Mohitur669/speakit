@@ -159,7 +159,7 @@ struct LiveVoiceBridgeView: View {
 
     @ViewBuilder
     private var planGateCard: some View {
-        let plan = appState.currentUser?.planType ?? .free
+        let plan = appState.currentUser?.effectivePlanType ?? .free
         if plan < PlanType.proPlus {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
@@ -393,7 +393,7 @@ struct LiveVoiceBridgeView: View {
     // MARK: - Control Button
 
     private var controlButton: some View {
-        let plan = appState.currentUser?.planType ?? .free
+        let plan = appState.currentUser?.effectivePlanType ?? .free
         let isPro = plan >= PlanType.proPlus
         let isRunning = isActiveState
         let isEnabled = (isRunning || (isPro && appState.isVoiceBridgeEnabled))

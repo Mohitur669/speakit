@@ -230,29 +230,67 @@ struct ProfileSettingsView: View {
                     
                     Spacer()
                     
-                    SpeakITQuotaBadge(text: "\(user.planType.displayName) Plan")
+                    if user.isPlanExpired {
+                        SpeakITQuotaBadge(
+                            text: "\(user.planType.displayName) Expired",
+                            foregroundColor: Color.speakitWarning,
+                            backgroundColor: Color.speakitWarning.opacity(0.14)
+                        )
+                    } else {
+                        SpeakITQuotaBadge(text: "\(user.planType.displayName) Plan")
+                    }
                 }
                 
-                ProgressView(value: min(max(user.usagePercentage, 0), 1.0))
+                let effectiveLimit = appState.effectiveCharacterLimit(for: user)
+                let effectivePct = effectiveLimit > 0 ? min(1.0, Double(user.charactersUsed) / Double(effectiveLimit)) : 0
+                
+                ProgressView(value: effectivePct)
                     .progressViewStyle(.linear)
-                    .tint(Color.speakitPrimary)
+                    .tint(user.isPlanExpired ? Color.speakitWarning : Color.speakitPrimary)
                     .accessibilityLabel("Character quota used")
-                    .accessibilityValue("\(Int(user.usagePercentage * 100)) percent")
+                    .accessibilityValue("\(Int(effectivePct * 100)) percent")
                 
                 HStack {
-                    Text("\(user.charactersUsed.formatted()) / \(user.characterLimit.formatted()) chars")
+                    Text("\(user.charactersUsed.formatted()) / \(effectiveLimit.formatted()) chars")
                         .font(.speakitCaption.weight(.semibold))
                         .foregroundColor(Color.speakitTextPrimary)
                     
                     Spacer()
                     
-                    Text("\(Int(user.usagePercentage * 100))% used")
+                    Text("\(Int(effectivePct * 100))% used")
                         .font(.speakitCaption.weight(.bold))
                         .foregroundColor(Color.speakitAccentText)
                 }
                 
                 // Subscription Validity Display
-                if user.planType != .free, let expiry = user.formattedExpiry {
+                if user.isPlanExpired {
+                    HStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.speakitCaption)
+                            .foregroundColor(Color.speakitWarning)
+                        
+                        if let expiry = user.formattedExpiry {
+                            Text("Expired on \(expiry) • Free tier active")
+                                .font(.speakitCaption.weight(.semibold))
+                                .foregroundColor(Color.speakitWarning)
+                        } else {
+                            Text("Subscription expired • Free tier active")
+                                .font(.speakitCaption.weight(.semibold))
+                                .foregroundColor(Color.speakitWarning)
+                        }
+                        
+                        Spacer()
+                        
+                        Button("Renew") {
+                            HapticManager.shared.light()
+                            activeSheet = .paywall
+                        }
+                        .font(.speakitCaption.weight(.bold))
+                        .foregroundColor(Color.speakitAccentText)
+                        .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                    }
+                    .padding(.top, 2)
+                } else if user.planType != .free, let expiry = user.formattedExpiry {
                     HStack(spacing: 6) {
                         Image(systemName: "checkmark.seal.fill")
                             .font(.speakitCaption)
@@ -262,8 +300,12 @@ struct ProfileSettingsView: View {
                             .font(.speakitCaption.weight(.semibold))
                             .foregroundColor(Color.speakitSuccess)
                         
-                        if let days = user.daysRemaining {
-                            Text("• \(days) days remaining")
+                        if user.expiresToday {
+                            Text("• Expires today")
+                                .font(.speakitCaptionSmall)
+                                .foregroundColor(Color.speakitWarning)
+                        } else if let days = user.daysRemaining {
+                            Text("• \(days) \(days == 1 ? "day" : "days") remaining")
                                 .font(.speakitCaptionSmall)
                                 .foregroundColor(Color.speakitTextTertiary)
                         }

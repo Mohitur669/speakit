@@ -336,7 +336,7 @@ struct LiveTranscriptionView: View {
     @State private var showVoiceBridge: Bool = false
     
     private var currentUserPlan: PlanType {
-        appState.currentUser?.planType ?? .free
+        appState.currentUser?.effectivePlanType ?? .free
     }
     
     var body: some View {
@@ -350,7 +350,8 @@ struct LiveTranscriptionView: View {
                 Spacer()
                 
                 // Real-time Live Quota Badge (shown only when user quota is loaded)
-                if let remaining = appState.currentUser?.remainingCharacters {
+                if let user = appState.currentUser {
+                    let remaining = appState.effectiveRemainingCharacters(for: user)
                     SpeakITQuotaBadge(text: "\(remaining.formatted()) left")
                         .accessibilityIdentifier("live.quota")
                         .accessibilityLabel("\(remaining.formatted()) characters remaining")

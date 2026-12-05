@@ -206,6 +206,10 @@ struct SignUpView: View {
                     let phoneNumber: String?
                     let role: String?
                     let planType: String?
+                    let subscriptionStatus: String?
+                    let planExpiry: String?
+                    let characterLimit: Int?
+                    let charactersUsed: Int?
                 }
                 
                 let reqBody = try JSONEncoder().encode(RegisterRequest(
@@ -223,12 +227,17 @@ struct SignUpView: View {
                     HapticManager.shared.success()
                     if let token = response.token {
                         let resolvedPlan = PlanType(rawValue: (response.planType ?? "FREE").uppercased()) ?? .free
+                        let resolvedExpiry = response.planExpiry.flatMap { User.parseDate($0) }
                         let user = User(
                             username: response.username ?? normalizedUsername,
                             email: response.email ?? normalizedEmail,
                             fullName: fullName.isEmpty ? nil : fullName,
                             role: response.role ?? "ROLE_USER",
                             planType: resolvedPlan,
+                            subscriptionStatus: response.subscriptionStatus ?? "ACTIVE",
+                            planExpiry: resolvedExpiry,
+                            characterLimit: response.characterLimit,
+                            charactersUsed: response.charactersUsed ?? 0,
                             phoneNumber: response.phoneNumber ?? (cleanPhone.isEmpty ? nil : cleanPhone)
                         )
                         self.appState.login(token: token, user: user)

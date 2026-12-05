@@ -252,7 +252,7 @@ struct VoiceCatalogSheet: View {
                     ScrollView {
                         LazyVStack(spacing: 10) {
                             ForEach(filteredVoices) { voice in
-                                let isLocked = (appState.currentUser?.planType ?? .free) < voice.requiresPlan
+                                let isLocked = (appState.currentUser?.effectivePlanType ?? .free) < voice.requiresPlan
                                 SpeakITVoiceRow(
                                     voice: voice,
                                     isSelected: tempSelectedVoice.id == voice.id,

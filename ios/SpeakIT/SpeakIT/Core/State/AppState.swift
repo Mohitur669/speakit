@@ -278,6 +278,14 @@ final class AppState {
         case .enterprise: return maxEnterpriseCharacters
         }
     }
+
+    func effectiveCharacterLimit(for user: User) -> Int {
+        user.effectiveCharacterLimit(freeLimit: monthlyFreeCharacters)
+    }
+
+    func effectiveRemainingCharacters(for user: User) -> Int {
+        max(0, effectiveCharacterLimit(for: user) - user.charactersUsed)
+    }
     
     func formattedMonthlyQuota(for plan: PlanType) -> String {
         let quota = getMonthlyCharacterLimit(for: plan)

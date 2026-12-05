@@ -40,4 +40,6 @@ public interface TtsHistoryRepository extends JpaRepository<TtsHistory, Long> {
     List<TtsHistory> findAllByIdInAndUserId(List<Long> ids, Long userId);
 
     List<TtsHistory> findAllByUserId(Long userId);
+
+    List<TtsHistory> findByUserIdAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(Long userId, LocalDateTime since);
 }

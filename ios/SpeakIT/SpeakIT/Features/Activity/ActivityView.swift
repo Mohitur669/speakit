@@ -49,6 +49,7 @@ struct ActivityView: View {
     @State private var isClearingAll: Bool = false
     @State private var historyLoadError: String? = nil
     @State private var usageAnalytics: UsageAnalytics? = nil
+    @State private var showDayWiseBreakdown: Bool = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
     // Audio Playback Tracking (Lazy-loading on click)
@@ -85,47 +86,153 @@ struct ActivityView: View {
                     
                     // Plan & Quota Card
                     if let user = appState.currentUser {
+                        let effectiveLimit = appState.effectiveCharacterLimit(for: user)
+                        let effectiveRemaining = appState.effectiveRemainingCharacters(for: user)
+                        let effectivePct = effectiveLimit > 0 ? min(1.0, Double(user.charactersUsed) / Double(effectiveLimit)) : 0
+                        let dailyRows = resolvedDailyUsageRows
+                        let dayWiseAvg = resolvedDayWiseAverage(user: user, dailyRows: dailyRows)
+                        
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(user.planType.displayName)
-                                .font(.speakitCaptionSmall.weight(.bold))
-                                .foregroundColor(Color.speakitAccentText)
+                            HStack(spacing: 8) {
+                                if user.isPlanExpired {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: "exclamationmark.triangle.fill")
+                                            .font(.speakitCaptionSmall)
+                                        Text("\(user.planType.displayName) Expired • Free Tier Active")
+                                            .font(.speakitCaptionSmall.weight(.bold))
+                                    }
+                                    .foregroundColor(Color.speakitWarning)
+                                    
+                                    Spacer()
+                                    
+                                    Button("Renew") {
+                                        HapticManager.shared.light()
+                                        appState.showPaywallSheet = true
+                                    }
+                                    .font(.speakitCaption.weight(.bold))
+                                    .foregroundColor(Color.speakitAccentText)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 6)
+                                    .background(Color.speakitBadgeBackground)
+                                    .clipShape(Capsule())
+                                    .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                                    .contentShape(Rectangle())
+                                } else {
+                                    Text(user.effectivePlanType.displayName)
+                                        .font(.speakitCaptionSmall.weight(.bold))
+                                        .foregroundColor(Color.speakitAccentText)
+                                    
+                                    Spacer()
+                                }
+                            }
                             
-                            Text("\(user.charactersUsed.formatted()) / \(user.characterLimit.formatted())")
+                            Text("\(user.charactersUsed.formatted()) / \(effectiveLimit.formatted())")
                                 .font(.speakitTitleSection.monospacedDigit())
                                 .foregroundColor(Color.speakitTextPrimary)
                             
-                            ProgressView(value: min(max(user.usagePercentage, 0), 1))
-                                .tint(Color.speakitPrimary)
+                            ProgressView(value: effectivePct)
+                                .tint(user.isPlanExpired ? Color.speakitWarning : Color.speakitPrimary)
                             
                             HStack {
-                                Text("\(user.remainingCharacters.formatted()) remaining")
+                                Text("\(effectiveRemaining.formatted()) remaining")
                                     .font(.speakitCaption.weight(.semibold).monospacedDigit())
                                     .foregroundColor(Color.speakitTextSecondary)
                                 
                                 Spacer()
                                 
-                                Text("\(Int(user.usagePercentage * 100))% used")
+                                Text("\(Int(effectivePct * 100))% used")
                                     .font(.speakitCaption.weight(.bold).monospacedDigit())
                                     .foregroundColor(Color.speakitAccentText)
                             }
                             
-                            if let analytics = usageAnalytics {
+                            if usageAnalytics != nil || !dailyRows.isEmpty || user.isPlanExpired || user.planExpiry != nil {
                                 Divider()
                                     .background(Color.speakitBorder)
                                     .padding(.vertical, 4)
                                 
                                 HStack {
-                                    Label("Avg. Usage: \(Int(analytics.burnRatePerDay).formatted()) chars/day", systemImage: "chart.line.uptrend.xyaxis")
-                                        .font(.speakitCaptionSmall.weight(.semibold))
+                                    Label("Avg. Usage: \(dayWiseAvg.formatted()) chars/day", systemImage: "chart.line.uptrend.xyaxis")
+                                        .font(.speakitCaptionSmall.weight(.semibold).monospacedDigit())
                                         .foregroundColor(Color.speakitWarning)
                                     
                                     Spacer()
                                     
-                                    if analytics.daysRemainingInMonth > 0 {
-                                        Text("Renews in \(analytics.daysRemainingInMonth)d")
+                                    if user.isPlanExpired {
+                                        Text(user.formattedExpiry.map { "Expired \($0)" } ?? "Plan Expired")
+                                            .font(.speakitCaptionSmall.weight(.semibold))
+                                            .foregroundColor(Color.speakitDestructive)
+                                    } else if user.planType != .free {
+                                        if user.expiresToday {
+                                            Text("Expires today")
+                                                .font(.speakitCaptionSmall.weight(.semibold))
+                                                .foregroundColor(Color.speakitWarning)
+                                        } else if let days = user.daysRemaining {
+                                            Text("Renews in \(days)d")
+                                                .font(.speakitCaptionSmall.weight(.medium))
+                                                .foregroundColor(Color.speakitTextSecondary)
+                                        }
+                                    } else if let analytics = usageAnalytics, analytics.daysRemainingInMonth > 0 {
+                                        Text("Resets in \(analytics.daysRemainingInMonth)d")
                                             .font(.speakitCaptionSmall.weight(.medium))
                                             .foregroundColor(Color.speakitTextSecondary)
                                     }
+                                }
+                            }
+                            
+                            // Day-wise Usage Breakdown
+                            if !dailyRows.isEmpty {
+                                Divider()
+                                    .background(Color.speakitBorder)
+                                    .padding(.top, 2)
+                                
+                                Button(action: {
+                                    HapticManager.shared.light()
+                                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                                        showDayWiseBreakdown.toggle()
+                                    }
+                                }) {
+                                    HStack {
+                                        Text("Day-wise Usage")
+                                            .font(.speakitCaption.weight(.bold))
+                                            .foregroundColor(Color.speakitTextPrimary)
+                                        
+                                        Spacer()
+                                        
+                                        Image(systemName: showDayWiseBreakdown ? "chevron.up" : "chevron.down")
+                                            .font(.speakitCaptionSmall.weight(.semibold))
+                                            .foregroundColor(Color.speakitTextSecondary)
+                                    }
+                                    .frame(minHeight: SpeakITSpacing.minTouchTarget)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Day-wise Usage Breakdown")
+                                
+                                if showDayWiseBreakdown {
+                                    let visibleDays = Array(dailyRows.prefix(7))
+                                    let peakChars = max(1, visibleDays.map(\.charactersUsed).max() ?? 1)
+                                    
+                                    VStack(spacing: 8) {
+                                        ForEach(visibleDays) { day in
+                                            HStack(spacing: 10) {
+                                                Text(day.displayLabel)
+                                                    .font(.speakitCaptionSmall.weight(.medium))
+                                                    .foregroundColor(Color.speakitTextSecondary)
+                                                    .frame(minWidth: 68, alignment: .leading)
+                                                
+                                                ProgressView(value: min(1.0, Double(day.charactersUsed) / Double(peakChars)))
+                                                    .tint(Color.speakitPrimary)
+                                                
+                                                Text("\(day.charactersUsed.formatted()) chars")
+                                                    .font(.speakitCaptionSmall.weight(.semibold).monospacedDigit())
+                                                    .foregroundColor(Color.speakitTextPrimary)
+                                                    .frame(minWidth: 76, alignment: .trailing)
+                                            }
+                                            .accessibilityElement(children: .combine)
+                                            .accessibilityLabel("\(day.displayLabel): \(day.charactersUsed) characters across \(day.requestsCount) requests")
+                                        }
+                                    }
+                                    .padding(.top, 2)
                                 }
                             }
                         }
@@ -134,7 +241,7 @@ struct ActivityView: View {
                         .cornerRadius(18)
                         .overlay(
                             RoundedRectangle(cornerRadius: 18)
-                                .stroke(Color.speakitBorder, lineWidth: 1)
+                                .stroke(user.isPlanExpired ? Color.speakitWarning.opacity(0.45) : Color.speakitBorder, lineWidth: 1)
                         )
                         .accessibilityIdentifier("activity.quota")
                     } else {
@@ -791,7 +898,52 @@ struct ActivityView: View {
         appState.isHistoryDirty = false
     }
 
+    private var resolvedDailyUsageRows: [DailyUsageEntry] {
+        if let backendDaily = usageAnalytics?.dailyUsage, !backendDaily.isEmpty {
+            return backendDaily
+        }
+        // Fallback aggregation from loaded history items when server returns legacy analytics payload
+        let calendar = Calendar.current
+        let keyFormatter = DateFormatter()
+        keyFormatter.locale = Locale(identifier: "en_US_POSIX")
+        keyFormatter.dateFormat = "yyyy-MM-dd"
+        
+        var grouped: [String: (chars: Int64, count: Int)] = [:]
+        for item in historyItems {
+            guard let date = item.parsedDate else { continue }
+            let dayStart = calendar.startOfDay(for: date)
+            let key = keyFormatter.string(from: dayStart)
+            let current = grouped[key] ?? (0, 0)
+            grouped[key] = (current.chars + Int64(max(0, item.characterCount)), current.count + 1)
+        }
+        return grouped
+            .map { DailyUsageEntry(date: $0.key, charactersUsed: $0.value.chars, requestsCount: $0.value.count) }
+            .sorted { $0.date > $1.date }
+    }
+    
+    private func resolvedDayWiseAverage(user: User, dailyRows: [DailyUsageEntry]) -> Int {
+        if let backendDaily = usageAnalytics?.dailyUsage, !backendDaily.isEmpty {
+            let totalFromDays = backendDaily.reduce(Int64(0)) { $0 + $1.charactersUsed }
+            return Int((Double(totalFromDays) / Double(backendDaily.count)).rounded())
+        }
+        if let analytics = usageAnalytics {
+            return Int(analytics.burnRatePerDay.rounded())
+        }
+        if !dailyRows.isEmpty {
+            let totalFromDays = dailyRows.reduce(Int64(0)) { $0 + $1.charactersUsed }
+            return Int((Double(totalFromDays) / Double(dailyRows.count)).rounded())
+        }
+        let dayOfMonth = max(1, Calendar.current.component(.day, from: Date()))
+        return Int((Double(user.charactersUsed) / Double(dayOfMonth)).rounded())
+    }
+    
     private func loadUsageAnalytics() async {
+        if ProcessInfo.processInfo.arguments.contains("-mockAuth") {
+            await MainActor.run {
+                self.usageAnalytics = UsageAnalytics.sample
+            }
+            return
+        }
         do {
             let analytics: UsageAnalytics = try await HTTPClient.shared.request(.usageAnalytics)
             await MainActor.run {

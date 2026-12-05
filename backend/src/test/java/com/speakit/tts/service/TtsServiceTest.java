@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -139,5 +140,34 @@ class TtsServiceTest {
         assertEquals(400.1, analytics.getBurnRatePerDay(), 0.5);
         assertEquals(2, analytics.getDaysRemainingInMonth());
         assertTrue(analytics.getProjectedDaysRemaining() >= 9.0);
+    }
+
+    @Test
+    void getUsageAnalytics_WhenPlanExpired_FallsBackToFreeAndGroupsDailyUsage() {
+        java.time.LocalDate currentMonth = java.time.LocalDate.now().withDayOfMonth(1);
+        com.speakit.user.repository.UsageLedgerProjection ledger = mock(com.speakit.user.repository.UsageLedgerProjection.class);
+        when(ledger.getUsageMonth()).thenReturn(currentMonth);
+        when(ledger.getTtsChars()).thenReturn(900L);
+        when(ledger.getSttChars()).thenReturn(0L);
+        when(userRepository.findUsageLedgerById(1L)).thenReturn(java.util.Optional.of(ledger));
+        when(subscriptionService.getMonthlyCharacterLimit(PlanType.FREE)).thenReturn(3000);
+
+        LocalDateTime expiredAt = LocalDateTime.now().minusDays(2);
+        var todayItem = com.speakit.tts.entity.TtsHistory.builder()
+                .id(1L).characterCount(600).build();
+        todayItem.setCreatedAt(LocalDateTime.now().withHour(10));
+        var earlierItem = com.speakit.tts.entity.TtsHistory.builder()
+                .id(2L).characterCount(300).build();
+        earlierItem.setCreatedAt(currentMonth.atStartOfDay().plusHours(9));
+        when(ttsHistoryRepository.findByUserIdAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(eq(1L), any()))
+                .thenReturn(java.util.List.of(todayItem, earlierItem));
+
+        var analytics = ttsService.getUsageAnalytics(1L, PlanType.PRO_PLUS, com.speakit.billing.entity.SubscriptionStatus.ACTIVE, expiredAt);
+
+        assertEquals("FREE", analytics.getPlan());
+        assertEquals(3000L, analytics.getMonthlyLimit());
+        assertNotNull(analytics.getDailyUsage());
+        assertFalse(analytics.getDailyUsage().isEmpty());
+        assertEquals(600L, analytics.getDailyUsage().get(0).getCharactersUsed());
     }
 }

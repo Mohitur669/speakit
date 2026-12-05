@@ -155,7 +155,7 @@
           class="w-full min-h-[48px] py-4 px-6 rounded-2xl font-bold text-white bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed shadow-sm active:scale-[0.98] transition-colors flex items-center justify-center gap-3"
         >
           @if (loading()) {
-            <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+            <svg class="w-5 h-5 motion-safe:animate-spin" fill="none" viewBox="0 0 24 24">
               <circle
                 class="opacity-25"
                 cx="12"
@@ -212,7 +212,7 @@
     <!-- Main Content Grid: Document Mode -->
     <div class="grid md:grid-cols-3 gap-4 md:gap-6 items-start">
       <!-- Left Column - Voice Selection & Plan Limits -->
-      <div class="hidden md:flex md:col-span-1 flex-col gap-4 md:gap-6 animate-slide-up">
+      <div class="hidden md:flex md:col-span-1 flex-col gap-4 md:gap-6 motion-safe:animate-slide-up">
         <app-voice-selector
           [voices]="voices"
           [voiceId]="selectedVoiceId"
@@ -250,7 +250,7 @@
       </div>
 
       <!-- Right Column - Document Dropzone, Summary, Progress & Player -->
-      <div class="md:col-span-2 flex flex-col gap-4 md:gap-6 animate-slide-up stagger-1">
+      <div class="md:col-span-2 flex flex-col gap-4 md:gap-6 motion-safe:animate-slide-up stagger-1">
         <!-- Error Banner -->
         @if (documentError()) {
           <div class="p-4 rounded-xl bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 flex items-start justify-between gap-3 text-red-700 dark:text-red-300">
@@ -304,7 +304,7 @@
         <!-- Analyzing Indicator -->
         @if (analyzingDocument()) {
           <div class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-300 dark:border-primary-700 p-8 text-center shadow-sm">
-            <div class="inline-block animate-spin w-10 h-10 border-4 border-[#6366F1] border-t-transparent rounded-full mb-3"></div>
+            <div class="inline-block motion-safe:animate-spin w-10 h-10 border-4 border-[#6366F1] border-t-transparent rounded-full mb-3"></div>
             <h4 class="text-base font-bold text-primary-900 dark:text-white">Analyzing Document...</h4>
             <p class="text-xs text-primary-500 dark:text-primary-400 mt-1">Verifying structure, extracting text, and computing word count</p>
           </div>
@@ -356,7 +356,7 @@
               <div class="p-4 bg-[#6366F1]/5 dark:bg-[#6366F1]/10 rounded-xl border border-[#6366F1]/20 space-y-3">
                 <div class="flex items-center justify-between text-xs font-bold text-[#6366F1] dark:text-indigo-400">
                   <span class="flex items-center gap-2">
-                    <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <svg class="w-4 h-4 motion-safe:animate-spin" fill="none" viewBox="0 0 24 24">
                       <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                       <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                     </svg>

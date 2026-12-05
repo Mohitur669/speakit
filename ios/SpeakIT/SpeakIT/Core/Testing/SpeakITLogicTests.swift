@@ -156,6 +156,38 @@ public struct SpeakITLogicTests {
             assert(decodedUser.planType == .proPlus, "Decoded planType is PRO_PLUS")
             assert(decodedUser.planExpiry != nil, "Decoded planExpiry is non-nil")
             assert(decodedUser.formattedExpiry != nil, "Decoded formattedExpiry is non-nil")
+
+            // Fractional second variations from Jackson ISO_LOCAL_DATE_TIME
+            assert(User.parseDate("2026-11-03T16:18:16.5") != nil, "Parses 1-digit fractional seconds")
+            assert(User.parseDate("2026-11-03T16:18:16.123") != nil, "Parses 3-digit fractional seconds")
+            assert(User.parseDate("2026-11-03T16:18:16") != nil, "Parses LocalDateTime without fractional seconds")
+
+            // Expired plan recognition
+            let pastDate = Calendar.current.date(byAdding: .day, value: -3, to: Date())!
+            let expiredUser = User(
+                username: "expired",
+                email: "expired@example.com",
+                planType: .proPlus,
+                subscriptionStatus: "ACTIVE",
+                planExpiry: pastDate,
+                characterLimit: 10_000,
+                charactersUsed: 400
+            )
+            assert(!expiredUser.isSubscriptionActive, "Expired planDate sets isSubscriptionActive to false")
+            assert(expiredUser.isPlanExpired, "Expired planDate sets isPlanExpired to true")
+            assert(expiredUser.effectivePlanType == .free, "Expired paid user falls back to free effectivePlanType")
+            assert(expiredUser.daysRemaining == 0, "Expired plan reports 0 daysRemaining")
+            assert(expiredUser.effectiveCharacterLimit(freeLimit: 3000) == 3000, "Expired paid user uses free limit")
+
+            let suspendedUser = User(
+                username: "suspended",
+                email: "suspended@example.com",
+                planType: .pro,
+                subscriptionStatus: "EXPIRED",
+                planExpiry: Calendar.current.date(byAdding: .day, value: 5, to: Date())
+            )
+            assert(suspendedUser.isPlanExpired, "EXPIRED subscriptionStatus sets isPlanExpired to true")
+            assert(suspendedUser.effectivePlanType == .free, "EXPIRED status falls back to free effectivePlanType")
             
             let unselectedImage = TabBarAvatarRenderer.render(image: nil, initials: decodedUser.initials, isSelected: false)
             assert(unselectedImage.size.width == 25, "TabBar unselected avatar rendered with width 25")

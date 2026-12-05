@@ -6,15 +6,22 @@ import org.jspecify.annotations.Nullable;
 import com.speakit.tts.dto.TtsRequest;
 import com.speakit.billing.entity.PlanType;
 import com.speakit.billing.entity.SubscriptionStatus;
+import com.speakit.stt.entity.SpeechToTextRequest;
+import com.speakit.stt.repository.SpeechToTextRequestRepository;
 import com.speakit.tts.entity.TtsHistory;
 import com.speakit.tts.repository.TtsHistoryRepository;
 import com.speakit.user.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 @Service
 @Slf4j
@@ -23,6 +30,9 @@ public class TtsService {
     private final SubscriptionService subscriptionService;
     private final TtsHistoryRepository ttsHistoryRepository;
     private final UserRepository userRepository;
+
+    @Autowired(required = false)
+    private SpeechToTextRequestRepository speechToTextRequestRepository;
 
     public TtsService(
             SubscriptionService subscriptionService,
@@ -111,19 +121,32 @@ public class TtsService {
     }
 
     public com.speakit.tts.dto.UsageAnalyticsDto getUsageAnalytics(Long userId, PlanType planType) {
-        return getUsageAnalytics(userId, planType, null);
+        return getUsageAnalytics(userId, planType, SubscriptionStatus.ACTIVE, null);
     }
 
     public com.speakit.tts.dto.UsageAnalyticsDto getUsageAnalytics(Long userId, PlanType planType, @Nullable LocalDateTime planExpiry) {
+        return getUsageAnalytics(userId, planType, SubscriptionStatus.ACTIVE, planExpiry);
+    }
+
+    public com.speakit.tts.dto.UsageAnalyticsDto getUsageAnalytics(Long userId, PlanType planType, @Nullable SubscriptionStatus status, @Nullable LocalDateTime planExpiry) {
         LocalDate today = LocalDate.now();
         int daysInMonth = today.lengthOfMonth();
         int dayOfMonth = today.getDayOfMonth();
 
+        SubscriptionStatus effectiveStatus = status != null ? status : SubscriptionStatus.ACTIVE;
+        boolean hasActivePaid = planType != null
+                && planType != PlanType.FREE
+                && effectiveStatus != SubscriptionStatus.EXPIRED
+                && effectiveStatus != SubscriptionStatus.SUSPENDED
+                && effectiveStatus != SubscriptionStatus.CANCELLED
+                && (planExpiry == null || !planExpiry.isBefore(LocalDateTime.now()));
+        PlanType effectivePlan = hasActivePaid ? planType : PlanType.FREE;
+
         int daysElapsed;
         int daysRemainingInCycle;
 
-        // When user has an active billing validity, calculate elapsed and remaining days based on their subscription cycle
-        if (planExpiry != null && planExpiry.toLocalDate().isAfter(today.minusDays(30))) {
+        // Only compute subscription cycle elapsed/remaining days when the paid plan is actively valid
+        if (hasActivePaid && planExpiry != null && !planExpiry.toLocalDate().isBefore(today)) {
             LocalDate expiryDate = planExpiry.toLocalDate();
             long diffDays = java.time.temporal.ChronoUnit.DAYS.between(today, expiryDate);
             daysRemainingInCycle = Math.max(0, (int) diffDays);
@@ -135,8 +158,9 @@ public class TtsService {
         }
 
         LocalDate currentMonth = today.withDayOfMonth(1);
-        long charactersUsed = sumCharactersUsed(userId, currentMonth.atStartOfDay());
-        long monthlyLimit = subscriptionService.getMonthlyCharacterLimit(planType);
+        LocalDateTime monthStart = currentMonth.atStartOfDay();
+        long charactersUsed = sumCharactersUsed(userId, monthStart);
+        long monthlyLimit = subscriptionService.getMonthlyCharacterLimit(effectivePlan);
         long charactersRemaining = Math.max(0, monthlyLimit - charactersUsed);
         double usagePercentage = monthlyLimit > 0 ? ((double) charactersUsed / monthlyLimit) : 0.0;
 
@@ -145,8 +169,10 @@ public class TtsService {
                 ? (charactersRemaining / burnRatePerDay)
                 : daysRemainingInCycle;
 
+        List<com.speakit.tts.dto.UsageAnalyticsDto.DailyUsageDto> dailyUsage = computeDailyUsage(userId, monthStart);
+
         return com.speakit.tts.dto.UsageAnalyticsDto.builder()
-                .plan(planType != null ? planType.name() : "FREE")
+                .plan(effectivePlan.name())
                 .monthlyLimit(monthlyLimit)
                 .charactersUsed(charactersUsed)
                 .charactersRemaining(charactersRemaining)
@@ -154,6 +180,44 @@ public class TtsService {
                 .burnRatePerDay(Math.round(burnRatePerDay * 10.0) / 10.0)
                 .projectedDaysRemaining(Math.round(projectedDaysRemaining * 10.0) / 10.0)
                 .daysRemainingInMonth(daysRemainingInCycle)
+                .dailyUsage(dailyUsage)
                 .build();
+    }
+
+    private List<com.speakit.tts.dto.UsageAnalyticsDto.DailyUsageDto> computeDailyUsage(Long userId, LocalDateTime since) {
+        if (userId == null) {
+            return List.of();
+        }
+        Map<LocalDate, long[]> perDayTotals = new LinkedHashMap<>();
+        List<TtsHistory> ttsItems = ttsHistoryRepository.findByUserIdAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(userId, since);
+        if (ttsItems != null) {
+            for (TtsHistory item : ttsItems) {
+                if (item.getCreatedAt() == null) continue;
+                LocalDate day = item.getCreatedAt().toLocalDate();
+                long[] acc = perDayTotals.computeIfAbsent(day, k -> new long[2]);
+                acc[0] += Math.max(0, item.getCharacterCount());
+                acc[1] += 1;
+            }
+        }
+        if (speechToTextRequestRepository != null) {
+            List<SpeechToTextRequest> sttItems = speechToTextRequestRepository.findByUserIdAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(userId, since);
+            if (sttItems != null) {
+                for (SpeechToTextRequest item : sttItems) {
+                    if (item.getCreatedAt() == null) continue;
+                    LocalDate day = item.getCreatedAt().toLocalDate();
+                    long[] acc = perDayTotals.computeIfAbsent(day, k -> new long[2]);
+                    acc[0] += item.getTranscriptLength() != null ? Math.max(0, item.getTranscriptLength()) : 0;
+                    acc[1] += 1;
+                }
+            }
+        }
+        return perDayTotals.entrySet().stream()
+                .sorted(Map.Entry.<LocalDate, long[]>comparingByKey(Comparator.reverseOrder()))
+                .map(e -> com.speakit.tts.dto.UsageAnalyticsDto.DailyUsageDto.builder()
+                        .date(e.getKey().toString())
+                        .charactersUsed(e.getValue()[0])
+                        .requestsCount((int) e.getValue()[1])
+                        .build())
+                .toList();
     }
 }

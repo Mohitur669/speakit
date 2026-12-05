@@ -83,7 +83,7 @@ struct STTStudioView: View {
                     HapticManager.shared.selection()
                 }
                 
-                let currentPlan = appState.currentUser?.planType ?? .free
+                let currentPlan = appState.currentUser?.effectivePlanType ?? .free
                 let isLiveLocked = (selectedMode == .live && !currentPlan.allowsLiveSTT)
                 let isFileLocked = (selectedMode == .file && !currentPlan.allowsFileSTT)
                 

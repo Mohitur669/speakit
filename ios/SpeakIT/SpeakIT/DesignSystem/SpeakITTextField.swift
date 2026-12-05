@@ -17,10 +17,11 @@ struct SpeakITTextField: View {
     var textContentType: UITextContentType? = nil
     
     @State private var isPasswordVisible: Bool = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     var body: some View {
         HStack(spacing: 12) {
-            if let icon = icon {
+            if let icon = icon, !dynamicTypeSize.isAccessibilitySize {
                 Image(systemName: icon)
                     .font(.speakitBody)
                     .foregroundColor(Color.speakitTextTertiary)

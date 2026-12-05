@@ -1015,7 +1015,10 @@ public class AuthService {
             try {
                 long t0 = System.currentTimeMillis();
                 dailyLimit = subscriptionService.getDailySynthesisLimit(user.getPlanType(), user.getSubscriptionStatus(), user.getPlanExpiry());
-                characterLimit = subscriptionService.getMonthlyCharacterLimit(user.getPlanType());
+                PlanType effectivePlan = subscriptionService.hasActivePremiumAccess(user.getPlanType(), user.getSubscriptionStatus(), user.getPlanExpiry())
+                        ? user.getPlanType()
+                        : PlanType.FREE;
+                characterLimit = subscriptionService.getMonthlyCharacterLimit(effectivePlan);
                 long tLimits = System.currentTimeMillis() - t0;
 
                 LocalDateTime todayStart = LocalDateTime.now().truncatedTo(ChronoUnit.DAYS);

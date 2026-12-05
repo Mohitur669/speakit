@@ -40,7 +40,7 @@ extension Color {
     // High-contrast indigo for text & icons on light surfaces or tinted badges
     static let speakitAccentText = Color(UIColor { traitCollection in
         traitCollection.userInterfaceStyle == .dark
-            ? UIColor(red: 0.65, green: 0.71, blue: 0.99, alpha: 1.0) // #A5B4FC
+            ? UIColor(red: 0.78, green: 0.82, blue: 1.00, alpha: 1.0) // #C7D2FE
             : UIColor(red: 0.31, green: 0.27, blue: 0.90, alpha: 1.0) // #4F46E5
     })
     
@@ -66,7 +66,7 @@ extension Color {
     })
 
     static let speakitBadgeBackground = Color(UIColor { traitCollection in
-        traitCollection.userInterfaceStyle == .dark ? UIColor(red: 0.20, green: 0.20, blue: 0.40, alpha: 1.0) : UIColor(red: 0.93, green: 0.94, blue: 1.0, alpha: 1.0) // #EEF0FF
+        traitCollection.userInterfaceStyle == .dark ? UIColor(red: 0.16, green: 0.17, blue: 0.32, alpha: 1.0) : UIColor(red: 0.93, green: 0.94, blue: 1.0, alpha: 1.0) // #EEF0FF
     })
 
     // Typography & Text
