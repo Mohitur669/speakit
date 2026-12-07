@@ -1116,13 +1116,9 @@ public class AuthService {
                 dailyCount = (int) ttsHistoryRepository.countRecentByUserId(finalUserId, todayStart);
 
                 // 2. Monthly characters used from atomic UsageLedger (avoids scanning history tables when ledger is up to date)
-                java.time.LocalDate currentMonth = java.time.LocalDate.now().withDayOfMonth(1);
-                Optional<com.speakit.user.repository.UsageLedgerProjection> ledgerOpt = userRepository != null 
-                        ? userRepository.findUsageLedgerById(finalUserId) 
-                        : Optional.empty();
-
-                if (ledgerOpt.isPresent() && ledgerOpt.get().getUsageMonth() != null && !ledgerOpt.get().getUsageMonth().isBefore(currentMonth)) {
-                    charactersUsed = (int) (ledgerOpt.get().getTtsChars() + ledgerOpt.get().getSttChars());
+                Optional<Long> activeLedgerChars = UserRepository.findCurrentMonthUsageCharsIfActive(userRepository, finalUserId);
+                if (activeLedgerChars.isPresent()) {
+                    charactersUsed = activeLedgerChars.get().intValue();
                 } else {
                     // Ledger belongs to a prior calendar month or is uninitialized: compute current month only (never leak prior month ledger)
                     long ttsChars = ttsHistoryRepository.sumCharactersUsedSince(finalUserId, monthStart);

@@ -492,12 +492,7 @@ public class SttController {
         if (context.userId() == null) {
             return;
         }
-        java.time.LocalDate currentMonth = java.time.LocalDate.now().withDayOfMonth(1);
-        long usedChars = userRepository.findUsageLedgerById(context.userId())
-                .map(ledger -> (ledger.getUsageMonth() != null && ledger.getUsageMonth().isBefore(currentMonth))
-                        ? 0L
-                        : (ledger.getTtsChars() + ledger.getSttChars()))
-                .orElse(0L);
+        long usedChars = UserRepository.getCurrentMonthUsageChars(userRepository, context.userId());
         try {
             subscriptionService.validateMonthlyCharacterQuota(
                     usedChars,

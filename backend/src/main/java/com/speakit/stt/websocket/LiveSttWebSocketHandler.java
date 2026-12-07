@@ -114,10 +114,7 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
                 return;
             }
             effectivePlan = subscriptionService.getEffectivePlan(user.getPlanType(), user.getSubscriptionStatus(), user.getPlanExpiry());
-            java.time.LocalDate currentMonth = java.time.LocalDate.now().withDayOfMonth(1);
-            long usedChars = (user.getUsageMonth() != null && !user.getUsageMonth().isBefore(currentMonth))
-                    ? (user.getMonthlyTtsCharsUsed() + user.getMonthlySttCharsUsed())
-                    : 0L;
+            long usedChars = UserRepository.getCurrentMonthUsageChars(user);
             try {
                 subscriptionService.validateMonthlyCharacterQuota(
                         usedChars, 0, user.getPlanType(), user.getSubscriptionStatus(), user.getPlanExpiry());

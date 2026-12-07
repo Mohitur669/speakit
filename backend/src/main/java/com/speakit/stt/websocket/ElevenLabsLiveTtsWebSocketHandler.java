@@ -132,10 +132,7 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
                 session.close(new CloseStatus(4003, "Active Pro Plus subscription required"));
                 return;
             }
-            java.time.LocalDate currentMonth = java.time.LocalDate.now().withDayOfMonth(1);
-            long usedChars = (user.getUsageMonth() != null && !user.getUsageMonth().isBefore(currentMonth))
-                    ? (user.getMonthlyTtsCharsUsed() + user.getMonthlySttCharsUsed())
-                    : 0L;
+            long usedChars = UserRepository.getCurrentMonthUsageChars(user);
             try {
                 subscriptionService.validateMonthlyCharacterQuota(
                         usedChars, 0, plan, user.getSubscriptionStatus(), user.getPlanExpiry());
@@ -188,12 +185,7 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
                     PlanType plan = (PlanType) clientSession.getAttributes().get("planType");
                     SubscriptionStatus status = (SubscriptionStatus) clientSession.getAttributes().get("subscriptionStatus");
                     LocalDateTime expiry = (LocalDateTime) clientSession.getAttributes().get("planExpiry");
-                    LocalDate currentMonth = LocalDate.now().withDayOfMonth(1);
-                    long usedChars = userRepository.findUsageLedgerById(userId)
-                            .map(l -> (l.getUsageMonth() != null && !l.getUsageMonth().isBefore(currentMonth))
-                                    ? (l.getTtsChars() + l.getSttChars())
-                                    : 0L)
-                            .orElse(0L);
+                    long usedChars = UserRepository.getCurrentMonthUsageChars(userRepository, userId);
                     try {
                         subscriptionService.validateMonthlyCharacterQuota(usedChars, charsToBill, plan, status, expiry);
                     } catch (IllegalStateException ex) {

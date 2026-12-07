@@ -143,18 +143,7 @@ public class TtsService {
      * Auto-resets to 0 when a new calendar month is detected (via usageMonth comparison).
      */
     public long sumCharactersUsed(Long userId, LocalDateTime since) {
-        LocalDate currentMonth = LocalDate.now().withDayOfMonth(1);
-
-        return userRepository.findUsageLedgerById(userId)
-                .map(ledger -> {
-                    // If the stored month is behind the current month, the counters
-                    // belong to the previous month — treat them as 0 for this month.
-                    if (ledger.getUsageMonth().isBefore(currentMonth)) {
-                        return 0L;
-                    }
-                    return ledger.getTtsChars() + ledger.getSttChars();
-                })
-                .orElse(0L);
+        return UserRepository.getCurrentMonthUsageChars(userRepository, userId);
     }
 
     public com.speakit.tts.dto.UsageAnalyticsDto getUsageAnalytics(Long userId, PlanType planType) {

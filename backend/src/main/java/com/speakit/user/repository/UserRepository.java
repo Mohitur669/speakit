@@ -132,4 +132,45 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("SELECT u FROM User u WHERE u.pendingPlanType IS NOT NULL AND u.planExpiry IS NOT NULL AND u.planExpiry <= :now")
     java.util.List<User> findUsersWithDuePendingDowngrade(@Param("now") java.time.LocalDateTime now);
+
+    static java.util.Optional<Long> findCurrentMonthUsageCharsIfActive(UserRepository userRepository, Long userId) {
+        if (userRepository == null || userId == null) {
+            return java.util.Optional.empty();
+        }
+        java.time.LocalDate currentMonth = java.time.LocalDate.now().withDayOfMonth(1);
+        return userRepository.findUsageLedgerById(userId)
+                .flatMap(ledger -> resolveCurrentMonthChars(
+                        ledger.getUsageMonth(),
+                        ledger.getTtsChars(),
+                        ledger.getSttChars(),
+                        currentMonth));
+    }
+
+    static long getCurrentMonthUsageChars(UserRepository userRepository, Long userId) {
+        return findCurrentMonthUsageCharsIfActive(userRepository, userId).orElse(0L);
+    }
+
+    static long getCurrentMonthUsageChars(com.speakit.user.entity.User user) {
+        if (user == null) {
+            return 0L;
+        }
+        return resolveCurrentMonthChars(
+                user.getUsageMonth(),
+                user.getMonthlyTtsCharsUsed(),
+                user.getMonthlySttCharsUsed(),
+                java.time.LocalDate.now().withDayOfMonth(1)
+        ).orElse(0L);
+    }
+
+    private static java.util.Optional<Long> resolveCurrentMonthChars(
+            java.time.LocalDate usageMonth,
+            Long ttsChars,
+            Long sttChars,
+            java.time.LocalDate currentMonth
+    ) {
+        if (usageMonth == null || usageMonth.isBefore(currentMonth)) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of((ttsChars != null ? ttsChars : 0L) + (sttChars != null ? sttChars : 0L));
+    }
 }
