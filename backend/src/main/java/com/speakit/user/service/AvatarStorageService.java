@@ -1,21 +1,17 @@
 package com.speakit.user.service;
 
+import com.speakit.shared.util.R2ClientFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
-import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import jakarta.annotation.PostConstruct;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -61,20 +57,10 @@ public class AvatarStorageService {
 
     @PostConstruct
     public void init() {
-        if (isConfigured(accountId) && isConfigured(accessKeyId) && 
-            isConfigured(secretAccessKey) && isConfigured(bucketName)) {
+        if (R2ClientFactory.isConfigured(accountId) && R2ClientFactory.isConfigured(accessKeyId)
+                && R2ClientFactory.isConfigured(secretAccessKey) && R2ClientFactory.isConfigured(bucketName)) {
             try {
-                String endpoint = String.format("https://%s.r2.cloudflarestorage.com", accountId.trim());
-                this.s3Client = S3Client.builder()
-                        .endpointOverride(URI.create(endpoint))
-                        .credentialsProvider(StaticCredentialsProvider.create(
-                                AwsBasicCredentials.create(accessKeyId.trim(), secretAccessKey.trim())
-                        ))
-                        .region(Region.of("auto"))
-                        .serviceConfiguration(S3Configuration.builder()
-                                .pathStyleAccessEnabled(true)
-                                .build())
-                        .build();
+                this.s3Client = R2ClientFactory.buildS3Client(accountId, accessKeyId, secretAccessKey);
                 this.r2Enabled = true;
                 log.info("Cloudflare R2 avatar storage client initialized successfully for bucket: {}", bucketName);
             } catch (Exception e) {
@@ -221,9 +207,5 @@ public class AvatarStorageService {
             return base + "/" + key;
         }
         return String.format("https://%s.r2.cloudflarestorage.com/%s/%s", accountId.trim(), bucketName.trim(), key);
-    }
-
-    private boolean isConfigured(String val) {
-        return val != null && !val.trim().isEmpty() && !val.contains("${");
     }
 }

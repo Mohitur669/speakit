@@ -111,17 +111,7 @@ public class SubscriptionManagementService {
         Subscription activeSub = subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, SubscriptionStatus.ACTIVE).orElse(null);
 
         if (activeSub != null) {
-            String activeSubId = activeSub.getRazorpaySubscriptionId();
-            if (activeSubId != null && activeSubId.startsWith("sub_") && (activeSub.getCancelAtPeriodEnd() == null || !activeSub.getCancelAtPeriodEnd())) {
-                try {
-                    JSONObject cancelRequest = new JSONObject();
-                    cancelRequest.put("cancel_at_cycle_end", true);
-                    razorpayClient.subscriptions.cancel(activeSubId, cancelRequest);
-                    log.info("Successfully scheduled cycle-end cancellation in Razorpay for downgraded subscription {} of user {}", activeSubId, user.getUsername());
-                } catch (RazorpayException e) {
-                    log.warn("Notice: Razorpay subscription {} already cancelled or cannot be cancelled: {}", activeSubId, e.getMessage());
-                }
-            }
+            scheduleRazorpayCycleEndCancel(user, activeSub);
             activeSub.setPlanType(lowerPlan);
             activeSub.setCancelAtPeriodEnd(true);
             subscriptionRepository.save(activeSub);
@@ -143,19 +133,7 @@ public class SubscriptionManagementService {
                 .orElse(null);
 
         if (activeSub != null) {
-            String activeSubId = activeSub.getRazorpaySubscriptionId();
-            if (razorpayClient != null && activeSubId != null
-                    && activeSubId.startsWith("sub_") && !activeSubId.startsWith("sub_sim_")
-                    && (activeSub.getCancelAtPeriodEnd() == null || !activeSub.getCancelAtPeriodEnd())) {
-                try {
-                    JSONObject cancelRequest = new JSONObject();
-                    cancelRequest.put("cancel_at_cycle_end", true);
-                    razorpayClient.subscriptions.cancel(activeSubId, cancelRequest);
-                    log.info("Successfully scheduled cycle-end cancellation in Razorpay for downgraded subscription {} of user {}", activeSubId, user.getUsername());
-                } catch (RazorpayException e) {
-                    log.warn("Notice: Razorpay subscription {} already cancelled or cannot be cancelled: {}", activeSubId, e.getMessage());
-                }
-            }
+            scheduleRazorpayCycleEndCancel(user, activeSub);
             activeSub.setCancelAtPeriodEnd(true);
             subscriptionRepository.save(activeSub);
         }
@@ -195,23 +173,28 @@ public class SubscriptionManagementService {
         Subscription activeSub = subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, SubscriptionStatus.ACTIVE)
                 .orElseThrow(() -> new RuntimeException("No active subscription found to cancel"));
 
-        // Cancel on Razorpay side only if it is a Razorpay subscription (starts with sub_)
+        scheduleRazorpayCycleEndCancel(user, activeSub);
+
+        activeSub.setCancelAtPeriodEnd(true);
+        activeSub.setCancelledAt(LocalDateTime.now());
+        
+        subscriptionRepository.save(activeSub);
+    }
+
+    private void scheduleRazorpayCycleEndCancel(User user, Subscription activeSub) {
         String activeSubId = activeSub.getRazorpaySubscriptionId();
-        if (activeSubId != null && activeSubId.startsWith("sub_") && (activeSub.getCancelAtPeriodEnd() == null || !activeSub.getCancelAtPeriodEnd())) {
+        if (razorpayClient != null && activeSubId != null
+                && activeSubId.startsWith("sub_") && !activeSubId.startsWith("sub_sim_")
+                && (activeSub.getCancelAtPeriodEnd() == null || !activeSub.getCancelAtPeriodEnd())) {
             try {
                 JSONObject cancelRequest = new JSONObject();
-                cancelRequest.put("cancel_at_cycle_end", true); // Auto-cancel at cycle end
+                cancelRequest.put("cancel_at_cycle_end", true);
                 razorpayClient.subscriptions.cancel(activeSubId, cancelRequest);
                 log.info("Successfully scheduled cycle-end cancellation in Razorpay for subscription {} of user {}", activeSubId, user.getUsername());
             } catch (RazorpayException e) {
                 log.warn("Notice: Razorpay subscription {} already cancelled or cannot be cancelled: {}", activeSubId, e.getMessage());
             }
         }
-
-        activeSub.setCancelAtPeriodEnd(true);
-        activeSub.setCancelledAt(LocalDateTime.now());
-        
-        subscriptionRepository.save(activeSub);
     }
 
     /**
