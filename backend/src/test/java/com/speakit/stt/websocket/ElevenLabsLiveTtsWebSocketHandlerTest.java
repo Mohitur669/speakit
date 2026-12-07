@@ -248,4 +248,53 @@ class ElevenLabsLiveTtsWebSocketHandlerTest {
         verify(userRepository, times(1)).incrementTtsCharsUsed(any(), anyLong(), any());
         verify(session).close(argThat(cs -> cs.getCode() == 4003));
     }
+
+    @Test
+    void handleTextMessage_duringUpstreamHandshake_doesNotOpenDuplicateConnectionOrDropFrame() throws Exception {
+        ObjectMapper realMapper = new ObjectMapper();
+        java.util.List<org.springframework.web.socket.handler.TextWebSocketHandler> capturedHandlers = new java.util.ArrayList<>();
+        ElevenLabsLiveTtsWebSocketHandler liveHandler = new ElevenLabsLiveTtsWebSocketHandler(
+                jwtService, userRepository, realMapper, systemParameterService) {
+            @Override
+            protected void executeUpstreamConnect(
+                    org.springframework.web.socket.handler.TextWebSocketHandler upstreamHandler,
+                    org.springframework.web.socket.WebSocketHttpHeaders headers,
+                    URI uri) {
+                capturedHandlers.add(upstreamHandler);
+            }
+        };
+        org.springframework.test.util.ReflectionTestUtils.setField(liveHandler, "elevenLabsApiKey", "el_test_key");
+
+        when(session.getUri()).thenReturn(URI.create("ws://localhost/ws/live-tts?token=valid&voiceId=abc123"));
+        when(jwtService.extractUsername("valid")).thenReturn("ppuser");
+        when(jwtService.extractSessionVersion("valid")).thenReturn(1L);
+
+        User ppUser = mock(User.class);
+        when(ppUser.getPlanType()).thenReturn(PlanType.PRO_PLUS);
+        when(ppUser.getId()).thenReturn(3L);
+        when(ppUser.isActive()).thenReturn(true);
+        when(ppUser.getSessionVersion()).thenReturn(1L);
+        when(ppUser.getUsername()).thenReturn("ppuser");
+        when(userRepository.findByUsername("ppuser")).thenReturn(Optional.of(ppUser));
+
+        liveHandler.afterConnectionEstablished(session);
+        org.junit.jupiter.api.Assertions.assertEquals(1, capturedHandlers.size(), "Initial connect opens 1 upstream");
+
+        // Send 2 frames before upstream handshake completes
+        liveHandler.handleTextMessage(session, new TextMessage("{\"text\":\"First turn\"}"));
+        liveHandler.handleTextMessage(session, new TextMessage("{\"text\":\"Second turn\"}"));
+
+        org.junit.jupiter.api.Assertions.assertEquals(1, capturedHandlers.size(),
+                "Must not open duplicate upstream connection while handshake is in flight");
+
+        // Complete upstream handshake and verify BOS + both queued frames flush in order
+        WebSocketSession upstream = mock(WebSocketSession.class);
+        when(upstream.isOpen()).thenReturn(true);
+        capturedHandlers.get(0).afterConnectionEstablished(upstream);
+
+        InOrder order = inOrder(upstream);
+        order.verify(upstream).sendMessage(argThat(msg -> ((TextMessage) msg).getPayload().contains("xi_api_key")));
+        order.verify(upstream).sendMessage(argThat(msg -> ((TextMessage) msg).getPayload().contains("First turn")));
+        order.verify(upstream).sendMessage(argThat(msg -> ((TextMessage) msg).getPayload().contains("Second turn")));
+    }
 }

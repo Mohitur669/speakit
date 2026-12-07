@@ -85,6 +85,8 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
     // Tracks upstream ElevenLabs sessions per client session ID
     private final Map<String, WebSocketSession> upstreamSessions = new ConcurrentHashMap<>();
     private final Map<String, AtomicBoolean> upstreamReady = new ConcurrentHashMap<>();
+    private final Map<String, AtomicBoolean> upstreamConnecting = new ConcurrentHashMap<>();
+    private final Map<String, Queue<String>> pendingTextQueues = new ConcurrentHashMap<>();
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
@@ -206,12 +208,22 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
         }
 
         // Forward text chunk JSON from iOS client → ElevenLabs upstream
-        WebSocketSession upstream = upstreamSessions.get(clientSession.getId());
+        String sessionId = clientSession.getId();
+        WebSocketSession upstream = upstreamSessions.get(sessionId);
         if (upstream == null || !upstream.isOpen()) {
-            log.warn("Live TTS WS: Upstream not available for session {}. Re-opening.", clientSession.getId());
-            String voiceId = (String) clientSession.getAttributes().get("voiceId");
-            if (voiceId != null) {
-                openUpstreamSession(clientSession, voiceId);
+            Queue<String> queue = pendingTextQueues.computeIfAbsent(sessionId, k -> new ConcurrentLinkedQueue<>());
+            if (queue.size() < 100) {
+                queue.offer(payload);
+            }
+            AtomicBoolean connecting = upstreamConnecting.computeIfAbsent(sessionId, k -> new AtomicBoolean(false));
+            if (!connecting.get()) {
+                log.warn("Live TTS WS: Upstream not available for session {}. Opening/re-opening.", sessionId);
+                String voiceId = (String) clientSession.getAttributes().get("voiceId");
+                if (voiceId != null) {
+                    openUpstreamSession(clientSession, voiceId);
+                }
+            } else {
+                log.debug("Live TTS WS: Upstream handshake in flight for session {}; queued text frame.", sessionId);
             }
             return;
         }
@@ -266,18 +278,26 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
      * Receives binary MP3 audio chunks and forwards them back to the iOS client.
      */
     private void openUpstreamSession(WebSocketSession clientSession, String voiceId) {
-        String elUrl = String.format(EL_STREAM_BASE, voiceId);
-        AtomicBoolean ready = new AtomicBoolean(false);
-        upstreamReady.put(clientSession.getId(), ready);
+        String sessionId = clientSession.getId();
+        WebSocketSession existing = upstreamSessions.get(sessionId);
+        if (existing != null && existing.isOpen()) {
+            return;
+        }
+        AtomicBoolean connecting = upstreamConnecting.computeIfAbsent(sessionId, k -> new AtomicBoolean(false));
+        if (!connecting.compareAndSet(false, true)) {
+            return;
+        }
 
-        StandardWebSocketClient wsClient = new StandardWebSocketClient();
+        String elUrl = String.format(EL_STREAM_BASE, voiceId);
+        AtomicBoolean ready = upstreamReady.computeIfAbsent(sessionId, k -> new AtomicBoolean(false));
 
         // Upstream handler: ElevenLabs → iOS client
         TextWebSocketHandler upstreamHandler = new TextWebSocketHandler() {
             @Override
             public void afterConnectionEstablished(WebSocketSession upstream) throws Exception {
-                log.info("Live TTS WS: ElevenLabs upstream connected for clientSession={}", clientSession.getId());
-                upstreamSessions.put(clientSession.getId(), upstream);
+                log.info("Live TTS WS: ElevenLabs upstream connected for clientSession={}", sessionId);
+                upstreamSessions.put(sessionId, upstream);
+                connecting.set(false);
                 ready.set(true);
 
                 // Send BOS (beginning of stream) message with voice settings
@@ -291,6 +311,15 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
                 bos.put("xi_api_key", elevenLabsApiKey);
                 bos.put("try_trigger_generation", true);
                 upstream.sendMessage(new TextMessage(objectMapper.writeValueAsString(bos)));
+
+                // Flush any text frames received while upstream handshake was in flight
+                Queue<String> queue = pendingTextQueues.get(sessionId);
+                if (queue != null) {
+                    String queuedPayload;
+                    while ((queuedPayload = queue.poll()) != null) {
+                        upstream.sendMessage(new TextMessage(queuedPayload));
+                    }
+                }
             }
 
             @Override
@@ -306,10 +335,10 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
                     try {
                         clientSession.sendMessage(message);
                         log.debug("Live TTS WS: Forwarded {} audio bytes to iOS client session {}",
-                                message.getPayloadLength(), clientSession.getId());
+                                message.getPayloadLength(), sessionId);
                     } catch (IOException e) {
                         log.error("Live TTS WS: Failed to forward audio to iOS client session {}",
-                                clientSession.getId(), e);
+                                sessionId, e);
                     }
                 }
             }
@@ -317,8 +346,9 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
             @Override
             public void afterConnectionClosed(WebSocketSession upstream, CloseStatus status) {
                 log.info("Live TTS WS: ElevenLabs upstream closed: clientSession={}, status={}",
-                        clientSession.getId(), status);
-                upstreamSessions.remove(clientSession.getId());
+                        sessionId, status);
+                upstreamSessions.remove(sessionId);
+                connecting.set(false);
                 ready.set(false);
 
                 // Signal EOS to iOS client if still open
@@ -332,8 +362,9 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
             @Override
             public void handleTransportError(WebSocketSession upstream, Throwable exception) {
                 log.error("Live TTS WS: ElevenLabs upstream transport error for clientSession={}",
-                        clientSession.getId(), exception);
-                upstreamSessions.remove(clientSession.getId());
+                        sessionId, exception);
+                upstreamSessions.remove(sessionId);
+                connecting.set(false);
                 ready.set(false);
             }
         };
@@ -341,19 +372,26 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
         try {
             WebSocketHttpHeaders elHeaders = new WebSocketHttpHeaders();
             // API key passed in BOS message — no header auth needed for streaming endpoint
-            wsClient.execute(upstreamHandler, elHeaders, URI.create(elUrl));
-            log.info("Live TTS WS: Connecting to ElevenLabs upstream: voiceId={}, sessionId={}", voiceId, clientSession.getId());
+            executeUpstreamConnect(upstreamHandler, elHeaders, URI.create(elUrl));
+            log.info("Live TTS WS: Connecting to ElevenLabs upstream: voiceId={}, sessionId={}", voiceId, sessionId);
         } catch (Exception e) {
-            log.error("Live TTS WS: Failed to connect to ElevenLabs upstream for session {}", clientSession.getId(), e);
+            connecting.set(false);
+            log.error("Live TTS WS: Failed to connect to ElevenLabs upstream for session {}", sessionId, e);
             try {
                 clientSession.close(new CloseStatus(1011, "Failed to connect to TTS upstream"));
             } catch (IOException ignored) {}
         }
     }
 
+    protected void executeUpstreamConnect(TextWebSocketHandler upstreamHandler, WebSocketHttpHeaders headers, URI uri) {
+        new StandardWebSocketClient().execute(upstreamHandler, headers, uri);
+    }
+
     private void closeUpstream(String clientSessionId) {
         WebSocketSession upstream = upstreamSessions.remove(clientSessionId);
         upstreamReady.remove(clientSessionId);
+        upstreamConnecting.remove(clientSessionId);
+        pendingTextQueues.remove(clientSessionId);
         if (upstream != null && upstream.isOpen()) {
             try {
                 // Send EOS flush signal before closing
