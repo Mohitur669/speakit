@@ -26,7 +26,8 @@ public class WebhookController {
         
         log.info("Received Razorpay Webhook");
         try {
-            webhookService.processWebhook(payload, signature);
+            String headerEventId = request != null ? request.getHeader("X-Razorpay-Event-Id") : null;
+            webhookService.processWebhook(payload, signature, headerEventId);
             return ResponseEntity.ok(Collections.singletonMap("status", "ok"));
         } catch (Exception e) {
             log.error("Webhook processing failed", e);
