@@ -163,4 +163,47 @@ class SubscriptionPaymentIntegrationTest {
 
         verify(userRepository, times(1)).save(testUser);
     }
+
+    @Test
+    void scheduleDowngrade_preservesPaidPlanUntilPeriodEnd() {
+        LocalDateTime expiry = LocalDateTime.now().plusDays(15);
+        testUser.setPlanType(PlanType.PRO_PLUS);
+        testUser.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
+        testUser.setPlanExpiry(expiry);
+
+        Subscription activeSub = Subscription.builder()
+                .id(10L)
+                .user(testUser)
+                .planType(PlanType.PRO_PLUS)
+                .status(SubscriptionStatus.ACTIVE)
+                .razorpaySubscriptionId("apple_tx_active")
+                .cancelAtPeriodEnd(false)
+                .build();
+        when(subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(testUser, SubscriptionStatus.ACTIVE))
+                .thenReturn(java.util.Optional.of(activeSub));
+
+        subscriptionManagementService.changePlan(testUser, PlanType.PRO, null);
+
+        assertEquals(PlanType.PRO_PLUS, testUser.getPlanType(),
+                "Paid planType must remain active until current period ends");
+        assertEquals(PlanType.PRO, testUser.getPendingPlanType(),
+                "Target plan must be stored as pendingPlanType until expiry");
+        assertEquals(PlanType.PRO_PLUS, activeSub.getPlanType(),
+                "Active subscription planType must remain unchanged until period end");
+        assertTrue(Boolean.TRUE.equals(activeSub.getCancelAtPeriodEnd()));
+
+        // Before expiry passes, scheduled job does not downgrade
+        when(userRepository.findUsersWithDuePendingDowngrade(expiry.minusDays(1)))
+                .thenReturn(java.util.List.of());
+        subscriptionManagementService.applyPendingDowngrades(expiry.minusDays(1));
+        assertEquals(PlanType.PRO_PLUS, testUser.getPlanType());
+        assertEquals(PlanType.PRO, testUser.getPendingPlanType());
+
+        // Once planExpiry passes, scheduled job applies the pending downgrade
+        when(userRepository.findUsersWithDuePendingDowngrade(expiry.plusSeconds(1)))
+                .thenReturn(java.util.List.of(testUser));
+        subscriptionManagementService.applyPendingDowngrades(expiry.plusSeconds(1));
+        assertEquals(PlanType.PRO, testUser.getPlanType());
+        assertNull(testUser.getPendingPlanType());
+    }
 }

@@ -71,6 +71,7 @@ public class SubscriptionManagementService {
 
         // 1. Update User Entity (Immediate Benefit)
         user.setPlanType(newPlan);
+        user.setPendingPlanType(null);
         user.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
         user.setPlanExpiry(LocalDateTime.now().plusMonths(1)); 
         userRepository.save(user);
@@ -136,14 +137,16 @@ public class SubscriptionManagementService {
      */
     @Transactional
     public void scheduleDowngrade(User user, PlanType lowerPlan) {
-        log.info("Scheduling downgrade for user: {} to plan: {}", user.getUsername(), lowerPlan);
+        log.info("Scheduling downgrade for user: {} to plan: {} at period end", user.getUsername(), lowerPlan);
 
         Subscription activeSub = subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, SubscriptionStatus.ACTIVE)
                 .orElse(null);
 
         if (activeSub != null) {
             String activeSubId = activeSub.getRazorpaySubscriptionId();
-            if (activeSubId != null && activeSubId.startsWith("sub_") && (activeSub.getCancelAtPeriodEnd() == null || !activeSub.getCancelAtPeriodEnd())) {
+            if (razorpayClient != null && activeSubId != null
+                    && activeSubId.startsWith("sub_") && !activeSubId.startsWith("sub_sim_")
+                    && (activeSub.getCancelAtPeriodEnd() == null || !activeSub.getCancelAtPeriodEnd())) {
                 try {
                     JSONObject cancelRequest = new JSONObject();
                     cancelRequest.put("cancel_at_cycle_end", true);
@@ -153,13 +156,33 @@ public class SubscriptionManagementService {
                     log.warn("Notice: Razorpay subscription {} already cancelled or cannot be cancelled: {}", activeSubId, e.getMessage());
                 }
             }
-            activeSub.setPlanType(lowerPlan);
             activeSub.setCancelAtPeriodEnd(true);
             subscriptionRepository.save(activeSub);
         }
 
-        user.setPlanType(lowerPlan);
+        user.setPendingPlanType(lowerPlan);
         userRepository.save(user);
+    }
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedRate = 300_000)
+    @Transactional
+    public void applyPendingDowngrades() {
+        applyPendingDowngrades(LocalDateTime.now());
+    }
+
+    @Transactional
+    public void applyPendingDowngrades(LocalDateTime now) {
+        for (User user : userRepository.findUsersWithDuePendingDowngrade(now)) {
+            PlanType target = user.getPendingPlanType();
+            if (target == null) {
+                continue;
+            }
+            log.info("Applying due scheduled downgrade for user {}: {} -> {}", user.getUsername(), user.getPlanType(), target);
+            user.setPlanType(target);
+            user.setPendingPlanType(null);
+            user.setPlanExpiry(target == PlanType.FREE ? null : now.plusMonths(1));
+            userRepository.save(user);
+        }
     }
 
     /**
@@ -223,6 +246,7 @@ public class SubscriptionManagementService {
     public void demoteUserToFree(User user) {
         log.info("Demoting user {} to FREE plan due to subscription cancellation/expiration", user.getUsername());
         user.setPlanType(PlanType.FREE);
+        user.setPendingPlanType(null);
         user.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
         user.setPlanExpiry(null);
         userRepository.save(user);

@@ -106,4 +106,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
      */
     @Query("SELECT u.monthlyTtsCharsUsed AS ttsChars, u.monthlySttCharsUsed AS sttChars, u.usageMonth AS usageMonth FROM User u WHERE u.id = :userId")
     java.util.Optional<UsageLedgerProjection> findUsageLedgerById(@Param("userId") Long userId);
+
+    @Query("SELECT u FROM User u WHERE u.pendingPlanType IS NOT NULL AND u.planExpiry IS NOT NULL AND u.planExpiry <= :now")
+    java.util.List<User> findUsersWithDuePendingDowngrade(@Param("now") java.time.LocalDateTime now);
 }
