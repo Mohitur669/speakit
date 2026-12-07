@@ -49,15 +49,11 @@ public class RateLimitAspect {
         RateLimitAction action = rateLimited.action();
 
         String clientIp = extractRealIp(req);
-        String deviceFp = extractDeviceFingerprint(req);
 
         switch (action) {
             case PUBLIC -> {
                 // Layer 1: IP-based limiting (The standard shield)
                 checkBucket("PUB_IP_" + clientIp, RateLimitAction.PUBLIC);
-                
-                // Layer 1.5: Device fingerprint limiting (stops IP rotation enumeration)
-                checkBucket("PUB_DEV_" + deviceFp, RateLimitAction.PUBLIC);
 
                 // Layer 2: Identity-based limiting (Email)
                 for (Object arg : joinPoint.getArgs()) {
@@ -73,9 +69,6 @@ public class RateLimitAspect {
             case AUTH -> {
                 // Layer 1: IP-based limiting (brute force protection per IP)
                 checkBucket("AUTH_IP_" + clientIp, RateLimitAction.AUTH);
-
-                // Layer 1.5: Device fingerprint limiting (stops IP rotation scripts)
-                checkBucket("AUTH_DEV_" + deviceFp, RateLimitAction.AUTH);
 
                 // Layer 2: User-based limiting (prevent credential stuffing / brute forcing rotating IPs on a single user)
                 for (Object arg : joinPoint.getArgs()) {
@@ -100,9 +93,6 @@ public class RateLimitAspect {
                 // Layer 1: IP-based limiting (prevent a single IP from checking many codes)
                 checkBucket("OTP_VERIFY_IP_" + clientIp, RateLimitAction.OTP_VERIFY);
 
-                // Layer 1.5: Device fingerprint limiting (stops IP rotation brute forcing)
-                checkBucket("OTP_VERIFY_DEV_" + deviceFp, RateLimitAction.OTP_VERIFY);
-
                 // Layer 2: Identity-based limiting (prevent rotating IPs from brute-forcing a single user's OTP)
                 for (Object arg : joinPoint.getArgs()) {
                     if (arg instanceof com.speakit.auth.dto.VerifyEmailRequest) {
@@ -124,9 +114,6 @@ public class RateLimitAspect {
                 // Layer 1: IP-based limiting (prevent a single IP from triggering resends)
                 checkBucket("OTP_RESEND_IP_" + clientIp, RateLimitAction.OTP_RESEND);
 
-                // Layer 1.5: Device fingerprint limiting (stops IP rotation abuse)
-                checkBucket("OTP_RESEND_DEV_" + deviceFp, RateLimitAction.OTP_RESEND);
-
                 // Layer 2: Identity-based limiting
                 java.security.Principal principal = req.getUserPrincipal();
                 if (principal != null) {
@@ -147,9 +134,6 @@ public class RateLimitAspect {
             case PASSWORD_RESET -> {
                 // Layer 1: IP-based limiting
                 checkBucket("PASSWORD_RESET_IP_" + clientIp, RateLimitAction.PASSWORD_RESET);
-
-                // Layer 1.5: Device fingerprint limiting (stops IP rotation abuse)
-                checkBucket("PASSWORD_RESET_DEV_" + deviceFp, RateLimitAction.PASSWORD_RESET);
 
                 // Layer 2: Identity-based limiting (prevent IP-rotation from mail-bombing password reset requests to one user)
                 for (Object arg : joinPoint.getArgs()) {
@@ -224,16 +208,6 @@ public class RateLimitAspect {
 
     private String extractRealIp(HttpServletRequest request) {
         return com.speakit.shared.util.IpUtil.getClientIp(request);
-    }
-
-    private String extractDeviceFingerprint(HttpServletRequest request) {
-        StringBuilder fp = new StringBuilder();
-        fp.append(request.getHeader("User-Agent")).append("|");
-        fp.append(request.getHeader("Accept-Language")).append("|");
-        fp.append(request.getHeader("Accept-Encoding")).append("|");
-        fp.append(request.getHeader("Sec-CH-UA")).append("|");
-        fp.append(request.getHeader("Sec-CH-UA-Platform"));
-        return hashString(fp.toString());
     }
 
     private String hashString(String input) {
