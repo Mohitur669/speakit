@@ -174,4 +174,40 @@ class SystemParameterServiceTest {
                 .thenReturn(Optional.of(SystemParameter.builder().parameterName("VOICE_BRIDGE_FLAG").parameterValue("Y").build()));
         assertTrue(service.isVoiceBridgeEnabled());
     }
+
+    @Test
+    @DisplayName("Cache expires after 300s TTL so direct DB updates take effect without restart")
+    void cachedParameter_expiresAfterTtl_reflectsDirectDbUpdate() {
+        java.util.concurrent.atomic.AtomicLong fakeNanos = new java.util.concurrent.atomic.AtomicLong(0L);
+        SystemParameterService timedService = new SystemParameterService(repository, fakeNanos::get);
+
+        when(repository.findById("FEATURE_X"))
+                .thenReturn(Optional.of(SystemParameter.builder().parameterName("FEATURE_X").parameterValue("N").build()));
+        assertEquals("N", timedService.getParameter("FEATURE_X", "N"));
+
+        // Direct DB update while cached
+        when(repository.findById("FEATURE_X"))
+                .thenReturn(Optional.of(SystemParameter.builder().parameterName("FEATURE_X").parameterValue("Y").build()));
+
+        // Within 300s TTL -> still serves cached value
+        fakeNanos.addAndGet(java.util.concurrent.TimeUnit.SECONDS.toNanos(299));
+        assertEquals("N", timedService.getParameter("FEATURE_X", "N"));
+
+        // Past 300s TTL -> expired, fetches fresh DB value
+        fakeNanos.addAndGet(java.util.concurrent.TimeUnit.SECONDS.toNanos(2));
+        assertEquals("Y", timedService.getParameter("FEATURE_X", "N"),
+                "System parameter cache must expire after 300s TTL so DB changes take effect");
+    }
+
+    @Test
+    @DisplayName("Fallback defaults for missing parameters are not cached")
+    void cachedParameter_doesNotCacheFallbackDefaultWhenMissing() {
+        when(repository.findById("MISSING_THEN_ADDED")).thenReturn(Optional.empty());
+        assertEquals("default_v1", service.getParameter("MISSING_THEN_ADDED", "default_v1"));
+
+        when(repository.findById("MISSING_THEN_ADDED"))
+                .thenReturn(Optional.of(SystemParameter.builder().parameterName("MISSING_THEN_ADDED").parameterValue("db_v2").build()));
+        assertEquals("db_v2", service.getParameter("MISSING_THEN_ADDED", "default_v1"),
+                "Fallback default must not be cached once the parameter exists in DB");
+    }
 }
