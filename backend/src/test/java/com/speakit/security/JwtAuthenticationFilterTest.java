@@ -8,6 +8,7 @@ import com.speakit.user.service.UserSessionCacheService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -53,13 +54,23 @@ class JwtAuthenticationFilterTest {
         filter = new JwtAuthenticationFilter(jwtService, userSessionCacheService, userRepository);
     }
 
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
+
     private UserSessionProjection createMockProjection(Long id, Long sessionVersion) {
+        return createMockProjection(id, sessionVersion, "ROLE_USER");
+    }
+
+    private UserSessionProjection createMockProjection(Long id, Long sessionVersion, String role) {
         return new UserSessionProjection() {
             @Override public Long getId() { return id; }
             @Override public Long getSessionVersion() { return sessionVersion; }
             @Override public PlanType getPlanType() { return PlanType.PRO_PLUS; }
             @Override public SubscriptionStatus getSubscriptionStatus() { return SubscriptionStatus.ACTIVE; }
             @Override public LocalDateTime getPlanExpiry() { return LocalDateTime.now().plusDays(30); }
+            @Override public String getRole() { return role; }
         };
     }
 
@@ -142,5 +153,25 @@ class JwtAuthenticationFilterTest {
         verify(response).sendError(HttpServletResponse.SC_UNAUTHORIZED, "Multiple logins detected");
         verify(filterChain, never()).doFilter(request, response);
         assertNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
+    @DisplayName("Propagates ROLE_ADMIN from UserSessionProjection to SecurityContext")
+    void testAdminRolePropagatedFromProjection() throws Exception {
+        when(request.getServletPath()).thenReturn("/api/admin/logs/backup");
+        when(request.getHeader("Authorization")).thenReturn("Bearer admin.token.here");
+        when(jwtService.extractUsername("admin.token.here")).thenReturn("adminuser");
+        when(jwtService.extractSessionVersion("admin.token.here")).thenReturn(1L);
+        when(jwtService.isTokenValid(eq("admin.token.here"), any())).thenReturn(true);
+
+        UserSessionProjection adminProj = createMockProjection(99L, 1L, "ROLE_ADMIN");
+        when(userSessionCacheService.getUserSession("adminuser")).thenReturn(Optional.of(adminProj));
+
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(filterChain).doFilter(request, response);
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        assertNotNull(auth);
+        assertTrue(auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())));
     }
 }

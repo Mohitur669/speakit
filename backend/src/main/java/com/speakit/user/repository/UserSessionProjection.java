@@ -12,4 +12,6 @@ public interface UserSessionProjection {
     SubscriptionStatus getSubscriptionStatus();
     @Nullable
     LocalDateTime getPlanExpiry();
+    @Nullable
+    String getRole();
 }

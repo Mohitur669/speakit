@@ -79,10 +79,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
             }
 
+            String rawRole = (userProj != null && userProj.getRole() != null && !userProj.getRole().isBlank())
+                    ? userProj.getRole().trim()
+                    : "USER";
+            String roleName = rawRole.startsWith("ROLE_") ? rawRole.substring(5) : rawRole;
             UserDetails userDetails = org.springframework.security.core.userdetails.User.builder()
                     .username(username)
                     .password("") // Empty password as we don't need it for JWT auth
-                    .roles("USER")
+                    .roles(roleName)
                     .build();
 
             if (userProj != null && jwtService.isTokenValid(jwt, userDetails)) {
