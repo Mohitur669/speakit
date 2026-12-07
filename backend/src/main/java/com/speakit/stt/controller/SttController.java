@@ -89,20 +89,22 @@ public class SttController {
         }
         enforceMonthlyQuota(context, 0);
 
+        PlanType effectivePlan = subscriptionService.getEffectivePlan(planType, status, expiry);
+
         // 5. File Validation (MIME, Extension, Malware)
         fileValidator.validate(file);
 
         // 6. Upload Size Validation (Dynamic per Plan)
-        long limitBytes = subscriptionService.getSttUploadLimitBytes(planType);
+        long limitBytes = subscriptionService.getSttUploadLimitBytes(planType, status, expiry);
         if (file.getSize() > limitBytes) {
-            String limitMb = systemParameterService.getParameter("STT_MAX_FILE_SIZE_MB_" + planType.name(), "0");
+            String limitMb = systemParameterService.getParameter("STT_MAX_FILE_SIZE_MB_" + effectivePlan.name(), "0");
             throw new RuntimeException("File size exceeds your plan limit of " + limitMb + "MB.");
         }
 
         // 7. Engine Entitlement Check
         // Only PRO_PLUS and above can choose ElevenLabs
         String authorizedProvider = preferredProvider;
-        if ("ELEVEN_LABS".equalsIgnoreCase(preferredProvider) && planType == PlanType.PRO) {
+        if ("ELEVEN_LABS".equalsIgnoreCase(preferredProvider) && effectivePlan == PlanType.PRO) {
             log.warn("User {} (PRO) attempted to use ElevenLabs STT. Forcing Sarvam.", userId);
             authorizedProvider = "SARVAM";
         }

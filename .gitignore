@@ -36,3 +36,6 @@ ios/SpeakIT/.env
 
 # custom files
 gitcommands.txt
+
+# graphiphy
+graphify-out/

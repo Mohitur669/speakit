@@ -9,7 +9,7 @@ import { Observable, tap } from 'rxjs';
 import { TtsService } from '../services/tts.service';
 import { ToastService } from '../services/toast.service';
 import { LoggerService } from '../services/logger.service';
-import { AuthResponse, LoginCredentials, RegisterCredentials, ResetPasswordCredentials } from './models';
+import { AuthResponse, LoginCredentials, RegisterCredentials, ResetPasswordCredentials, resolveEffectivePlanType } from './models';
 import { environment } from '../../../environments/environment';
 
 const DEFAULT_SESSION_DURATION = 2 * 60 * 60 * 1000; // 2 hours
@@ -34,11 +34,20 @@ export class AuthService implements OnDestroy {
   currentUserPendingEmail = signal<string | null>(localStorage.getItem('pendingEmail'));
   token = signal<string | null>(localStorage.getItem('token'));
   
-  // Robust plan type tracking using internal signal + computed fallback
+  // Robust plan type tracking using internal signals + computed expiry-aware fallback
   private planTypeSignal = signal<string | null>(localStorage.getItem('planType'));
+  private subscriptionStatusSignal = signal<string | null>(localStorage.getItem('subscriptionStatus'));
+  private planExpirySignal = signal<string | null>(localStorage.getItem('planExpiry'));
   currentPlanType = computed(() => {
-    const type = this.planTypeSignal();
-    return type || 'FREE';
+    return resolveEffectivePlanType(
+      this.planTypeSignal(),
+      this.subscriptionStatusSignal(),
+      this.planExpirySignal()
+    );
+  });
+  isPlanExpired = computed(() => {
+    const raw = (this.planTypeSignal() || 'FREE').trim().toUpperCase();
+    return raw !== 'FREE' && this.currentPlanType() === 'FREE';
   });
 
   currentSessionVersion = signal<number>(Number.parseInt(localStorage.getItem('sessionVersion') || '0', 10));
@@ -207,6 +216,8 @@ export class AuthService implements OnDestroy {
     this.currentUserPhone.set(null);
     
     this.planTypeSignal.set(null);
+    this.subscriptionStatusSignal.set(null);
+    this.planExpirySignal.set(null);
     this.currentSessionVersion.set(0);
 
     // 3. Clear Browser Cache (Best effort via Service Worker if present, or simply reload)
@@ -234,7 +245,14 @@ export class AuthService implements OnDestroy {
     localStorage.setItem('token', res.token);
     localStorage.setItem('username', res.username);
     localStorage.setItem('email', res.email || '');
+    const serializedExpiry = this.serializePlanExpiry(res.planExpiry);
     localStorage.setItem('planType', res.planType || 'FREE');
+    localStorage.setItem('subscriptionStatus', res.subscriptionStatus || 'ACTIVE');
+    if (serializedExpiry) {
+      localStorage.setItem('planExpiry', serializedExpiry);
+    } else {
+      localStorage.removeItem('planExpiry');
+    }
     localStorage.setItem('loginTimestamp', Date.now().toString());
     localStorage.setItem('sessionVersion', String(res.sessionVersion));
     localStorage.setItem('sessionDurationMs', String(res.sessionDurationMs));
@@ -247,6 +265,8 @@ export class AuthService implements OnDestroy {
     
     
     this.planTypeSignal.set(res.planType || 'FREE');
+    this.subscriptionStatusSignal.set(res.subscriptionStatus || 'ACTIVE');
+    this.planExpirySignal.set(serializedExpiry);
     this.currentSessionVersion.set(res.sessionVersion);
     this.sessionDuration = res.sessionDurationMs;
     this.idleTimeout = res.idleTimeoutMs;
@@ -322,23 +342,44 @@ export class AuthService implements OnDestroy {
   refreshStatus(): Observable<AuthResponse> {
     return this.http.get<AuthResponse>(`${this.apiUrl}/me`).pipe(
       tap((res) => {
-        const oldPlan = this.planTypeSignal();
+        const oldEffectivePlan = this.currentPlanType();
+        const serializedExpiry = this.serializePlanExpiry(res.planExpiry);
         this.currentUserEmail.set(res.email || '');
         this.currentUserPhone.set(res.phoneNumber || '');
         
         this.planTypeSignal.set(res.planType || 'FREE');
+        this.subscriptionStatusSignal.set(res.subscriptionStatus || 'ACTIVE');
+        this.planExpirySignal.set(serializedExpiry);
         localStorage.setItem('email', this.currentUserEmail() || '');
-        localStorage.setItem('planType', this.currentPlanType());
-        
+        localStorage.setItem('planType', res.planType || 'FREE');
+        localStorage.setItem('subscriptionStatus', res.subscriptionStatus || 'ACTIVE');
+        if (serializedExpiry) {
+          localStorage.setItem('planExpiry', serializedExpiry);
+        } else {
+          localStorage.removeItem('planExpiry');
+        }
 
-        // CRITICAL: If plan has changed (e.g. after upgrade), clear the voice cache
-        // to ensure the next fetch retrieves the newly unlocked voices.
-        if (oldPlan !== res.planType) {
-          this.logger.info(`Plan upgraded from ${oldPlan} to ${res.planType}. Clearing voice cache.`);
+        const newEffectivePlan = this.currentPlanType();
+        // CRITICAL: If effective plan has changed (upgrade, downgrade, or expiry), clear the voice cache
+        // so the next fetch retrieves only the authorized voices.
+        if (oldEffectivePlan !== newEffectivePlan) {
+          this.logger.info(`Effective plan changed from ${oldEffectivePlan} to ${newEffectivePlan}. Clearing voice cache.`);
           this.ttsService.clearCache();
         }
       })
     );
+  }
+
+  private serializePlanExpiry(planExpiry: AuthResponse['planExpiry']): string | null {
+    if (planExpiry == null) return null;
+    if (Array.isArray(planExpiry) && planExpiry.length >= 3) {
+      const [y, m, d, hh = 0, mm = 0, ss = 0] = planExpiry;
+      return new Date(y, m - 1, d, hh, mm, ss).toISOString();
+    }
+    if (typeof planExpiry === 'string' && planExpiry.trim() !== '') {
+      return planExpiry.trim();
+    }
+    return null;
   }
 
 

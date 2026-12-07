@@ -117,4 +117,28 @@ class LiveSttWebSocketHandlerTest {
         // After close, handleTextMessage should not attempt processing for the session
         handler.handleTextMessage(session, new TextMessage("{\"mode\":\"transcribe\"}"));
     }
+
+    @Test
+    void afterConnectionEstablished_ExpiredPaidUser_ClosesWithPolicyViolation() throws Exception {
+        com.speakit.parameter.service.SystemParameterService paramService = mock(com.speakit.parameter.service.SystemParameterService.class);
+        com.speakit.tts.repository.TtsHistoryRepository historyRepo = mock(com.speakit.tts.repository.TtsHistoryRepository.class);
+        com.speakit.billing.service.SubscriptionService subService = new com.speakit.billing.service.SubscriptionService(paramService, historyRepo);
+        org.springframework.test.util.ReflectionTestUtils.setField(handler, "subscriptionService", subService);
+
+        when(session.getUri()).thenReturn(URI.create("wss://localhost:8443/ws/live-stt?token=valid-jwt-token"));
+        when(jwtService.extractUsername("valid-jwt-token")).thenReturn("expired_pro");
+
+        User expiredUser = new User();
+        expiredUser.setUsername("expired_pro");
+        expiredUser.setActive(true);
+        expiredUser.setPlanType(com.speakit.billing.entity.PlanType.PRO_PLUS);
+        expiredUser.setSubscriptionStatus(com.speakit.billing.entity.SubscriptionStatus.ACTIVE);
+        expiredUser.setPlanExpiry(java.time.LocalDateTime.now().minusDays(1));
+        when(userRepository.findByUsername("expired_pro")).thenReturn(Optional.of(expiredUser));
+
+        handler.afterConnectionEstablished(session);
+
+        verify(session).close(argThat(status -> status.getCode() == CloseStatus.POLICY_VIOLATION.getCode()));
+        verify(session, never()).sendMessage(any());
+    }
 }

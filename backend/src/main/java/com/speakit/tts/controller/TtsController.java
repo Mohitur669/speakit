@@ -121,6 +121,7 @@ public class TtsController {
             String sanitizedVoiceId = Sanitizer.sanitize(request.getVoiceId());
             String sanitizedOutputFormat = Sanitizer.sanitize(request.getOutputFormat());
 
+            PlanType effectivePlan = subscriptionService.getEffectivePlan(planType, status, expiry);
             InputStream audioStream;
             String effectiveVoiceType;
             if (request.isElevenLabs()) {
@@ -147,9 +148,14 @@ public class TtsController {
                 );
                 effectiveVoiceType = "INDIAN";
             } else {
-                // Security: Pass planType to negotiate authorized engine
-                Engine engine = pollyService.getBestEngineForVoice(sanitizedVoiceId, planType);
-                log.info("Negotiated Engine: {} for User: {} (Plan: {})", engine, userId, planType);
+                // Security: Pass effectivePlan (respecting expiry/status) to negotiate authorized engine
+                Engine engine;
+                try {
+                    engine = pollyService.getBestEngineForVoice(sanitizedVoiceId, effectivePlan);
+                } catch (com.speakit.tts.exception.SpeechConversionException e) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage().getBytes());
+                }
+                log.info("Negotiated Engine: {} for User: {} (EffectivePlan: {})", engine, userId, effectivePlan);
                 
                 audioStream = pollyService.synthesizeSpeech(
                         sanitizedText, 
@@ -235,9 +241,16 @@ public class TtsController {
                 return synthesize(request, httpRequest, principal);
             }
 
-            // Security: Negotiate engine based on user plan
-            Engine engine = pollyService.getBestEngineForVoice(sanitizedVoiceId, planType);
-            log.info("Negotiated Stream Engine: {} for User: {} (Plan: {})", engine, userId, planType);
+            PlanType effectivePlan = subscriptionService.getEffectivePlan(planType, status, expiry);
+
+            // Security: Negotiate engine based on effective plan (respecting expiry/status)
+            Engine engine;
+            try {
+                engine = pollyService.getBestEngineForVoice(sanitizedVoiceId, effectivePlan);
+            } catch (com.speakit.tts.exception.SpeechConversionException e) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
+            }
+            log.info("Negotiated Stream Engine: {} for User: {} (EffectivePlan: {})", engine, userId, effectivePlan);
 
             InputStream stream = pollyService.synthesizeSpeech(
                     sanitizedText,
@@ -273,8 +286,9 @@ public class TtsController {
         SubscriptionStatus status = (SubscriptionStatus) httpRequest.getAttribute("subscriptionStatus");
         LocalDateTime expiry = (LocalDateTime) httpRequest.getAttribute("planExpiry");
 
+        PlanType effectivePlan = subscriptionService.getEffectivePlan(planType, status, expiry);
         Map<String, Object> usage = new HashMap<>();
-        usage.put("plan", planType != null ? planType.name() : "FREE");
+        usage.put("plan", effectivePlan.name());
 
         if (userId != null) {
             LocalDateTime todayStart = LocalDateTime.now().truncatedTo(ChronoUnit.DAYS);
@@ -286,7 +300,6 @@ public class TtsController {
             LocalDateTime monthStart = LocalDateTime.now().withDayOfMonth(1).truncatedTo(ChronoUnit.DAYS);
             long charsUsed = ttsService.sumCharactersUsed(userId, monthStart);
             usage.put("charactersUsed", charsUsed);
-            PlanType effectivePlan = subscriptionService.hasActivePremiumAccess(planType, status, expiry) ? planType : PlanType.FREE;
             usage.put("characterLimit", subscriptionService.getMonthlyCharacterLimit(effectivePlan));
             usage.put("maxCharsPerRequest", subscriptionService.getMaxCharacters(planType, status, expiry));
         }
@@ -315,9 +328,10 @@ public class TtsController {
         PlanType planType = (PlanType) httpRequest.getAttribute("planType");
         SubscriptionStatus status = (SubscriptionStatus) httpRequest.getAttribute("subscriptionStatus");
         LocalDateTime expiry = (LocalDateTime) httpRequest.getAttribute("planExpiry");
+        PlanType effectivePlan = subscriptionService.getEffectivePlan(planType, status, expiry);
         List<Map<String, Object>> allVoices = new ArrayList<>();
 
-        pollyService.getAvailableVoices(planType).forEach(v -> {
+        pollyService.getAvailableVoices(effectivePlan).forEach(v -> {
             allVoices.add(v);
         });
 
@@ -486,7 +500,8 @@ public class TtsController {
         }
 
         try {
-            com.speakit.tts.dto.DocumentAnalysisDto analysis = pdfProcessingService.analyzeAndStage(file, userId, planType);
+            PlanType effectivePlan = subscriptionService.getEffectivePlan(planType, status, expiry);
+            com.speakit.tts.dto.DocumentAnalysisDto analysis = pdfProcessingService.analyzeAndStage(file, userId, effectivePlan);
             return ResponseEntity.ok(analysis);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -531,10 +546,7 @@ public class TtsController {
         }
 
         try {
-            com.speakit.tts.dto.DocumentAnalysisDto analysis = pdfProcessingService.analyzeAndStage(file, userId, planType);
-            enforceMonthlyQuota(userId, planType, status, expiry, analysis.getCharacterCount());
             TtsRequest request = new TtsRequest();
-            request.setDocumentToken(analysis.getDocumentToken());
             request.setSourceFileName(file.getOriginalFilename());
             request.setTitle(title != null && !title.isBlank() ? title : file.getOriginalFilename());
             request.setVoiceId(voiceId);
@@ -544,9 +556,14 @@ public class TtsController {
             request.setLanguageCode(languageCode);
             request.setVoiceStyle(voiceStyle);
 
-            com.speakit.tts.dto.LongFormJobStatusDto job = longFormSynthesisService.submitJob(userId, planType, request);
+            PlanType effectivePlan = validateLongFormEntitlement(userId, planType, status, expiry, request);
+            com.speakit.tts.dto.DocumentAnalysisDto analysis = pdfProcessingService.analyzeAndStage(file, userId, effectivePlan);
+            enforceMonthlyQuota(userId, planType, status, expiry, analysis.getCharacterCount());
+            request.setDocumentToken(analysis.getDocumentToken());
+
+            com.speakit.tts.dto.LongFormJobStatusDto job = longFormSynthesisService.submitJob(userId, effectivePlan, request);
             return ResponseEntity.ok(job);
-        } catch (IllegalStateException e) {
+        } catch (IllegalStateException | com.speakit.tts.exception.SpeechConversionException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -583,15 +600,50 @@ public class TtsController {
         }
 
         try {
+            PlanType effectivePlan = validateLongFormEntitlement(userId, planType, status, expiry, request);
             int requestedChars = (request.getText() != null) ? request.getText().trim().length() : 0;
             enforceMonthlyQuota(userId, planType, status, expiry, requestedChars);
-            com.speakit.tts.dto.LongFormJobStatusDto job = longFormSynthesisService.submitJob(userId, planType, request);
+            com.speakit.tts.dto.LongFormJobStatusDto job = longFormSynthesisService.submitJob(userId, effectivePlan, request);
             return ResponseEntity.ok(job);
-        } catch (IllegalStateException e) {
+        } catch (IllegalStateException | com.speakit.tts.exception.SpeechConversionException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
+    }
+
+    /**
+     * Validates voice/provider entitlement and daily synthesis limits for long-form jobs,
+     * returning the resolved effective plan (falling back to FREE when expired/inactive).
+     */
+    private PlanType validateLongFormEntitlement(Long userId, PlanType planType, SubscriptionStatus status, LocalDateTime expiry, TtsRequest request) {
+        PlanType effectivePlan = subscriptionService.getEffectivePlan(planType, status, expiry);
+        String voiceId = request.getVoiceId() != null ? Sanitizer.sanitize(request.getVoiceId()) : "Joanna";
+
+        boolean usesElevenLabs = request.isElevenLabs() ||
+                (elevenLabsService != null && voiceId != null && elevenLabsService.getAvailableVoices().stream().anyMatch(v -> voiceId.equals(v.get("id"))));
+        if (usesElevenLabs) {
+            if (!subscriptionService.canUseElevenLabs(planType, status, expiry)) {
+                throw new IllegalStateException("International AI voices require an active Pro Plus subscription.");
+            }
+        } else {
+            boolean usesSarvam = request.isSarvam() ||
+                    (voiceId != null && (voiceId.toLowerCase().contains("bulbul") || voiceId.toLowerCase().contains("sarvam")));
+            if (usesSarvam) {
+                if (!subscriptionService.canUseSarvam(planType, status, expiry)) {
+                    throw new IllegalStateException("Indian AI voices require an active Pro subscription.");
+                }
+            } else {
+                pollyService.getBestEngineForVoice(voiceId, effectivePlan);
+            }
+        }
+
+        try {
+            subscriptionService.validateSynthesisLimit(userId, planType, status, expiry);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+        return effectivePlan;
     }
 
     private void enforceMonthlyQuota(Long userId, PlanType planType, SubscriptionStatus status, LocalDateTime expiry, int requestedChars) {

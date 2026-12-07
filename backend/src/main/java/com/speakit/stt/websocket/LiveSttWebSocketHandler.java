@@ -62,6 +62,7 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
 
     private static class LiveSessionContext {
         User user;
+        PlanType effectivePlan = PlanType.FREE;
         WebSocketSession clientSession;
         WebSocketSession upstreamSession;
         volatile boolean upstreamConnecting = false;
@@ -95,12 +96,14 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
             return;
         }
 
+        PlanType effectivePlan = user.getPlanType();
         if (subscriptionService != null) {
             if (!subscriptionService.hasSpeechToText(user.getPlanType(), user.getSubscriptionStatus(), user.getPlanExpiry())) {
                 log.warn("User {} subscription inactive/expired for Live STT session", username);
                 session.close(CloseStatus.POLICY_VIOLATION.withReason("Active Pro subscription required for Live Transcription"));
                 return;
             }
+            effectivePlan = subscriptionService.getEffectivePlan(user.getPlanType(), user.getSubscriptionStatus(), user.getPlanExpiry());
             java.time.LocalDate currentMonth = java.time.LocalDate.now().withDayOfMonth(1);
             long usedChars = (user.getUsageMonth() != null && !user.getUsageMonth().isBefore(currentMonth))
                     ? (user.getMonthlyTtsCharsUsed() + user.getMonthlySttCharsUsed())
@@ -117,6 +120,7 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
 
         LiveSessionContext ctx = new LiveSessionContext();
         ctx.user = user;
+        ctx.effectivePlan = effectivePlan;
         ctx.clientSession = session;
 
         String langParam = extractQueryParam(query, "language_code");
@@ -138,8 +142,8 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
 
         // If language and mode were provided in query, connect upstream immediately
         if (langParam != null || modeParam != null) {
-            if ("translate".equalsIgnoreCase(ctx.mode) && user.getPlanType().getRank() < PlanType.PRO_PLUS.getRank()) {
-                log.warn("User {} attempted Live Translation on {} plan; requires PRO_PLUS+", user.getUsername(), user.getPlanType());
+            if ("translate".equalsIgnoreCase(ctx.mode) && (ctx.effectivePlan == null || ctx.effectivePlan.getRank() < PlanType.PRO_PLUS.getRank())) {
+                log.warn("User {} attempted Live Translation on {} plan; requires PRO_PLUS+", user.getUsername(), ctx.effectivePlan);
                 session.sendMessage(new TextMessage("{\"type\": \"error\", \"code\": \"PLAN_UPGRADE_REQUIRED\", \"message\": \"Live Translation requires Pro Plus or Enterprise plan.\"}"));
                 return;
             }
@@ -165,9 +169,9 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
             }
 
             if ("translate".equalsIgnoreCase(ctx.mode)) {
-                if (ctx.user.getPlanType() == null || ctx.user.getPlanType().getRank() < PlanType.PRO_PLUS.getRank()) {
+                if (ctx.effectivePlan == null || ctx.effectivePlan.getRank() < PlanType.PRO_PLUS.getRank()) {
                     log.warn("User {} attempted Live Translation on {} plan; requires PRO_PLUS+",
-                            ctx.user.getUsername(), ctx.user.getPlanType());
+                            ctx.user.getUsername(), ctx.effectivePlan);
                     session.sendMessage(new TextMessage("{\"type\": \"error\", \"code\": \"PLAN_UPGRADE_REQUIRED\", \"message\": \"Live Translation requires Pro Plus or Enterprise plan.\"}"));
                     return;
                 }
@@ -202,10 +206,10 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
 
         ctx.totalAudioBytes += bytes.length;
 
-        long maxBytes = getMaxAllowedAudioBytes(ctx.user.getPlanType());
+        long maxBytes = getMaxAllowedAudioBytes(ctx.effectivePlan);
         if (ctx.totalAudioBytes > maxBytes) {
-            log.warn("Live STT session for user {} reached byte limit ({} bytes, plan {})",
-                    ctx.user.getUsername(), ctx.totalAudioBytes, ctx.user.getPlanType());
+            log.warn("Live STT session for user {} reached byte limit ({} bytes, effectivePlan {})",
+                    ctx.user.getUsername(), ctx.totalAudioBytes, ctx.effectivePlan);
             session.sendMessage(new TextMessage("{\"type\": \"session.limit_reached\", \"message\": \"Live session duration limit reached for your plan.\"}"));
             session.close(new CloseStatus(4000, "Session duration limit reached"));
             return;

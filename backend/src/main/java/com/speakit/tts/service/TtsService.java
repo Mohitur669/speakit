@@ -143,10 +143,8 @@ public class TtsService {
         SubscriptionStatus effectiveStatus = status != null ? status : SubscriptionStatus.ACTIVE;
         boolean hasActivePaid = planType != null
                 && planType != PlanType.FREE
-                && effectiveStatus != SubscriptionStatus.EXPIRED
-                && effectiveStatus != SubscriptionStatus.SUSPENDED
-                && effectiveStatus != SubscriptionStatus.CANCELLED
-                && (planExpiry == null || !planExpiry.isBefore(LocalDateTime.now()));
+                && (effectiveStatus == SubscriptionStatus.ACTIVE || effectiveStatus == SubscriptionStatus.TRIAL)
+                && (planExpiry == null || planExpiry.isAfter(LocalDateTime.now()));
         PlanType effectivePlan = hasActivePaid ? planType : PlanType.FREE;
 
         int daysElapsed;

@@ -529,16 +529,31 @@ struct TTSStudioView: View {
             
             // Primary Synthesis CTA
             if let analysis = documentAnalysis, activeJob == nil || activeJob?.isFailed == true {
+                let currentPlan = appState.currentUser?.effectivePlanType ?? .free
+                let isVoiceLocked = currentPlan < selectedVoice.requiresPlan
                 let remainingMonthlyChars = appState.currentUser.map { appState.effectiveRemainingCharacters(for: $0) }
                 let docQuotaExceeded = appState.currentUser.map { appState.isMonthlyQuotaExceeded(for: $0, incomingChars: analysis.characterCount) } ?? false
-                if docQuotaExceeded, let remaining = remainingMonthlyChars {
+                if isVoiceLocked {
+                    voiceLockCard
+                } else if docQuotaExceeded, let remaining = remainingMonthlyChars {
                     monthlyQuotaExceededCard(remainingChars: remaining, requestedChars: analysis.characterCount)
                 }
+                let canSynthesizeDoc = !isSynthesizingJob && !isVoiceLocked && !docQuotaExceeded
+                let docButtonTitle: String = {
+                    if isVoiceLocked {
+                        return "Locked — \(selectedVoice.requiresPlan.displayName) Required"
+                    } else if docQuotaExceeded {
+                        return "Monthly Quota Reached"
+                    } else {
+                        return "Synthesize Audiobook"
+                    }
+                }()
                 SpeakITButton(
-                    title: docQuotaExceeded ? "Monthly Quota Reached" : "Synthesize Audiobook",
-                    style: docQuotaExceeded ? .secondary : .primary,
+                    title: docButtonTitle,
+                    icon: isVoiceLocked ? "lock.fill" : nil,
+                    style: (isVoiceLocked || docQuotaExceeded) ? .secondary : .primary,
                     isLoading: isSynthesizingJob,
-                    isEnabled: !isSynthesizingJob && !docQuotaExceeded
+                    isEnabled: canSynthesizeDoc
                 ) {
                     startAudiobookSynthesis()
                 }
