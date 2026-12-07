@@ -15,8 +15,30 @@ import java.util.List;
 
 public interface SpeechToTextRequestRepository extends JpaRepository<SpeechToTextRequest, Long> {
 
+    String LIVE_SESSION_PREDICATE = """
+            (
+                LOWER(COALESCE(r.processingMode, '')) = 'conversation'
+                OR LOWER(COALESCE(r.provider, '')) = 'live'
+                OR LOWER(COALESCE(r.originalFilename, '')) LIKE '%live conversation%'
+                OR LOWER(COALESCE(r.originalFilename, '')) LIKE '%live session%'
+                OR r.transcript LIKE '%↳ [%'
+                OR r.transcript LIKE '%[Speaker%'
+                OR r.transcript LIKE '%[Person%'
+            )
+            """;
+
     @Query("SELECT r FROM SpeechToTextRequest r WHERE r.user.id = :userId AND r.transcript IS NOT NULL AND TRIM(r.transcript) != '' ORDER BY COALESCE(r.updatedAt, r.createdAt) DESC")
     Page<SpeechToTextRequest> findByUserIdOrderByCreatedAtDesc(@Param("userId") Long userId, Pageable pageable);
+
+    @Query("SELECT r FROM SpeechToTextRequest r WHERE r.user.id = :userId AND r.transcript IS NOT NULL AND TRIM(r.transcript) != '' AND "
+            + LIVE_SESSION_PREDICATE
+            + " ORDER BY COALESCE(r.updatedAt, r.createdAt) DESC")
+    Page<SpeechToTextRequest> findLiveHistoryByUserId(@Param("userId") Long userId, Pageable pageable);
+
+    @Query("SELECT r FROM SpeechToTextRequest r WHERE r.user.id = :userId AND r.transcript IS NOT NULL AND TRIM(r.transcript) != '' AND NOT "
+            + LIVE_SESSION_PREDICATE
+            + " ORDER BY COALESCE(r.updatedAt, r.createdAt) DESC")
+    Page<SpeechToTextRequest> findSttOnlyHistoryByUserId(@Param("userId") Long userId, Pageable pageable);
 
     @Query("SELECT r FROM SpeechToTextRequest r WHERE r.id = :id AND r.user.id = :userId")
     java.util.Optional<SpeechToTextRequest> findByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);

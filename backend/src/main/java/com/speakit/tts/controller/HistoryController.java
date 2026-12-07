@@ -29,6 +29,9 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * REST controller for retrieving user-specific analytics, audio streaming, and history management.
@@ -69,60 +72,53 @@ public class HistoryController {
         }
 
         if ("LIVE".equals(filterType) || "LIVE_CHAT".equals(filterType)) {
-            int fetchLimit = (page + 1) * size * 2;
-            Page<SpeechToTextRequest> sttRecent = speechToTextRequestRepository
-                    .findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(0, Math.max(fetchLimit, 50)));
-            List<TtsHistoryDto> liveList = sttRecent.getContent().stream()
-                    .filter(this::isLiveSession)
-                    .map(this::mapSttToDto)
-                    .toList();
-            int start = Math.min(page * size, liveList.size());
-            int end = Math.min(start + size, liveList.size());
-            List<TtsHistoryDto> pagedItems = (start < end) ? liveList.subList(start, end) : Collections.emptyList();
-            Page<TtsHistoryDto> livePage = new PageImpl<>(pagedItems, PageRequest.of(page, size), liveList.size());
+            Page<TtsHistoryDto> livePage = speechToTextRequestRepository
+                    .findLiveHistoryByUserId(userId, PageRequest.of(page, size))
+                    .map(this::mapSttToDto);
             return ResponseEntity.ok(new PagedModel<>(livePage));
         }
 
         if ("STT".equals(filterType) || "TRANSCRIBE".equals(filterType)) {
-            int fetchLimit = (page + 1) * size * 2;
-            Page<SpeechToTextRequest> sttRecent = speechToTextRequestRepository
-                    .findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(0, Math.max(fetchLimit, 50)));
-            List<TtsHistoryDto> sttList = sttRecent.getContent().stream()
-                    .filter(s -> !isLiveSession(s))
-                    .map(this::mapSttToDto)
-                    .toList();
-            int start = Math.min(page * size, sttList.size());
-            int end = Math.min(start + size, sttList.size());
-            List<TtsHistoryDto> pagedItems = (start < end) ? sttList.subList(start, end) : Collections.emptyList();
-            Page<TtsHistoryDto> sttPage = new PageImpl<>(pagedItems, PageRequest.of(page, size), sttList.size());
+            Page<TtsHistoryDto> sttPage = speechToTextRequestRepository
+                    .findSttOnlyHistoryByUserId(userId, PageRequest.of(page, size))
+                    .map(this::mapSttToDto);
             return ResponseEntity.ok(new PagedModel<>(sttPage));
         }
 
-        // "ALL": Merge both TTS and STT records sorted by createdAt DESC
-        int fetchLimit = Math.max((page + 1) * size * 2, 50);
-        Page<com.speakit.tts.entity.TtsHistory> ttsRecent = ttsHistoryRepository
-                .findRecentHistoryByUserId(userId, PageRequest.of(0, fetchLimit));
-        Page<SpeechToTextRequest> sttRecent = speechToTextRequestRepository
-                .findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(0, fetchLimit));
+        // "ALL": Paginate combined TTS and STT records via SQL UNION ALL before hydrating DTOs
+        Page<TtsHistoryRepository.UnifiedHistoryEntryProjection> keysPage = ttsHistoryRepository
+                .findUnifiedHistoryByUserId(userId, PageRequest.of(page, size));
 
-        List<TtsHistoryDto> combined = new ArrayList<>();
-        ttsRecent.forEach(history -> combined.add(mapTtsToDto(history)));
-        sttRecent.forEach(stt -> combined.add(mapSttToDto(stt)));
+        List<Long> ttsIds = keysPage.getContent().stream()
+                .filter(entry -> "TTS".equals(entry.getSourceType()))
+                .map(TtsHistoryRepository.UnifiedHistoryEntryProjection::getRecordId)
+                .toList();
+        List<Long> sttIds = keysPage.getContent().stream()
+                .filter(entry -> "STT".equals(entry.getSourceType()))
+                .map(TtsHistoryRepository.UnifiedHistoryEntryProjection::getRecordId)
+                .toList();
 
-        combined.sort((a, b) -> {
-            if (a.getCreatedAt() == null && b.getCreatedAt() == null) return 0;
-            if (a.getCreatedAt() == null) return 1;
-            if (b.getCreatedAt() == null) return -1;
-            return b.getCreatedAt().compareTo(a.getCreatedAt());
-        });
+        Map<Long, com.speakit.tts.entity.TtsHistory> ttsById = ttsIds.isEmpty()
+                ? Collections.emptyMap()
+                : ttsHistoryRepository.findAllByIdInAndUserId(ttsIds, userId).stream()
+                        .collect(Collectors.toMap(com.speakit.tts.entity.TtsHistory::getId, Function.identity()));
+        Map<Long, SpeechToTextRequest> sttById = sttIds.isEmpty()
+                ? Collections.emptyMap()
+                : speechToTextRequestRepository.findAllByIdInAndUserId(sttIds, userId).stream()
+                        .collect(Collectors.toMap(SpeechToTextRequest::getId, Function.identity()));
 
-        int start = Math.min(page * size, combined.size());
-        int end = Math.min(start + size, combined.size());
-        List<TtsHistoryDto> pagedItems = (start < end) ? combined.subList(start, end) : Collections.emptyList();
+        List<TtsHistoryDto> pagedItems = new ArrayList<>(keysPage.getNumberOfElements());
+        for (var entry : keysPage.getContent()) {
+            if ("TTS".equals(entry.getSourceType())) {
+                var tts = ttsById.get(entry.getRecordId());
+                if (tts != null) pagedItems.add(mapTtsToDto(tts));
+            } else {
+                var stt = sttById.get(entry.getRecordId());
+                if (stt != null) pagedItems.add(mapSttToDto(stt));
+            }
+        }
 
-        long totalElements = ttsRecent.getTotalElements() + sttRecent.getTotalElements();
-        Page<TtsHistoryDto> unifiedPage = new PageImpl<>(pagedItems, PageRequest.of(page, size), totalElements);
-
+        Page<TtsHistoryDto> unifiedPage = new PageImpl<>(pagedItems, PageRequest.of(page, size), keysPage.getTotalElements());
         return ResponseEntity.ok(new PagedModel<>(unifiedPage));
     }
 

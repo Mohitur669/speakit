@@ -99,10 +99,19 @@ class HistoryControllerTest {
                 .createdAt(now)
                 .build();
 
-        when(ttsHistoryRepository.findRecentHistoryByUserId(eq(userId), any(PageRequest.class)))
-                .thenReturn(new PageImpl<>(List.of(ttsItem)));
-        when(speechToTextRequestRepository.findByUserIdOrderByCreatedAtDesc(eq(userId), any(PageRequest.class)))
-                .thenReturn(new PageImpl<>(List.of(sttItem)));
+        TtsHistoryRepository.UnifiedHistoryEntryProjection sttEntry = mock(TtsHistoryRepository.UnifiedHistoryEntryProjection.class);
+        when(sttEntry.getSourceType()).thenReturn("STT");
+        when(sttEntry.getRecordId()).thenReturn(2L);
+        TtsHistoryRepository.UnifiedHistoryEntryProjection ttsEntry = mock(TtsHistoryRepository.UnifiedHistoryEntryProjection.class);
+        when(ttsEntry.getSourceType()).thenReturn("TTS");
+        when(ttsEntry.getRecordId()).thenReturn(1L);
+
+        when(ttsHistoryRepository.findUnifiedHistoryByUserId(eq(userId), any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(List.of(sttEntry, ttsEntry)));
+        when(ttsHistoryRepository.findAllByIdInAndUserId(eq(List.of(1L)), eq(userId)))
+                .thenReturn(List.of(ttsItem));
+        when(speechToTextRequestRepository.findAllByIdInAndUserId(eq(List.of(2L)), eq(userId)))
+                .thenReturn(List.of(sttItem));
 
         ResponseEntity<PagedModel<TtsHistoryDto>> response = historyController.getHistory(httpRequest, 0, 10, "ALL");
 
@@ -156,7 +165,7 @@ class HistoryControllerTest {
                 .createdAt(LocalDateTime.now())
                 .build();
 
-        when(speechToTextRequestRepository.findByUserIdOrderByCreatedAtDesc(eq(userId), any(PageRequest.class)))
+        when(speechToTextRequestRepository.findSttOnlyHistoryByUserId(eq(userId), any(PageRequest.class)))
                 .thenReturn(new PageImpl<>(List.of(sttItem)));
 
         ResponseEntity<PagedModel<TtsHistoryDto>> response = historyController.getHistory(httpRequest, 0, 10, "STT");
