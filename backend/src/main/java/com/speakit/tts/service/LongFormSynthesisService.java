@@ -15,8 +15,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -166,23 +168,27 @@ public class LongFormSynthesisService {
         LongFormJobStatusDto job = jobRegistry.getIfPresent(jobId);
         if (job == null) return;
 
+        Path tempAudioFile = null;
         try {
-            ByteArrayOutputStream combinedAudio = new ByteArrayOutputStream();
+            String safeExt = (format != null && format.matches("[a-zA-Z0-9_]+")) ? format : "mp3";
+            tempAudioFile = Files.createTempFile("speakit-longform-", "." + safeExt);
             int completed = 0;
 
-            for (String chunk : chunks) {
-                InputStream chunkStream = synthesizeChunk(chunk, voiceId, format, request, planType);
-                if (chunkStream != null) {
-                    chunkStream.transferTo(combinedAudio);
+            try (OutputStream out = Files.newOutputStream(tempAudioFile)) {
+                for (String chunk : chunks) {
+                    try (InputStream chunkStream = synthesizeChunk(chunk, voiceId, format, request, planType)) {
+                        if (chunkStream != null) {
+                            chunkStream.transferTo(out);
+                        }
+                    }
+                    completed++;
+                    int progress = (int) (((double) completed / chunks.size()) * 100);
+                    job.setCompletedChunks(completed);
+                    job.setProgressPercent(progress);
                 }
-                completed++;
-                int progress = (int) (((double) completed / chunks.size()) * 100);
-                job.setCompletedChunks(completed);
-                job.setProgressPercent(progress);
             }
 
-            byte[] finalBytes = combinedAudio.toByteArray();
-            var storedAudio = audioStorageService.storePdfAudio(userId, finalBytes, format);
+            var storedAudio = audioStorageService.storePdfAudioFile(userId, tempAudioFile, format);
 
             job.setStatus("COMPLETED");
             job.setProgressPercent(100);
@@ -217,6 +223,14 @@ public class LongFormSynthesisService {
             log.error("Failed processing long-form synthesis job: id={}", jobId, e);
             job.setStatus("FAILED");
             job.setErrorMessage(e.getMessage());
+        } finally {
+            if (tempAudioFile != null) {
+                try {
+                    Files.deleteIfExists(tempAudioFile);
+                } catch (Exception ex) {
+                    log.warn("Failed to clean up temp audio file {}: {}", tempAudioFile, ex.getMessage());
+                }
+            }
         }
     }
 

@@ -170,18 +170,12 @@ public class TtsController {
 
             // noinspection TaintFlow
             byte[] audioBytes = audioStream.readAllBytes();
-            
-            // Re-allocation via loop copy to decouple taint flow in static analyzers
-            byte[] cleanBytes = new byte[audioBytes.length];
-            for (int i = 0; i < audioBytes.length; i++) {
-                cleanBytes[i] = audioBytes[i];
-            }
-            
+
             // Store synthesized audio in Cloudflare R2 / local fallback for on-demand streaming
             String audioUrl = null;
             String storageKey = null;
             try {
-                var storedAudio = audioStorageService.storeAudio(userId, cleanBytes, sanitizedOutputFormat);
+                var storedAudio = audioStorageService.storeAudio(userId, audioBytes, sanitizedOutputFormat);
                 audioUrl = storedAudio.url();
                 storageKey = storedAudio.storageKey();
             } catch (Exception e) {
@@ -195,7 +189,7 @@ public class TtsController {
             headers.setContentDisposition(ContentDisposition.attachment().filename("speech." + sanitizedOutputFormat).build());
 
             // noinspection TaintFlow
-            return new ResponseEntity<>(cleanBytes, headers, HttpStatus.OK);
+            return new ResponseEntity<>(audioBytes, headers, HttpStatus.OK);
 
         } catch (IllegalArgumentException e) {
             log.warn("Invalid TTS parameter for user {}: {}", userId, e.getMessage());

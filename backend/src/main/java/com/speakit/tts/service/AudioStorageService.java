@@ -21,6 +21,7 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.UUID;
 
@@ -123,13 +124,54 @@ public class AudioStorageService {
     }
 
     /**
+     * Streams a synthesized long-form audio file from disk to Cloudflare R2 (or local storage)
+     * without buffering the entire file in heap memory.
+     */
+    public StoredAudio storePdfAudioFile(Long userId, Path audioFile, String format) throws IOException {
+        if (audioFile == null || !Files.exists(audioFile) || Files.size(audioFile) == 0) {
+            throw new IllegalArgumentException("Audio file must not be empty");
+        }
+        long size = Files.size(audioFile);
+        return storeAudioContent(
+                userId,
+                size,
+                () -> RequestBody.fromFile(audioFile),
+                targetPath -> Files.copy(audioFile, targetPath, StandardCopyOption.REPLACE_EXISTING),
+                format,
+                "pdf-audio"
+        );
+    }
+
+    /**
      * Stores synthesized audio in Cloudflare R2 or local disk under a specified folder prefix.
      */
     public StoredAudio storeAudio(Long userId, byte[] audioBytes, String format, String folderPrefix) throws IOException {
         if (audioBytes == null || audioBytes.length == 0) {
             throw new IllegalArgumentException("Audio bytes must not be empty");
         }
+        return storeAudioContent(
+                userId,
+                audioBytes.length,
+                () -> RequestBody.fromBytes(audioBytes),
+                targetPath -> Files.write(targetPath, audioBytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING),
+                format,
+                folderPrefix
+        );
+    }
 
+    @FunctionalInterface
+    private interface LocalWriteAction {
+        void write(Path targetPath) throws IOException;
+    }
+
+    private StoredAudio storeAudioContent(
+            Long userId,
+            long contentLength,
+            java.util.function.Supplier<RequestBody> r2BodySupplier,
+            LocalWriteAction localWrite,
+            String format,
+            String folderPrefix
+    ) throws IOException {
         String prefix = (folderPrefix != null && !folderPrefix.isBlank()) ? folderPrefix.trim() : "translate-audio";
         if (prefix.endsWith("/")) {
             prefix = prefix.substring(0, prefix.length() - 1);
@@ -150,22 +192,20 @@ public class AudioStorageService {
                         .cacheControl("public, max-age=31536000, immutable")
                         .build();
 
-                s3Client.putObject(putRequest, RequestBody.fromBytes(audioBytes));
-                log.info("Successfully uploaded audio to Cloudflare R2: {} ({} bytes)", key, audioBytes.length);
+                s3Client.putObject(putRequest, r2BodySupplier.get());
+                log.info("Successfully uploaded audio to Cloudflare R2: {} ({} bytes)", key, contentLength);
 
                 return new StoredAudio(
                         buildPublicUrl(key),
                         key,
-                        audioBytes.length,
+                        contentLength,
                         mimeType
                 );
             } catch (Exception e) {
                 log.error("Failed to upload audio to Cloudflare R2. Falling back to local storage.", e);
-                // Fall through to local fallback below
             }
         }
 
-        // Local filesystem fallback
         Path targetDir = Paths.get("uploads", prefix);
         Files.createDirectories(targetDir);
 
@@ -174,13 +214,13 @@ public class AudioStorageService {
         if (!targetPath.startsWith(targetDir.toAbsolutePath().normalize())) {
             throw new SecurityException("Path traversal attempt detected in audio filename: " + fileName);
         }
-        Files.write(targetPath, audioBytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+        localWrite.write(targetPath);
         log.info("Synthesized audio saved to local storage: {}", targetPath);
 
         return new StoredAudio(
                 "/uploads/" + prefix + "/" + fileName,
                 prefix + "/" + fileName,
-                audioBytes.length,
+                contentLength,
                 mimeType
         );
     }
