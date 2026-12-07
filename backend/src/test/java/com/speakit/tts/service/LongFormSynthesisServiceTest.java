@@ -126,4 +126,55 @@ class LongFormSynthesisServiceTest {
         assertEquals("Report.pdf", job.getSourceFileName());
         verify(pdfProcessingService).removeStagedDocument("token-123");
     }
+
+    @Test
+    @DisplayName("jobRegistry is bounded and does not grow unbounded across repeated jobs")
+    @SuppressWarnings("unchecked")
+    void testJobRegistryIsBounded() throws Exception {
+        when(pollyService.synthesizeSpeech(anyString(), anyString(), anyString(), anyMap()))
+                .thenReturn(new ByteArrayInputStream(new byte[]{1, 2, 3}));
+        when(audioStorageService.storePdfAudio(anyLong(), any(), anyString()))
+                .thenReturn(new AudioStorageService.StoredAudio("https://cdn/doc.mp3", "pdf-audio/doc.mp3", 3L, "audio/mpeg"));
+
+        TtsRequest request = new TtsRequest();
+        request.setText("Short text.");
+        request.setVoiceId("Joanna");
+        request.setOutputFormat("mp3");
+
+        for (int i = 0; i < 5_050; i++) {
+            longFormSynthesisService.submitJob(1L, PlanType.PRO, request);
+        }
+
+        Object registry = org.springframework.test.util.ReflectionTestUtils.getField(longFormSynthesisService, "jobRegistry");
+        assertTrue(registry instanceof com.github.benmanes.caffeine.cache.Cache<?, ?>,
+                "jobRegistry must be a bounded expiring Caffeine Cache");
+        com.github.benmanes.caffeine.cache.Cache<?, ?> cache = (com.github.benmanes.caffeine.cache.Cache<?, ?>) registry;
+        cache.cleanUp();
+        assertTrue(cache.estimatedSize() <= 5_000, "jobRegistry size must stay bounded <= 5000");
+    }
+
+    @Test
+    @DisplayName("jobRegistry evicts completed jobs after 1-hour TTL")
+    void testJobRegistryEvictsAfterTtl() throws Exception {
+        java.util.concurrent.atomic.AtomicLong fakeNanos = new java.util.concurrent.atomic.AtomicLong(0L);
+        LongFormSynthesisService timedService = new LongFormSynthesisService(
+                pollyService, audioStorageService, ttsHistoryRepository, userRepository,
+                pdfProcessingService, elevenLabsService, sarvamService, fakeNanos::get);
+
+        when(pollyService.synthesizeSpeech(anyString(), anyString(), anyString(), anyMap()))
+                .thenReturn(new ByteArrayInputStream(new byte[]{1, 2, 3}));
+        when(audioStorageService.storePdfAudio(anyLong(), any(), anyString()))
+                .thenReturn(new AudioStorageService.StoredAudio("https://cdn/doc.mp3", "pdf-audio/doc.mp3", 3L, "audio/mpeg"));
+
+        TtsRequest request = new TtsRequest();
+        request.setText("Short text.");
+        request.setVoiceId("Joanna");
+        request.setOutputFormat("mp3");
+
+        LongFormJobStatusDto job = timedService.submitJob(1L, PlanType.PRO, request);
+        assertNotNull(timedService.getJobStatus(job.getJobId(), 1L));
+
+        fakeNanos.addAndGet(java.util.concurrent.TimeUnit.HOURS.toNanos(1) + 1L);
+        assertNull(timedService.getJobStatus(job.getJobId(), 1L), "Job must be evicted after 1-hour TTL");
+    }
 }

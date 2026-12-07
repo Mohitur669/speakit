@@ -1,5 +1,8 @@
 package com.speakit.tts.service;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.Ticker;
 import com.speakit.billing.entity.PlanType;
 import com.speakit.shared.util.Sanitizer;
 import com.speakit.tts.dto.LongFormJobStatusDto;
@@ -16,7 +19,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import software.amazon.awssdk.services.polly.model.Engine;
 
 /**
@@ -36,8 +39,9 @@ public class LongFormSynthesisService {
     private final ElevenLabsService elevenLabsService;
     private final SarvamService sarvamService;
 
-    private final Map<String, LongFormJobStatusDto> jobRegistry = new ConcurrentHashMap<>();
+    private final Cache<String, LongFormJobStatusDto> jobRegistry;
 
+    @Autowired
     public LongFormSynthesisService(
             PollyService pollyService,
             AudioStorageService audioStorageService,
@@ -47,6 +51,20 @@ public class LongFormSynthesisService {
             @Autowired(required = false) ElevenLabsService elevenLabsService,
             @Autowired(required = false) SarvamService sarvamService
     ) {
+        this(pollyService, audioStorageService, ttsHistoryRepository, userRepository,
+                pdfProcessingService, elevenLabsService, sarvamService, Ticker.systemTicker());
+    }
+
+    LongFormSynthesisService(
+            PollyService pollyService,
+            AudioStorageService audioStorageService,
+            TtsHistoryRepository ttsHistoryRepository,
+            UserRepository userRepository,
+            PdfProcessingService pdfProcessingService,
+            ElevenLabsService elevenLabsService,
+            SarvamService sarvamService,
+            Ticker ticker
+    ) {
         this.pollyService = pollyService;
         this.audioStorageService = audioStorageService;
         this.ttsHistoryRepository = ttsHistoryRepository;
@@ -54,6 +72,11 @@ public class LongFormSynthesisService {
         this.pdfProcessingService = pdfProcessingService;
         this.elevenLabsService = elevenLabsService;
         this.sarvamService = sarvamService;
+        this.jobRegistry = Caffeine.newBuilder()
+                .ticker(ticker)
+                .expireAfterWrite(1, TimeUnit.HOURS)
+                .maximumSize(5_000)
+                .build();
     }
 
     public LongFormJobStatusDto submitJob(Long userId, PlanType planType, TtsRequest request) {
@@ -120,7 +143,7 @@ public class LongFormSynthesisService {
     }
 
     public LongFormJobStatusDto getJobStatus(String jobId, Long userId) {
-        LongFormJobStatusDto job = jobRegistry.get(jobId);
+        LongFormJobStatusDto job = jobRegistry.getIfPresent(jobId);
         if (job != null && (userId == null || job.getUserId().equals(userId))) {
             return job;
         }
@@ -140,7 +163,7 @@ public class LongFormSynthesisService {
             String sourceFileName,
             String title
     ) {
-        LongFormJobStatusDto job = jobRegistry.get(jobId);
+        LongFormJobStatusDto job = jobRegistry.getIfPresent(jobId);
         if (job == null) return;
 
         try {

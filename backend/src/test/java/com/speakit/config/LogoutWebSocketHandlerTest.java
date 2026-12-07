@@ -48,4 +48,22 @@ class LogoutWebSocketHandlerTest {
 
         verify(session).close(argThat(status -> status.getCode() == CloseStatus.POLICY_VIOLATION.getCode()));
     }
+
+    @Test
+    void afterConnectionClosed_removesEmptyUserEntryFromMap() throws Exception {
+        LogoutWebSocketHandler handler = new LogoutWebSocketHandler(
+                new WebSocketAuthHelper(wsTicketService, jwtService, userRepository));
+        when(session.getUri()).thenReturn(URI.create("ws://localhost/ws/logout?ticket=t1"));
+        when(wsTicketService.consumeTicket("t1")).thenReturn("alice");
+        User alice = User.builder().username("alice").sessionVersion(1L).isActive(true).build();
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+
+        handler.afterConnectionEstablished(session);
+        org.junit.jupiter.api.Assertions.assertEquals(1, handler.getUserSessions().size());
+
+        handler.afterConnectionClosed(session, CloseStatus.NORMAL);
+
+        org.junit.jupiter.api.Assertions.assertTrue(handler.getUserSessions().isEmpty(),
+                "Disconnected user with no remaining sessions must be evicted from userSessions map");
+    }
 }

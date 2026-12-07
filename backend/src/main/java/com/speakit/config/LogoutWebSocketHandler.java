@@ -61,10 +61,13 @@ public class LogoutWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        userSessions.forEach((username, sessions) -> {
-            if (sessions.remove(session)) {
-                log.info("WS Disconnected: {}", username);
-            }
-        });
+        userSessions.keySet().forEach(username ->
+                userSessions.computeIfPresent(username, (u, set) -> {
+                    if (set.remove(session)) {
+                        log.info("WS Disconnected: {}", u);
+                    }
+                    return set.isEmpty() ? null : set;
+                })
+        );
     }
 }
