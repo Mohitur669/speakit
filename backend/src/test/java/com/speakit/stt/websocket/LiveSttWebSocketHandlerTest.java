@@ -56,6 +56,7 @@ class LiveSttWebSocketHandlerTest {
     void afterConnectionEstablished_ValidToken_AuthenticatesAndSendsReady() throws Exception {
         when(session.getUri()).thenReturn(URI.create("wss://localhost:8443/ws/live-stt?token=valid-jwt-token"));
         when(jwtService.extractUsername("valid-jwt-token")).thenReturn("alice");
+        when(jwtService.extractSessionVersion("valid-jwt-token")).thenReturn(1L);
 
         User mockUser = new User();
         mockUser.setUsername("alice");
@@ -73,6 +74,7 @@ class LiveSttWebSocketHandlerTest {
     void afterConnectionEstablished_FreeUser_ClosesWithPolicyViolation() throws Exception {
         when(session.getUri()).thenReturn(URI.create("wss://localhost:8443/ws/live-stt?token=valid-jwt-token"));
         when(jwtService.extractUsername("valid-jwt-token")).thenReturn("free_user");
+        when(jwtService.extractSessionVersion("valid-jwt-token")).thenReturn(1L);
 
         User freeUser = new User();
         freeUser.setUsername("free_user");
@@ -89,6 +91,7 @@ class LiveSttWebSocketHandlerTest {
     void afterConnectionEstablished_InactiveUser_ClosesWithPolicyViolation() throws Exception {
         when(session.getUri()).thenReturn(URI.create("wss://localhost:8443/ws/live-stt?token=valid-jwt-token"));
         when(jwtService.extractUsername("valid-jwt-token")).thenReturn("inactive_user");
+        lenient().when(jwtService.extractSessionVersion("valid-jwt-token")).thenReturn(1L);
 
         User inactiveUser = new User();
         inactiveUser.setUsername("inactive_user");
@@ -104,6 +107,7 @@ class LiveSttWebSocketHandlerTest {
     void afterConnectionClosed_CleansUpSession() throws Exception {
         when(session.getUri()).thenReturn(URI.create("wss://localhost:8443/ws/live-stt?token=valid-jwt-token"));
         when(jwtService.extractUsername("valid-jwt-token")).thenReturn("alice");
+        when(jwtService.extractSessionVersion("valid-jwt-token")).thenReturn(1L);
 
         User mockUser = new User();
         mockUser.setUsername("alice");
@@ -127,6 +131,7 @@ class LiveSttWebSocketHandlerTest {
 
         when(session.getUri()).thenReturn(URI.create("wss://localhost:8443/ws/live-stt?token=valid-jwt-token"));
         when(jwtService.extractUsername("valid-jwt-token")).thenReturn("expired_pro");
+        when(jwtService.extractSessionVersion("valid-jwt-token")).thenReturn(1L);
 
         User expiredUser = new User();
         expiredUser.setUsername("expired_pro");
@@ -139,6 +144,25 @@ class LiveSttWebSocketHandlerTest {
         handler.afterConnectionEstablished(session);
 
         verify(session).close(argThat(status -> status.getCode() == CloseStatus.POLICY_VIOLATION.getCode()));
+        verify(session, never()).sendMessage(any());
+    }
+
+    @Test
+    void afterConnectionEstablished_RevokedToken_ClosesWithNotAcceptable() throws Exception {
+        when(session.getUri()).thenReturn(URI.create("wss://localhost:8443/ws/live-stt?token=revoked-jwt"));
+        when(jwtService.extractUsername("revoked-jwt")).thenReturn("alice");
+        lenient().when(jwtService.extractSessionVersion("revoked-jwt")).thenReturn(1L);
+
+        User alice = new User();
+        alice.setUsername("alice");
+        alice.setActive(true);
+        alice.setSessionVersion(2L);
+        alice.setPlanType(com.speakit.billing.entity.PlanType.PRO);
+        lenient().when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+
+        handler.afterConnectionEstablished(session);
+
+        verify(session).close(argThat(status -> status.getCode() == CloseStatus.NOT_ACCEPTABLE.getCode()));
         verify(session, never()).sendMessage(any());
     }
 }

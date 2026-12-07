@@ -76,10 +76,12 @@ class ElevenLabsLiveTtsWebSocketHandlerTest {
     void rejectConnection_whenUserIsFreePlan() throws Exception {
         when(session.getUri()).thenReturn(URI.create("ws://localhost/ws/live-tts?token=valid&voiceId=abc123"));
         when(jwtService.extractUsername("valid")).thenReturn("freeuser");
+        when(jwtService.extractSessionVersion("valid")).thenReturn(1L);
 
         User freeUser = mock(User.class);
         when(freeUser.getPlanType()).thenReturn(PlanType.FREE);
-        when(freeUser.getId()).thenReturn(1L);
+        when(freeUser.isActive()).thenReturn(true);
+        when(freeUser.getSessionVersion()).thenReturn(1L);
         when(userRepository.findByUsername("freeuser")).thenReturn(Optional.of(freeUser));
 
         handler.afterConnectionEstablished(session);
@@ -92,10 +94,12 @@ class ElevenLabsLiveTtsWebSocketHandlerTest {
     void rejectConnection_whenUserIsProPlan_notPlusOrAbove() throws Exception {
         when(session.getUri()).thenReturn(URI.create("ws://localhost/ws/live-tts?token=valid&voiceId=abc123"));
         when(jwtService.extractUsername("valid")).thenReturn("prouser");
+        when(jwtService.extractSessionVersion("valid")).thenReturn(1L);
 
         User proUser = mock(User.class);
         when(proUser.getPlanType()).thenReturn(PlanType.PRO);
-        when(proUser.getId()).thenReturn(2L);
+        when(proUser.isActive()).thenReturn(true);
+        when(proUser.getSessionVersion()).thenReturn(1L);
         when(userRepository.findByUsername("prouser")).thenReturn(Optional.of(proUser));
 
         handler.afterConnectionEstablished(session);
@@ -108,10 +112,13 @@ class ElevenLabsLiveTtsWebSocketHandlerTest {
     void rejectConnection_whenVoiceIdMissing() throws Exception {
         when(session.getUri()).thenReturn(URI.create("ws://localhost/ws/live-tts?token=valid"));
         when(jwtService.extractUsername("valid")).thenReturn("ppuser");
+        when(jwtService.extractSessionVersion("valid")).thenReturn(1L);
 
         User ppUser = mock(User.class);
         when(ppUser.getPlanType()).thenReturn(PlanType.PRO_PLUS);
-        when(ppUser.getId()).thenReturn(3L);
+        when(ppUser.isActive()).thenReturn(true);
+        when(ppUser.getSessionVersion()).thenReturn(1L);
+        when(ppUser.getUsername()).thenReturn("ppuser");
         when(userRepository.findByUsername("ppuser")).thenReturn(Optional.of(ppUser));
 
         handler.afterConnectionEstablished(session);
@@ -124,10 +131,13 @@ class ElevenLabsLiveTtsWebSocketHandlerTest {
     void rejectConnection_whenApiKeyNotConfigured() throws Exception {
         when(session.getUri()).thenReturn(URI.create("ws://localhost/ws/live-tts?token=valid&voiceId=abc123"));
         when(jwtService.extractUsername("valid")).thenReturn("ppuser");
+        when(jwtService.extractSessionVersion("valid")).thenReturn(1L);
 
         User ppUser = mock(User.class);
         when(ppUser.getPlanType()).thenReturn(PlanType.PRO_PLUS);
-        when(ppUser.getId()).thenReturn(3L);
+        when(ppUser.isActive()).thenReturn(true);
+        when(ppUser.getSessionVersion()).thenReturn(1L);
+        when(ppUser.getUsername()).thenReturn("ppuser");
         when(userRepository.findByUsername("ppuser")).thenReturn(Optional.of(ppUser));
 
         // apiKey is blank by default (not injected in test) → should close 1011
@@ -146,5 +156,96 @@ class ElevenLabsLiveTtsWebSocketHandlerTest {
 
         // Feature flag disabled → close 4003 with disabled reason
         verify(session).close(argThat(cs -> cs.getCode() == 4003 && "Voice Bridge feature is currently disabled".equals(cs.getReason())));
+    }
+
+    @Test
+    void rejectConnection_whenTokenSessionVersionRevoked() throws Exception {
+        when(session.getUri()).thenReturn(URI.create("ws://localhost/ws/live-tts?token=revoked&voiceId=abc123"));
+        when(jwtService.extractUsername("revoked")).thenReturn("ppuser");
+        lenient().when(jwtService.extractSessionVersion("revoked")).thenReturn(1L);
+
+        User ppUser = mock(User.class);
+        lenient().when(ppUser.getPlanType()).thenReturn(PlanType.PRO_PLUS);
+        lenient().when(ppUser.getId()).thenReturn(3L);
+        lenient().when(ppUser.isActive()).thenReturn(true);
+        lenient().when(ppUser.getSessionVersion()).thenReturn(2L);
+        lenient().when(userRepository.findByUsername("ppuser")).thenReturn(Optional.of(ppUser));
+
+        handler.afterConnectionEstablished(session);
+
+        verify(session).close(argThat(cs -> cs.getCode() == 4001));
+    }
+
+    @Test
+    void rejectConnection_whenUserDeactivated() throws Exception {
+        when(session.getUri()).thenReturn(URI.create("ws://localhost/ws/live-tts?token=valid&voiceId=abc123"));
+        when(jwtService.extractUsername("valid")).thenReturn("ppuser");
+        lenient().when(jwtService.extractSessionVersion("valid")).thenReturn(1L);
+
+        User inactiveUser = mock(User.class);
+        lenient().when(inactiveUser.getPlanType()).thenReturn(PlanType.PRO_PLUS);
+        lenient().when(inactiveUser.getId()).thenReturn(3L);
+        lenient().when(inactiveUser.isActive()).thenReturn(false);
+        lenient().when(inactiveUser.getSessionVersion()).thenReturn(1L);
+        lenient().when(userRepository.findByUsername("ppuser")).thenReturn(Optional.of(inactiveUser));
+
+        handler.afterConnectionEstablished(session);
+
+        verify(session).close(argThat(cs -> cs.getCode() == 4001 || cs.getCode() == 4003));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void handleTextMessage_billsCharactersAndRejectsWhenQuotaExhausted() throws Exception {
+        ObjectMapper realMapper = new ObjectMapper();
+        ElevenLabsLiveTtsWebSocketHandler liveHandler = new ElevenLabsLiveTtsWebSocketHandler(
+                jwtService, userRepository, realMapper, systemParameterService);
+
+        com.speakit.parameter.service.SystemParameterService paramSvc = mock(com.speakit.parameter.service.SystemParameterService.class);
+        when(paramSvc.getPlanFeatureParameter("MONTHLY_PRO_PLUS_CHARACTERS", "10000")).thenReturn("15");
+        com.speakit.billing.service.SubscriptionService subSvc = new com.speakit.billing.service.SubscriptionService(
+                paramSvc, mock(com.speakit.tts.repository.TtsHistoryRepository.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(liveHandler, "subscriptionService", subSvc);
+
+        WebSocketSession upstream = mock(WebSocketSession.class);
+        when(upstream.isOpen()).thenReturn(true);
+
+        Map<String, Object> attrs = new HashMap<>();
+        attrs.put("userId", 3L);
+        attrs.put("username", "ppuser");
+        attrs.put("voiceId", "abc123");
+        attrs.put("planType", PlanType.PRO_PLUS);
+        attrs.put("subscriptionStatus", com.speakit.billing.entity.SubscriptionStatus.ACTIVE);
+        when(session.getAttributes()).thenReturn(attrs);
+        when(session.isOpen()).thenReturn(true);
+
+        Map<String, WebSocketSession> upstreams = (Map<String, WebSocketSession>)
+                org.springframework.test.util.ReflectionTestUtils.getField(liveHandler, "upstreamSessions");
+        upstreams.put("test-session-live-tts", upstream);
+
+        com.speakit.user.repository.UsageLedgerProjection ledger1 = mock(com.speakit.user.repository.UsageLedgerProjection.class);
+        when(ledger1.getUsageMonth()).thenReturn(java.time.LocalDate.now().withDayOfMonth(1));
+        when(ledger1.getTtsChars()).thenReturn(0L);
+        when(ledger1.getSttChars()).thenReturn(0L);
+
+        com.speakit.user.repository.UsageLedgerProjection ledger2 = mock(com.speakit.user.repository.UsageLedgerProjection.class);
+        when(ledger2.getUsageMonth()).thenReturn(java.time.LocalDate.now().withDayOfMonth(1));
+        when(ledger2.getTtsChars()).thenReturn(11L);
+        when(ledger2.getSttChars()).thenReturn(0L);
+
+        when(userRepository.findUsageLedgerById(3L))
+                .thenReturn(Optional.of(ledger1))
+                .thenReturn(Optional.of(ledger2));
+
+        // 1. First frame ("Hello world" = 11 chars) fits in 15-char limit -> billed & forwarded
+        liveHandler.handleTextMessage(session, new TextMessage("{\"text\":\"Hello world\",\"try_trigger_generation\":true}"));
+        verify(userRepository).incrementTtsCharsUsed(eq(3L), eq(11L), any(java.time.LocalDate.class));
+        verify(upstream, times(1)).sendMessage(any(TextMessage.class));
+
+        // 2. Second frame ("Too much" = 8 chars; 11+8=19 > 15) -> rejected & NOT forwarded
+        liveHandler.handleTextMessage(session, new TextMessage("{\"text\":\"Too much\",\"try_trigger_generation\":true}"));
+        verify(upstream, never()).sendMessage(argThat(msg -> ((TextMessage) msg).getPayload().contains("Too much")));
+        verify(userRepository, times(1)).incrementTtsCharsUsed(any(), anyLong(), any());
+        verify(session).close(argThat(cs -> cs.getCode() == 4003));
     }
 }
