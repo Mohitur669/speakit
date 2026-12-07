@@ -15,6 +15,7 @@ import org.springframework.web.client.RestTemplate;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.time.Duration;
 import java.util.*;
 
 /**
@@ -30,7 +31,7 @@ public class SarvamService {
     private String apiKey;
 
     private final String API_URL = "https://api.sarvam.ai/text-to-speech";
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate = ElevenLabsService.createTimeoutRestTemplate(Duration.ofSeconds(10), Duration.ofSeconds(30));
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private static final Map<String, String> SPEAKER_ALIASES = Map.ofEntries(
