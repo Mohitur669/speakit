@@ -432,6 +432,7 @@ public class AuthService {
         otpVerificationRepository.save(verification);
 
         boolean hasChanges = false;
+        String previousUsername = null;
 
         if (request.getFullName() != null) {
             String sanitizedFullName = Sanitizer.sanitize(request.getFullName()).trim();
@@ -444,7 +445,9 @@ public class AuthService {
             if (userRepository.findByUsername(sanitizedUsername).isPresent()) {
                 throw new RuntimeException("Username already taken");
             }
+            previousUsername = user.getUsername();
             user.setUsername(sanitizedUsername);
+            bumpSessionVersion(user);
             hasChanges = true;
         }
 
@@ -469,6 +472,9 @@ public class AuthService {
 
         if (hasChanges) {
             user = userRepository.save(user);
+            if (previousUsername != null) {
+                evictAndNotifyUsernameChange(previousUsername, user.getUsername());
+            }
         }
 
         return authenticate(user, user.getSessionVersion());
@@ -504,12 +510,30 @@ public class AuthService {
             if (userRepository.findByUsername(newUsername).isPresent()) {
                 throw new RuntimeException("Username already taken");
             }
+            String previousUsername = user.getUsername();
             user.setUsername(newUsername);
+            bumpSessionVersion(user);
             user = userRepository.save(user);
+            evictAndNotifyUsernameChange(previousUsername, newUsername);
             log.info("Username updated from {} to {}", currentUsername, newUsername);
         }
 
         return authenticate(user, user.getSessionVersion());
+    }
+
+    private void bumpSessionVersion(User user) {
+        long currentVersion = user.getSessionVersion() != null ? user.getSessionVersion() : 0L;
+        user.setSessionVersion(currentVersion + 1);
+    }
+
+    private void evictAndNotifyUsernameChange(String previousUsername, String newUsername) {
+        if (userSessionCacheService != null) {
+            userSessionCacheService.evictSession(previousUsername);
+            userSessionCacheService.evictSession(newUsername);
+        }
+        if (webSocketConfig != null && previousUsername != null) {
+            webSocketConfig.notifyLogout(previousUsername);
+        }
     }
 
     @Transactional
