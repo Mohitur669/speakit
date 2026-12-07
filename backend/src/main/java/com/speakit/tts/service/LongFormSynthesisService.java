@@ -210,11 +210,6 @@ public class LongFormSynthesisService {
                             .build();
                     ttsHistoryRepository.save(history);
                 });
-
-                // Atomically increment user's monthly TTS character usage ledger
-                if (fullText != null && !fullText.isBlank()) {
-                    userRepository.incrementTtsCharsUsed(userId, fullText.length(), java.time.LocalDate.now().withDayOfMonth(1));
-                }
             }
 
             log.info("Completed long-form synthesis job: id={}, audioUrl={}", jobId, storedAudio.url());

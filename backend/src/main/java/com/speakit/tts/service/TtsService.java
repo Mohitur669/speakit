@@ -45,11 +45,16 @@ public class TtsService {
 
     @Transactional
     public void recordHistory(Long userId, String voiceId, String voiceName, String voiceType, String format, int charCount, String text) {
-        recordHistory(userId, voiceId, voiceName, voiceType, format, charCount, text, null, null);
+        recordHistory(userId, voiceId, voiceName, voiceType, format, charCount, text, null, null, true);
     }
 
     @Transactional
     public @Nullable TtsHistory recordHistory(Long userId, String voiceId, String voiceName, String voiceType, String format, int charCount, String text, String audioUrl, String storageKey) {
+        return recordHistory(userId, voiceId, voiceName, voiceType, format, charCount, text, audioUrl, storageKey, true);
+    }
+
+    @Transactional
+    public @Nullable TtsHistory recordHistory(Long userId, String voiceId, String voiceName, String voiceType, String format, int charCount, String text, String audioUrl, String storageKey, boolean incrementLedger) {
         try {
             if (userId != null) {
                 String snippet = (text != null && text.length() > 100) ? text.substring(0, 100) : (text != null ? text : "");
@@ -67,10 +72,8 @@ public class TtsService {
                         .build();
                 TtsHistory saved = ttsHistoryRepository.save(history);
 
-                // Atomically increment the usage ledger — this is the source-of-truth
-                // for billing. History rows are display-only; deleting them must never
-                // affect the reported character count.
-                if (charCount > 0) {
+                // Atomically increment the usage ledger when not already reserved at pre-flight
+                if (incrementLedger && charCount > 0) {
                     userRepository.incrementTtsCharsUsed(userId, charCount, LocalDate.now().withDayOfMonth(1));
                 }
 
@@ -94,10 +97,37 @@ public class TtsService {
         subscriptionService.validateSynthesisLimit(userId, planType, status, expiry);
 
         if (userId != null) {
-            LocalDateTime monthStart = LocalDate.now().withDayOfMonth(1).atStartOfDay();
-            long usedChars = sumCharactersUsed(userId, monthStart);
             int requestedChars = (request != null && request.getText() != null) ? request.getText().trim().length() : 0;
+            consumeMonthlyQuota(userId, requestedChars, planType, status, expiry);
+        }
+    }
+
+    /**
+     * Atomically reserves monthly TTS character quota in PostgreSQL before calling paid providers.
+     */
+    public void consumeMonthlyQuota(Long userId, int requestedChars, PlanType planType, SubscriptionStatus status, LocalDateTime expiry) {
+        if (userId == null) {
+            return;
+        }
+        LocalDate currentMonth = LocalDate.now().withDayOfMonth(1);
+        LocalDateTime monthStart = currentMonth.atStartOfDay();
+        if (requestedChars <= 0) {
+            long usedChars = sumCharactersUsed(userId, monthStart);
+            subscriptionService.validateMonthlyCharacterQuota(usedChars, 0, planType, status, expiry);
+            return;
+        }
+
+        PlanType effectivePlan = subscriptionService.getEffectivePlan(planType, status, expiry);
+        int monthlyLimit = subscriptionService.getMonthlyCharacterLimit(effectivePlan);
+        int updated = userRepository.tryConsumeTtsChars(userId, requestedChars, monthlyLimit, currentMonth);
+        if (updated == 0) {
+            long usedChars = sumCharactersUsed(userId, monthStart);
             subscriptionService.validateMonthlyCharacterQuota(usedChars, requestedChars, planType, status, expiry);
+            if (userRepository.findUsageLedgerById(userId).isPresent()) {
+                long remaining = Math.max(0L, monthlyLimit - usedChars);
+                throw new IllegalStateException("Monthly character limit of " + monthlyLimit
+                        + " characters exceeded (" + usedChars + " used, " + remaining + " remaining). Please upgrade your plan.");
+            }
         }
     }
 

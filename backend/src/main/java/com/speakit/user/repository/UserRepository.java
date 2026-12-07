@@ -76,6 +76,30 @@ public interface UserRepository extends JpaRepository<User, Long> {
                               @Param("chars") long chars,
                               @Param("currentMonth") java.time.LocalDate currentMonth);
 
+    @Modifying
+    @Transactional
+    @Query("""
+        UPDATE User u SET
+            u.monthlyTtsCharsUsed = CASE
+                WHEN u.usageMonth IS NULL OR u.usageMonth < :currentMonth THEN :chars
+                ELSE u.monthlyTtsCharsUsed + :chars
+            END,
+            u.monthlySttCharsUsed = CASE
+                WHEN u.usageMonth IS NULL OR u.usageMonth < :currentMonth THEN 0
+                ELSE u.monthlySttCharsUsed
+            END,
+            u.usageMonth = :currentMonth
+        WHERE u.id = :userId
+          AND (
+                :limit <= 0
+                OR (CASE WHEN u.usageMonth IS NULL OR u.usageMonth < :currentMonth THEN 0L ELSE (u.monthlyTtsCharsUsed + u.monthlySttCharsUsed) END) + :chars <= :limit
+          )
+        """)
+    int tryConsumeTtsChars(@Param("userId") Long userId,
+                           @Param("chars") long chars,
+                           @Param("limit") long limit,
+                           @Param("currentMonth") java.time.LocalDate currentMonth);
+
     /**
      * Atomically increments the STT character accumulator for the current billing
      * month. Resets both counters to 0 and advances usageMonth when a new
@@ -100,8 +124,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
                               @Param("chars") long chars,
                               @Param("currentMonth") java.time.LocalDate currentMonth);
 
-    /**
-     * Reads the current ledger values as a lightweight projection — avoids
+    /** Reads the current ledger values as a lightweight projection — avoids
      * loading the full User entity for usage checks.
      */
     @Query("SELECT u.monthlyTtsCharsUsed AS ttsChars, u.monthlySttCharsUsed AS sttChars, u.usageMonth AS usageMonth FROM User u WHERE u.id = :userId")

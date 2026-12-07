@@ -38,6 +38,8 @@ import java.security.Principal;
 @Slf4j
 public class TtsController {
 
+    private static final int AUDIO_TOOL_CHAR_COST = 500;
+
     private final PollyService pollyService;
     private final ElevenLabsService elevenLabsService;
     private final SarvamService sarvamService;
@@ -186,7 +188,7 @@ public class TtsController {
                 log.warn("Failed to store audio in R2/storage for user {}: {}", userId, e.getMessage());
             }
 
-            ttsService.recordHistory(userId, sanitizedVoiceId, request.getVoiceName(), effectiveVoiceType, sanitizedOutputFormat, sanitizedText.length(), sanitizedText, audioUrl, storageKey);
+            ttsService.recordHistory(userId, sanitizedVoiceId, request.getVoiceName(), effectiveVoiceType, sanitizedOutputFormat, sanitizedText.length(), sanitizedText, audioUrl, storageKey, false);
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(getMediaType(sanitizedOutputFormat));
@@ -262,7 +264,7 @@ public class TtsController {
             // Use centralized logic to determine engine for accurate history/cost tracking
             String effectiveVoiceType = engine.toString();
 
-            ttsService.recordHistory(userId, sanitizedVoiceId, request.getVoiceName(), effectiveVoiceType, sanitizedOutputFormat, sanitizedText.length(), sanitizedText);
+            ttsService.recordHistory(userId, sanitizedVoiceId, request.getVoiceName(), effectiveVoiceType, sanitizedOutputFormat, sanitizedText.length(), sanitizedText, null, null, false);
 
             return ResponseEntity.ok()
                     .contentType(getMediaType(sanitizedOutputFormat))
@@ -368,7 +370,7 @@ public class TtsController {
         }
 
         try {
-            enforceMonthlyQuota(userId, planType, status, expiry, 0);
+            enforceMonthlyQuota(userId, planType, status, expiry, AUDIO_TOOL_CHAR_COST);
             byte[] cleanBytes = elevenLabsService.isolateAudio(file.getBytes(), file.getOriginalFilename());
             var stored = audioStorageService.storeAudio(userId, cleanBytes, "mp3");
             return ResponseEntity.ok(Map.of(
@@ -408,7 +410,7 @@ public class TtsController {
         }
 
         try {
-            enforceMonthlyQuota(userId, planType, status, expiry, 0);
+            enforceMonthlyQuota(userId, planType, status, expiry, AUDIO_TOOL_CHAR_COST);
             byte[] revoicedBytes = elevenLabsService.speechToSpeech(file.getBytes(), file.getOriginalFilename(), voiceId);
             var stored = audioStorageService.storeAudio(userId, revoicedBytes, "mp3");
             return ResponseEntity.ok(Map.of(
@@ -454,7 +456,8 @@ public class TtsController {
         }
 
         try {
-            enforceMonthlyQuota(userId, planType, status, expiry, 0);
+            int billableChars = Math.max(AUDIO_TOOL_CHAR_COST, prompt.trim().length());
+            enforceMonthlyQuota(userId, planType, status, expiry, billableChars);
             byte[] sfxBytes = elevenLabsService.generateSoundEffect(prompt, duration);
             var stored = audioStorageService.storeAudio(userId, sfxBytes, "mp3");
             return ResponseEntity.ok(Map.of(
@@ -647,12 +650,7 @@ public class TtsController {
     }
 
     private void enforceMonthlyQuota(Long userId, PlanType planType, SubscriptionStatus status, LocalDateTime expiry, int requestedChars) {
-        if (userId == null) {
-            return;
-        }
-        LocalDateTime monthStart = java.time.LocalDate.now().withDayOfMonth(1).atStartOfDay();
-        long usedChars = ttsService.sumCharactersUsed(userId, monthStart);
-        subscriptionService.validateMonthlyCharacterQuota(usedChars, requestedChars, planType, status, expiry);
+        ttsService.consumeMonthlyQuota(userId, requestedChars, planType, status, expiry);
     }
 
     @GetMapping("/jobs/{jobId}")
