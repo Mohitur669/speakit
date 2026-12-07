@@ -289,6 +289,32 @@ public struct SpeakITLogicTests {
         assert(APIEndpoint.analyzePdfDocument.path == "/api/tts/documents/analyze", "analyzePdfDocument path matches /api/tts/documents/analyze")
         assert(APIEndpoint.submitTtsJob.path == "/api/tts/jobs", "submitTtsJob path matches /api/tts/jobs")
         assert(APIEndpoint.getTtsJobStatus(jobId: "abc").path == "/api/tts/jobs/abc", "getTtsJobStatus path matches /api/tts/jobs/abc")
+
+        // MARK: - 10. StoreKit Transaction Listener Sync Ordering Tests
+        print("▶️ Testing StoreKit Transaction Listener Sync Before Finish...")
+        var callOrder: [String] = []
+        let syncedOk = await StoreKitService.processVerifiedTransaction(
+            syncBackend: {
+                callOrder.append("sync")
+            },
+            finishTransaction: {
+                callOrder.append("finish")
+            }
+        )
+        assert(syncedOk, "StoreKit processVerifiedTransaction returns true when backend sync succeeds")
+        assert(callOrder == ["sync", "finish"], "StoreKit syncs backend BEFORE calling transaction.finish()")
+
+        var finishCalledOnError = false
+        let syncedFailed = await StoreKitService.processVerifiedTransaction(
+            syncBackend: {
+                throw URLError(.notConnectedToInternet)
+            },
+            finishTransaction: {
+                finishCalledOnError = true
+            }
+        )
+        assert(!syncedFailed, "StoreKit processVerifiedTransaction returns false when backend sync throws")
+        assert(!finishCalledOnError, "StoreKit leaves transaction unfinished when backend sync fails so StoreKit retries")
         
         print("\n==========================================")
         print("🏁 [TEST SUITE SUMMARY]: \(passedCount) Passed, \(failedCount) Failed")
