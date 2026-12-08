@@ -184,7 +184,7 @@ public class AuthService {
         }
 
         log.info("User {} logged in successfully", user.getUsername());
-        return userDelegate().buildAuthResponse(user, user.getSessionVersion());
+        return userService.buildAuthResponse(user, user.getSessionVersion());
     }
 
     public void logout(String username) {
@@ -279,7 +279,7 @@ public class AuthService {
             newUser = userRepository.save(newUser);
 
             log.info("User {} verified and promoted from staging to users table", newUser.getUsername());
-            return userDelegate().buildAuthResponse(newUser, newUser.getSessionVersion());
+            return userService.buildAuthResponse(newUser, newUser.getSessionVersion());
         }
 
         OtpVerification verification = otpVerificationRepository
@@ -314,7 +314,7 @@ public class AuthService {
         user = userRepository.save(user);
 
         log.info("User {} successfully verified email.", user.getUsername());
-        return userDelegate().buildAuthResponse(user, user.getSessionVersion());
+        return userService.buildAuthResponse(user, user.getSessionVersion());
     }
 
     @Transactional
