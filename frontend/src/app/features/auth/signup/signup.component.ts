@@ -2,14 +2,12 @@ import { Component, inject, signal, OnInit, OnDestroy, HostListener } from '@ang
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
-import { Subject } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { NavbarComponent } from '../../../shared/components/navbar/navbar.component';
 import { Country } from '../../../shared/models/country.model';
 import {
   OnlyNumbersDirective,
-  buildFormFields,
-  mapValidationErrors,
+  createAvailabilityState,
   handleUsernameInput,
   handleEmailInput,
   handlePhoneInput,
@@ -64,9 +62,9 @@ import { CountrySelectorComponent } from '../../../shared/components/country-sel
                     required
                     placeholder="johndoe"
                     class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors lowercase"
-                    [ngClass]="{ 'border-red-500': usernameTaken() }"
+                    [ngClass]="{ 'border-red-500': availability.usernameTaken() }"
                   />
-                  @if (usernameTaken()) {
+                  @if (availability.usernameTaken()) {
                     <p class="text-xs text-red-600 dark:text-red-400 mt-1">Username is already taken</p>
                   }
                 </div>
@@ -87,9 +85,9 @@ import { CountrySelectorComponent } from '../../../shared/components/country-sel
                     required
                     placeholder="you@example.com"
                     class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors lowercase"
-                    [ngClass]="{ 'border-red-500': emailTaken() }"
+                    [ngClass]="{ 'border-red-500': availability.emailTaken() }"
                   />
-                  @if (emailTaken()) {
+                  @if (availability.emailTaken()) {
                     <p class="text-xs text-red-600 dark:text-red-400 mt-1">Email is already taken</p>
                   }
                 </div>
@@ -108,7 +106,7 @@ import { CountrySelectorComponent } from '../../../shared/components/country-sel
                   <div class="flex items-stretch gap-2">
                     <app-country-selector
                       [(selectedCountry)]="selectedCountry"
-                      [phoneSubject]="phoneSubject"
+                      [phoneSubject]="availability.phoneSubject"
                       [phoneNumber]="phoneNumber"
                     >
                     </app-country-selector>
@@ -125,10 +123,10 @@ import { CountrySelectorComponent } from '../../../shared/components/country-sel
                       pattern="[0-9]*"
                       placeholder="9876543210"
                       class="flex-1 min-w-0 min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white text-sm placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
-                      [ngClass]="{ 'border-red-500': phoneTaken() }"
+                      [ngClass]="{ 'border-red-500': availability.phoneTaken() }"
                     />
                   </div>
-                  @if (phoneTaken()) {
+                  @if (availability.phoneTaken()) {
                     <p class="text-xs text-red-600 dark:text-red-400 mt-1">Phone number is already taken</p>
                   }
                 </div>
@@ -173,9 +171,9 @@ import { CountrySelectorComponent } from '../../../shared/components/country-sel
                   loading() ||
                   !username ||
                   !email ||
-                  usernameTaken() ||
-                  emailTaken() ||
-                  (phoneNumber && phoneTaken()) ||
+                  availability.usernameTaken() ||
+                  availability.emailTaken() ||
+                  (phoneNumber && availability.phoneTaken()) ||
                   !acceptedTerms
                 "
                 class="w-full mt-6 min-h-[44px] py-3 px-6 rounded-xl font-semibold text-white bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm active:scale-[0.98] flex items-center justify-center gap-2"
@@ -209,18 +207,9 @@ export class SignupComponent implements OnInit, OnDestroy {
   loading = signal(false);
   error = signal('');
 
-  usernameTaken = signal(false);
-  emailTaken = signal(false);
-  phoneTaken = signal(false);
-
-  private destroy$ = new Subject<void>();
-  usernameSubject = new Subject<string>();
-  emailSubject = new Subject<string>();
-  phoneSubject = new Subject<string>();
-
-  private formSetup = buildFormFields();
-  selectedCountry: Country = this.formSetup.defaultCountry;
-  countries = this.formSetup.countries;
+  protected readonly availability = createAvailabilityState();
+  selectedCountry: Country = this.availability.defaultCountry;
+  countries = this.availability.countries;
 
   private authService = inject(AuthService);
   private router = inject(Router);
@@ -255,38 +244,27 @@ export class SignupComponent implements OnInit, OnDestroy {
     this.pendingPlan = this.route.snapshot.queryParams['plan'] || '';
     this.pendingRedirect = this.route.snapshot.queryParams['redirect'] || '';
 
-    mapValidationErrors({
-      usernameSubject: this.usernameSubject,
-      emailSubject: this.emailSubject,
-      phoneSubject: this.phoneSubject,
-      usernameTaken: this.usernameTaken,
-      emailTaken: this.emailTaken,
-      phoneTaken: this.phoneTaken,
-      destroy$: this.destroy$,
-      authService: this.authService,
-      selectedCountryCode: () => this.selectedCountry.code,
-    });
+    this.availability.connect(this.authService, () => this.selectedCountry.code);
   }
 
   ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
+    this.availability.destroy();
   }
 
   onUsernameInput() {
-    this.username = handleUsernameInput(this.username, this.usernameSubject);
+    this.username = handleUsernameInput(this.username, this.availability.usernameSubject);
   }
 
   onEmailInput() {
-    this.email = handleEmailInput(this.email, this.emailSubject);
+    this.email = handleEmailInput(this.email, this.availability.emailSubject);
   }
 
   onPhoneInput() {
-    this.phoneNumber = handlePhoneInput(this.phoneNumber, this.phoneSubject);
+    this.phoneNumber = handlePhoneInput(this.phoneNumber, this.availability.phoneSubject);
   }
 
   onSubmit(): void {
-    if (this.usernameTaken() || this.emailTaken() || (this.phoneNumber && this.phoneTaken())) return;
+    if (this.availability.usernameTaken() || this.availability.emailTaken() || (this.phoneNumber && this.availability.phoneTaken())) return;
     // if (!this.username || !this.email || !this.phoneNumber) return;
     if (!this.username || !this.email) return;
 

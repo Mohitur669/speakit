@@ -1,5 +1,5 @@
 import { Subject, debounceTime, takeUntil } from 'rxjs';
-import { WritableSignal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { Country } from '../models/country.model';
 
 export const COUNTRIES = [
@@ -44,7 +44,7 @@ export const resetFormFields = getPasswordRequirements;
 /**
  * Encapsulates the availability check subscription logic.
  */
-export function mapValidationErrors(
+function mapValidationErrors(
   config: {
     usernameSubject: Subject<string>,
     emailSubject: Subject<string>,
@@ -89,10 +89,66 @@ export function mapValidationErrors(
 /**
  * Shared form field initialization metadata.
  */
-export function buildFormFields() {
+function buildFormFields() {
   return {
     countries: COUNTRIES,
     defaultCountry: COUNTRIES[0]
+  };
+}
+
+interface AvailabilityCurrentValues {
+  username?: string | null;
+  email?: string | null;
+  phone?: string | null;
+}
+
+/**
+ * Creates shared reactive state and debounced availability bindings for username, email, and phone inputs.
+ */
+export function createAvailabilityState() {
+  const usernameTaken = signal(false);
+  const emailTaken = signal(false);
+  const phoneTaken = signal(false);
+  const destroy$ = new Subject<void>();
+  const usernameSubject = new Subject<string>();
+  const emailSubject = new Subject<string>();
+  const phoneSubject = new Subject<string>();
+  const { countries, defaultCountry } = buildFormFields();
+
+  return {
+    usernameTaken,
+    emailTaken,
+    phoneTaken,
+    destroy$,
+    usernameSubject,
+    emailSubject,
+    phoneSubject,
+    countries,
+    defaultCountry,
+    connect(
+      authService: any,
+      selectedCountryCode: () => string,
+      current?: AvailabilityCurrentValues
+    ) {
+      mapValidationErrors({
+        usernameSubject,
+        emailSubject,
+        phoneSubject,
+        usernameTaken,
+        emailTaken,
+        phoneTaken,
+        destroy$,
+        authService,
+        selectedCountryCode,
+        currentUsername: current?.username,
+        currentEmail: current?.email,
+        currentPhone: current?.phone,
+      });
+    },
+    destroy() {
+      destroy$.next();
+      destroy$.complete();
+    },
   };
 }
 
