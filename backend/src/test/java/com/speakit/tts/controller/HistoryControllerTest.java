@@ -214,7 +214,6 @@ class HistoryControllerTest {
                 .outputFormat("mp3")
                 .build();
         when(ttsHistoryRepository.findByIdAndUserId(15L, userId)).thenReturn(Optional.of(history));
-        when(audioStorageService.buildPublicUrl("translate-audio/u_42_tts.mp3")).thenReturn(null);
         when(audioStorageService.getAudioInputStream("translate-audio/u_42_tts.mp3", "/uploads/translate-audio/u_42_tts.mp3"))
                 .thenReturn(new ByteArrayInputStream("TTS_BYTES".getBytes()));
 
@@ -235,7 +234,6 @@ class HistoryControllerTest {
                 .build();
         when(ttsHistoryRepository.findByIdAndUserId(99L, userId)).thenReturn(Optional.empty());
         when(speechToTextRequestRepository.findByIdAndUserId(99L, userId)).thenReturn(Optional.of(sttRecord));
-        when(audioStorageService.buildPublicUrl("transcribe-audio/u_42_memo.wav")).thenReturn(null);
         when(audioStorageService.getAudioInputStream("transcribe-audio/u_42_memo.wav", "/uploads/transcribe-audio/u_42_memo.wav"))
                 .thenReturn(new ByteArrayInputStream("STT_WAV_BYTES".getBytes()));
 
@@ -253,5 +251,29 @@ class HistoryControllerTest {
 
         ResponseEntity<?> nonOwnerResp = historyController.getHistoryAudio(otherRequest, 99L);
         assertEquals(HttpStatus.NOT_FOUND, nonOwnerResp.getStatusCode());
+    }
+
+    @Test
+    void testGetHistoryAudio_streamsAuthenticatedBytesEvenWhenPublicUrlExists_neverRedirects() throws Exception {
+        TtsHistory history = TtsHistory.builder()
+                .id(16L)
+                .storageKey("translate-audio/u_42_private.mp3")
+                .audioUrl("https://pub-r2.example.com/translate-audio/u_42_private.mp3")
+                .outputFormat("mp3")
+                .build();
+        when(ttsHistoryRepository.findByIdAndUserId(16L, userId)).thenReturn(Optional.of(history));
+        lenient().when(audioStorageService.buildPublicUrl("translate-audio/u_42_private.mp3"))
+                .thenReturn("https://pub-r2.example.com/translate-audio/u_42_private.mp3");
+        when(audioStorageService.getAudioInputStream("translate-audio/u_42_private.mp3",
+                "https://pub-r2.example.com/translate-audio/u_42_private.mp3"))
+                .thenReturn(new ByteArrayInputStream("PRIVATE_BYTES".getBytes()));
+
+        ResponseEntity<?> response = historyController.getHistoryAudio(httpRequest, 16L);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNull(response.getHeaders().getLocation(), "Must not redirect to unsigned CDN URL");
+        assertEquals("private, max-age=31536000, immutable",
+                response.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL));
+        assertArrayEquals("PRIVATE_BYTES".getBytes(), ((Resource) response.getBody()).getContentAsByteArray());
     }
 }

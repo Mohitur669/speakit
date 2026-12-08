@@ -146,7 +146,6 @@ class UploadsSecurityTest {
                 .outputFormat("mp3")
                 .build();
         when(ttsHistoryRepository.findByIdAndUserId(10L, 42L)).thenReturn(Optional.of(history));
-        when(audioStorageService.buildPublicUrl("translate-audio/u_42_sample.mp3")).thenReturn(null);
         when(audioStorageService.getAudioInputStream("translate-audio/u_42_sample.mp3", "/uploads/translate-audio/u_42_sample.mp3"))
                 .thenReturn(new ByteArrayInputStream("OWNER_AUDIO_BYTES".getBytes()));
 

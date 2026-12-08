@@ -25,7 +25,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.InputStream;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -211,7 +210,7 @@ public class HistoryController {
     }
 
     /**
-     * Streams or redirects to the audio file for a given history item.
+     * Streams the audio file for a given history item.
      * Enforces ownership authorization before streaming.
      */
     @GetMapping("/{id}/audio")
@@ -245,21 +244,7 @@ public class HistoryController {
             outputFormat = inferAudioFormat(storageKey, audioUrl, stt.getOriginalFilename());
         }
 
-        // 1. If storageKey exists, always build and redirect to latest canonical Cloudflare R2 CDN URL
-        if (storageKey != null) {
-            String cdnUrl = audioStorageService.buildPublicUrl(storageKey);
-            if (cdnUrl != null && cdnUrl.startsWith("http")) {
-                return ResponseEntity.status(HttpStatus.FOUND)
-                        .location(URI.create(cdnUrl))
-                        .build();
-            }
-        } else if (audioUrl != null && audioUrl.startsWith("http") && !audioUrl.contains("speakit.com")) {
-            return ResponseEntity.status(HttpStatus.FOUND)
-                    .location(URI.create(audioUrl))
-                    .build();
-        }
-
-        // 2. Stream audio from storage (R2 or local fallback disk)
+        // Stream private audio directly after ownership authorization (never redirect to unauthenticated CDN URLs)
         try {
             InputStream audioStream = audioStorageService.getAudioInputStream(storageKey, audioUrl);
             if (audioStream == null && ttsHistory != null) {
