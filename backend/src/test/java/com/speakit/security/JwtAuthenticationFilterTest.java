@@ -195,4 +195,26 @@ class JwtAuthenticationFilterTest {
         verify(filterChain, never()).doFilter(request, response);
         assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
+
+    @Test
+    @DisplayName("Authenticates request using HttpOnly speakit_auth cookie when Authorization header is absent")
+    void testCookieAuthenticationWithoutAuthorizationHeader() throws Exception {
+        when(request.getServletPath()).thenReturn("/api/tts/voices");
+        when(request.getHeader("Authorization")).thenReturn(null);
+        when(request.getCookies()).thenReturn(new jakarta.servlet.http.Cookie[]{
+                new jakarta.servlet.http.Cookie("speakit_auth", "cookie.jwt.token")
+        });
+        when(jwtService.extractUsername("cookie.jwt.token")).thenReturn("mohitur");
+        when(jwtService.extractSessionVersion("cookie.jwt.token")).thenReturn(2L);
+        when(jwtService.isTokenValid(eq("cookie.jwt.token"), any())).thenReturn(true);
+
+        UserSessionProjection proj = createMockProjection(1L, 2L);
+        when(userSessionCacheService.getUserSession("mohitur")).thenReturn(Optional.of(proj));
+
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(filterChain).doFilter(request, response);
+        assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+        assertEquals("mohitur", SecurityContextHolder.getContext().getAuthentication().getName());
+    }
 }

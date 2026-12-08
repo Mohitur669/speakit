@@ -32,8 +32,7 @@ export class AuthService implements OnDestroy {
   // Sensitive PII (phone number) is held strictly in-memory to prevent clear-text storage risks
   currentUserPhone = signal<string | null>(null);
   currentUserPendingEmail = signal<string | null>(localStorage.getItem('pendingEmail'));
-  token = signal<string | null>(localStorage.getItem('token'));
-  
+
   // Robust plan type tracking using internal signals + computed expiry-aware fallback
   private planTypeSignal = signal<string | null>(localStorage.getItem('planType'));
   private subscriptionStatusSignal = signal<string | null>(localStorage.getItem('subscriptionStatus'));
@@ -61,7 +60,8 @@ export class AuthService implements OnDestroy {
   private router = inject(Router);
 
   constructor(private http: HttpClient) {
-    // Purge legacy clear-text and temporary storage keys
+    // Purge legacy clear-text and JWT storage keys from localStorage
+    localStorage.removeItem('token');
     localStorage.removeItem('phoneNumber');
     localStorage.removeItem('user_phone_enc');
 
@@ -87,12 +87,11 @@ export class AuthService implements OnDestroy {
       this.ws.close();
       this.ws = undefined;
     }
-    const token = this.token();
-    if (!token) return;
+    if (!this.isLoggedIn()) return;
 
     this.http.post<{ ticket: string }>(`${this.apiUrl}/ws-ticket`, {}).subscribe({
       next: (res) => {
-        if (!res?.ticket || !this.token()) return;
+        if (!res?.ticket || !this.isLoggedIn()) return;
         let wsUrl = environment.apiUrl.startsWith('http')
           ? environment.apiUrl.replace(/^http/, 'ws')
           : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}${environment.apiUrl}`;
@@ -217,7 +216,6 @@ export class AuthService implements OnDestroy {
 
     // 2. Clear Application State
     this.ttsService.clearCache();
-    this.token.set(null);
     this.currentUser.set(null);
     this.currentUserEmail.set(null);
     this.currentUserPhone.set(null);
@@ -249,7 +247,8 @@ export class AuthService implements OnDestroy {
     */
 
     this.ttsService.clearCache();
-    localStorage.setItem('token', res.token);
+    // Auth JWT is delivered strictly via HttpOnly cookie; store only non-secret display metadata.
+    localStorage.removeItem('token');
     localStorage.setItem('username', res.username);
     localStorage.setItem('email', res.email || '');
     const serializedExpiry = this.serializePlanExpiry(res.planExpiry);
@@ -265,7 +264,6 @@ export class AuthService implements OnDestroy {
     localStorage.setItem('sessionDurationMs', String(res.sessionDurationMs));
     localStorage.setItem('idleTimeoutMs', String(res.idleTimeoutMs));
 
-    this.token.set(res.token);
     this.currentUser.set(res.username);
     this.currentUserEmail.set(res.email || '');
     this.currentUserPhone.set(res.phoneNumber || '');
@@ -325,7 +323,7 @@ export class AuthService implements OnDestroy {
     this.timeoutId = setTimeout(() => this.logout('Session timeout'), duration);
   }
 
-  isLoggedIn(): boolean { return !!this.token(); }
+  isLoggedIn(): boolean { return !!this.currentUser(); }
 
   updateProfile(data: any): Observable<AuthResponse> {
     return this.http.put<AuthResponse>(`${environment.apiUrl}/api/v1/users/profile`, data).pipe(

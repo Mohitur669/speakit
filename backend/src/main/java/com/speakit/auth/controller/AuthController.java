@@ -5,9 +5,12 @@ import com.speakit.auth.dto.ResendOtpRequest;
 import com.speakit.auth.dto.ForgotPasswordRequest;
 import com.speakit.auth.dto.AuthResponse;
 import com.speakit.auth.dto.AuthRequest;
+import com.speakit.security.JwtAuthenticationFilter;
 import com.speakit.shared.aspect.RateLimitAction;
 import com.speakit.shared.aspect.RateLimited;
 import com.speakit.auth.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -50,14 +53,14 @@ public class AuthController {
      */
     @RateLimited(action = RateLimitAction.AUTH)
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@RequestBody AuthRequest request) {
-        return ResponseEntity.ok(authService.login(request));
+    public ResponseEntity<AuthResponse> login(@RequestBody AuthRequest request, HttpServletRequest httpRequest) {
+        return JwtAuthenticationFilter.okWithAuthCookie(authService.login(request), httpRequest);
     }
 
     @RateLimited(action = RateLimitAction.OTP_VERIFY)
     @PostMapping("/verify-email")
-    public ResponseEntity<AuthResponse> verifyEmail(@RequestBody VerifyEmailRequest request) {
-        return ResponseEntity.ok(authService.verifyEmail(request));
+    public ResponseEntity<AuthResponse> verifyEmail(@RequestBody VerifyEmailRequest request, HttpServletRequest httpRequest) {
+        return JwtAuthenticationFilter.okWithAuthCookie(authService.verifyEmail(request), httpRequest);
     }
 
     @RateLimited(action = RateLimitAction.OTP_RESEND)
@@ -104,11 +107,14 @@ public class AuthController {
      * Invalidates the current user's session globally by incrementing their session_version.
      */
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout() {
+    public ResponseEntity<Void> logout(HttpServletRequest httpRequest) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         String username = (auth != null) ? auth.getName() : "";
         authService.logout(username);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE,
+                        JwtAuthenticationFilter.buildAuthCookie("", 0L, httpRequest).toString())
+                .build();
     }
 
     /**

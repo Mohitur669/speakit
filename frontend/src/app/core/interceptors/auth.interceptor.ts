@@ -1,24 +1,20 @@
 /**
- * HTTP interceptor injecting JWT Bearer token into
- * outgoing API requests for authenticated endpoints.
+ * HTTP interceptor ensuring credentials (HttpOnly auth cookies) are attached to
+ * API requests and handling 401 session eviction centrally.
  */
 import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { AuthService } from '../auth/auth.service';
 import { LoggerService } from '../services/logger.service';
+import { environment } from '../../../environments/environment';
 import { catchError, throwError } from 'rxjs';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const logger = inject(LoggerService);
-  const token = authService.token();
 
-  let authReq = req;
-  if (token) {
-    authReq = req.clone({
-      setHeaders: { Authorization: `Bearer ${token}` }
-    });
-  }
+  const isApiRequest = req.url.startsWith(environment.apiUrl) || req.url.startsWith('/api/');
+  const authReq = isApiRequest ? req.clone({ withCredentials: true }) : req;
 
   return next(authReq).pipe(
     catchError((error: HttpErrorResponse) => {

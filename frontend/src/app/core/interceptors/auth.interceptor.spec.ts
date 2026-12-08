@@ -26,9 +26,8 @@ describe('authInterceptor', () => {
     httpMock = TestBed.inject(HttpTestingController);
     authService = TestBed.inject(AuthService);
 
-    localStorage.setItem('token', 'expired-token-123');
     localStorage.setItem('username', 'alice');
-    authService.token.set('expired-token-123');
+    authService.currentUser.set('alice');
   });
 
   afterEach(() => {
@@ -36,7 +35,7 @@ describe('authInterceptor', () => {
     localStorage.clear();
   });
 
-  it('clears local session on 401 without firing a redundant POST /api/auth/logout call', () => {
+  it('sends HttpOnly cookies via withCredentials and clears local session on 401 without firing a redundant POST /api/auth/logout call', () => {
     let errorStatus: number | undefined;
 
     http.get(`${environment.apiUrl}/api/tts/voices`).subscribe({
@@ -44,7 +43,8 @@ describe('authInterceptor', () => {
     });
 
     const req = httpMock.expectOne(`${environment.apiUrl}/api/tts/voices`);
-    expect(req.request.headers.get('Authorization')).toBe('Bearer expired-token-123');
+    expect(req.request.withCredentials).toBe(true);
+    expect(req.request.headers.has('Authorization')).toBe(false);
 
     req.flush({ message: 'Unauthorized' }, {
       status: 401,
@@ -56,7 +56,8 @@ describe('authInterceptor', () => {
     httpMock.expectNone(`${environment.apiUrl}/api/auth/logout`);
 
     expect(errorStatus).toBe(401);
-    expect(authService.token()).toBeNull();
+    expect(authService.isLoggedIn()).toBe(false);
+    expect(localStorage.getItem('username')).toBeNull();
     expect(localStorage.getItem('token')).toBeNull();
   });
 });

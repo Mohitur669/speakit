@@ -5,14 +5,19 @@ import com.speakit.user.repository.UserSessionProjection;
  * HTTP request filter validating JWT tokens and setting
  * Spring Security context for authenticated users.
  */
+import com.speakit.auth.dto.AuthResponse;
 import com.speakit.user.repository.UserRepository;
 import com.speakit.user.service.UserSessionCacheService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -27,9 +32,50 @@ import java.io.IOException;
 @Slf4j
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    public static final String AUTH_COOKIE_NAME = "speakit_auth";
+
     private final JwtService jwtService;
     private final UserSessionCacheService userSessionCacheService;
     private final UserRepository userRepository;
+
+    public static ResponseCookie buildAuthCookie(String token, long maxAgeSeconds, HttpServletRequest request) {
+        boolean secure = request != null
+                && (request.isSecure() || "https".equalsIgnoreCase(request.getHeader("X-Forwarded-Proto")));
+        return ResponseCookie.from(AUTH_COOKIE_NAME, token != null ? token : "")
+                .httpOnly(true)
+                .secure(secure)
+                .sameSite("Lax")
+                .path("/")
+                .maxAge(maxAgeSeconds)
+                .build();
+    }
+
+    public static ResponseEntity<AuthResponse> okWithAuthCookie(AuthResponse response, HttpServletRequest request) {
+        if (response != null && response.getToken() != null && !response.getToken().isBlank()) {
+            long maxAgeSeconds = Math.max(1L, response.getSessionDurationMs() / 1000L);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.SET_COOKIE,
+                            buildAuthCookie(response.getToken(), maxAgeSeconds, request).toString())
+                    .body(response);
+        }
+        return ResponseEntity.ok(response);
+    }
+
+    private static String extractToken(HttpServletRequest request) {
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            return authHeader.substring(7);
+        }
+        Cookie[] cookies = request.getCookies();
+        if (cookies != null) {
+            for (Cookie cookie : cookies) {
+                if (AUTH_COOKIE_NAME.equals(cookie.getName()) && cookie.getValue() != null && !cookie.getValue().isBlank()) {
+                    return cookie.getValue();
+                }
+            }
+        }
+        return null;
+    }
 
     @Override
     protected void doFilterInternal(
@@ -42,14 +88,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
-        final String authHeader = request.getHeader("Authorization");
-        final String jwt;
+        final String jwt = extractToken(request);
         final String username;
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+        if (jwt == null || jwt.isBlank()) {
             filterChain.doFilter(request, response);
             return;
         }
-        jwt = authHeader.substring(7);
         try {
             username = jwtService.extractUsername(jwt);
         } catch (Exception e) {
