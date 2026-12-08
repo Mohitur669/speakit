@@ -251,14 +251,7 @@ export class AuthService implements OnDestroy {
     localStorage.removeItem('token');
     localStorage.setItem('username', res.username);
     localStorage.setItem('email', res.email || '');
-    const serializedExpiry = this.serializePlanExpiry(res.planExpiry);
-    localStorage.setItem('planType', res.planType || 'FREE');
-    localStorage.setItem('subscriptionStatus', res.subscriptionStatus || 'ACTIVE');
-    if (serializedExpiry) {
-      localStorage.setItem('planExpiry', serializedExpiry);
-    } else {
-      localStorage.removeItem('planExpiry');
-    }
+    this.applyPlanState(res);
     localStorage.setItem('loginTimestamp', Date.now().toString());
     localStorage.setItem('sessionVersion', String(res.sessionVersion));
     localStorage.setItem('sessionDurationMs', String(res.sessionDurationMs));
@@ -267,11 +260,6 @@ export class AuthService implements OnDestroy {
     this.currentUser.set(res.username);
     this.currentUserEmail.set(res.email || '');
     this.currentUserPhone.set(res.phoneNumber || '');
-    
-    
-    this.planTypeSignal.set(res.planType || 'FREE');
-    this.subscriptionStatusSignal.set(res.subscriptionStatus || 'ACTIVE');
-    this.planExpirySignal.set(serializedExpiry);
     this.currentSessionVersion.set(res.sessionVersion);
     this.sessionDuration = res.sessionDurationMs;
     this.idleTimeout = res.idleTimeoutMs;
@@ -348,21 +336,10 @@ export class AuthService implements OnDestroy {
     return this.http.get<AuthResponse>(`${this.apiUrl}/me`).pipe(
       tap((res) => {
         const oldEffectivePlan = this.currentPlanType();
-        const serializedExpiry = this.serializePlanExpiry(res.planExpiry);
         this.currentUserEmail.set(res.email || '');
         this.currentUserPhone.set(res.phoneNumber || '');
-        
-        this.planTypeSignal.set(res.planType || 'FREE');
-        this.subscriptionStatusSignal.set(res.subscriptionStatus || 'ACTIVE');
-        this.planExpirySignal.set(serializedExpiry);
         localStorage.setItem('email', this.currentUserEmail() || '');
-        localStorage.setItem('planType', res.planType || 'FREE');
-        localStorage.setItem('subscriptionStatus', res.subscriptionStatus || 'ACTIVE');
-        if (serializedExpiry) {
-          localStorage.setItem('planExpiry', serializedExpiry);
-        } else {
-          localStorage.removeItem('planExpiry');
-        }
+        this.applyPlanState(res);
 
         const newEffectivePlan = this.currentPlanType();
         // CRITICAL: If effective plan has changed (upgrade, downgrade, or expiry), clear the voice cache
@@ -373,6 +350,24 @@ export class AuthService implements OnDestroy {
         }
       })
     );
+  }
+
+  private applyPlanState(res: AuthResponse): void {
+    const planType = res.planType || 'FREE';
+    const subscriptionStatus = res.subscriptionStatus || 'ACTIVE';
+    const serializedExpiry = this.serializePlanExpiry(res.planExpiry);
+
+    this.planTypeSignal.set(planType);
+    this.subscriptionStatusSignal.set(subscriptionStatus);
+    this.planExpirySignal.set(serializedExpiry);
+
+    localStorage.setItem('planType', planType);
+    localStorage.setItem('subscriptionStatus', subscriptionStatus);
+    if (serializedExpiry) {
+      localStorage.setItem('planExpiry', serializedExpiry);
+    } else {
+      localStorage.removeItem('planExpiry');
+    }
   }
 
   private serializePlanExpiry(planExpiry: AuthResponse['planExpiry']): string | null {

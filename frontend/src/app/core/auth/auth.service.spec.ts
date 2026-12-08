@@ -62,11 +62,16 @@ describe('AuthService HttpOnly cookie session', () => {
       token: '',
       username: 'alice',
       email: 'alice@example.com',
-      planType: 'PRO',
+      planType: 'PRO_PLUS',
       subscriptionStatus: 'ACTIVE',
+      planExpiry: '2027-01-01T00:00:00',
       sessionVersion: 1,
       sessionDurationMs: 7200000,
       idleTimeoutMs: 60000
     });
+
+    expect(service.currentPlanType()).toBe('PRO_PLUS');
+    expect(localStorage.getItem('planType')).toBe('PRO_PLUS');
+    expect(localStorage.getItem('planExpiry')).toBe('2027-01-01T00:00:00');
   });
 });

@@ -1,4 +1,4 @@
-export interface SarvamVoiceConfig {
+interface SarvamVoiceConfig {
   speakers: string[];
   languages: { code: string; name: string }[];
   female_speakers: string[];
