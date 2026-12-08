@@ -182,6 +182,13 @@ export class AuthService implements OnDestroy {
     });
   }
 
+  /** Clears local auth state immediately without hitting /api/auth/logout (e.g. after 401). */
+  clearLocalSession(reason?: string): void {
+    if (this.isLoggingOut) return;
+    this.isLoggingOut = true;
+    this.clearSessionAfterLogout(reason);
+  }
+
   private clearSessionAfterLogout(reason?: string, isExternal = false): void {
     this.clearSession();
     this.isLoggingOut = false;

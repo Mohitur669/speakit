@@ -29,7 +29,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           : 'Session expired';
         
         logger.warn(`Auth failure (401): ${message}`, { url: req.url });
-        authService.logout(message);
+        authService.clearLocalSession(message);
       } else if (error.status === 403) {
         // Log 403 but don't logout - usually a plan restriction or permissions issue
         logger.warn(`Access forbidden (403): ${req.url}`);
