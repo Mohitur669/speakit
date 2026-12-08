@@ -110,11 +110,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("""
         UPDATE User u SET
             u.monthlySttCharsUsed = CASE
-                WHEN u.usageMonth < :currentMonth THEN :chars
+                WHEN u.usageMonth IS NULL OR u.usageMonth < :currentMonth THEN :chars
                 ELSE u.monthlySttCharsUsed + :chars
             END,
             u.monthlyTtsCharsUsed = CASE
-                WHEN u.usageMonth < :currentMonth THEN 0
+                WHEN u.usageMonth IS NULL OR u.usageMonth < :currentMonth THEN 0
                 ELSE u.monthlyTtsCharsUsed
             END,
             u.usageMonth = :currentMonth
@@ -123,6 +123,30 @@ public interface UserRepository extends JpaRepository<User, Long> {
     int incrementSttCharsUsed(@Param("userId") Long userId,
                               @Param("chars") long chars,
                               @Param("currentMonth") java.time.LocalDate currentMonth);
+
+    @Modifying
+    @Transactional
+    @Query("""
+        UPDATE User u SET
+            u.monthlySttCharsUsed = CASE
+                WHEN u.usageMonth IS NULL OR u.usageMonth < :currentMonth THEN :chars
+                ELSE u.monthlySttCharsUsed + :chars
+            END,
+            u.monthlyTtsCharsUsed = CASE
+                WHEN u.usageMonth IS NULL OR u.usageMonth < :currentMonth THEN 0
+                ELSE u.monthlyTtsCharsUsed
+            END,
+            u.usageMonth = :currentMonth
+        WHERE u.id = :userId
+          AND (
+                :limit <= 0
+                OR (CASE WHEN u.usageMonth IS NULL OR u.usageMonth < :currentMonth THEN 0L ELSE (u.monthlyTtsCharsUsed + u.monthlySttCharsUsed) END) + :chars <= :limit
+          )
+        """)
+    int tryConsumeSttChars(@Param("userId") Long userId,
+                           @Param("chars") long chars,
+                           @Param("limit") long limit,
+                           @Param("currentMonth") java.time.LocalDate currentMonth);
 
     /** Reads the current ledger values as a lightweight projection — avoids
      * loading the full User entity for usage checks.

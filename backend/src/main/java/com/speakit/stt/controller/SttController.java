@@ -34,6 +34,8 @@ import java.time.LocalDateTime;
 @Slf4j
 public class SttController {
 
+    private static final int MIN_STT_RESERVATION_CHARS = 2;
+
     private final SttService sttService;
     private final SubscriptionService subscriptionService;
     private final AudioFileValidator fileValidator;
@@ -87,7 +89,7 @@ public class SttController {
                     userId, planType, status, expiry);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        enforceMonthlyQuota(context, 0);
+        enforceMonthlyQuota(context, MIN_STT_RESERVATION_CHARS);
 
         PlanType effectivePlan = subscriptionService.getEffectivePlan(planType, status, expiry);
 
@@ -111,7 +113,8 @@ public class SttController {
 
         // 8. Orchestrate Transcription
         SpeechToTextResult result = sttService.transcribe(file, language, userId, authorizedProvider, mode);
-        
+        settleExcessSttChars(userId, result != null ? result.getTranscript() : null, MIN_STT_RESERVATION_CHARS);
+
         return ResponseEntity.ok(result);
     }
 
@@ -159,7 +162,7 @@ public class SttController {
                     userId, planType, status, expiry);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        enforceMonthlyQuota(context, 0);
+        enforceMonthlyQuota(context, MIN_STT_RESERVATION_CHARS);
 
         // 5. File Validation (MIME, Extension, Malware)
         fileValidator.validate(file);
@@ -178,7 +181,8 @@ public class SttController {
 
         // 8. Orchestrate Transcription
         SpeechToTextResult result = sttService.transcribe(file, language, userId, authorizedProvider, mode);
-        
+        settleExcessSttChars(userId, result != null ? result.getTranscript() : null, MIN_STT_RESERVATION_CHARS);
+
         return ResponseEntity.ok(result);
     }
 
@@ -209,15 +213,14 @@ public class SttController {
                     context.userId(), planType, status, expiry);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        enforceMonthlyQuota(context, request.getText() != null ? request.getText().trim().length() : 0);
+        int requestedChars = request.getText() != null ? request.getText().trim().length() : 0;
+        enforceMonthlyQuota(context, requestedChars);
 
         // 3. Translate
         TranslationResponse result = translationService.translate(request);
 
-        // 4. Atomically record translated character usage in user ledger
-        if (result != null && result.getTranslatedText() != null && !result.getTranslatedText().isBlank()) {
-            userRepository.incrementSttCharsUsed(context.userId(), result.getTranslatedText().length(), java.time.LocalDate.now().withDayOfMonth(1));
-        }
+        // 4. Settle any output characters beyond the pre-consumed request length
+        settleExcessSttChars(context.userId(), result != null ? result.getTranslatedText() : null, requestedChars);
 
         return ResponseEntity.ok(result);
     }
@@ -248,10 +251,12 @@ public class SttController {
                     context.userId(), planType, status, expiry);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        enforceMonthlyQuota(context, request.getText() != null ? request.getText().trim().length() : 0);
+        int requestedChars = request.getText() != null ? request.getText().trim().length() : 0;
+        enforceMonthlyQuota(context, requestedChars);
 
         // 3. Transliterate
         TransliterationResponse result = translationService.transliterate(request);
+        settleExcessSttChars(context.userId(), result != null ? result.getTransliteratedText() : null, requestedChars);
         return ResponseEntity.ok(result);
     }
 
@@ -492,17 +497,45 @@ public class SttController {
         if (context.userId() == null) {
             return;
         }
-        long usedChars = UserRepository.getCurrentMonthUsageChars(userRepository, context.userId());
-        try {
-            subscriptionService.validateMonthlyCharacterQuota(
-                    usedChars,
-                    requestedChars,
-                    context.planType(),
-                    context.status(),
-                    context.expiry()
-            );
-        } catch (IllegalStateException ex) {
-            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage());
+        java.time.LocalDate currentMonth = java.time.LocalDate.now().withDayOfMonth(1);
+        if (requestedChars <= 0) {
+            long usedChars = UserRepository.getCurrentMonthUsageChars(userRepository, context.userId());
+            try {
+                subscriptionService.validateMonthlyCharacterQuota(
+                        usedChars, 0, context.planType(), context.status(), context.expiry());
+            } catch (IllegalStateException ex) {
+                throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage());
+            }
+            return;
+        }
+
+        PlanType effectivePlan = subscriptionService.getEffectivePlan(context.planType(), context.status(), context.expiry());
+        int monthlyLimit = subscriptionService.getMonthlyCharacterLimit(effectivePlan);
+        int updated = userRepository.tryConsumeSttChars(context.userId(), requestedChars, monthlyLimit, currentMonth);
+        if (updated == 0) {
+            long usedChars = UserRepository.getCurrentMonthUsageChars(userRepository, context.userId());
+            try {
+                subscriptionService.validateMonthlyCharacterQuota(
+                        usedChars, requestedChars, context.planType(), context.status(), context.expiry());
+            } catch (IllegalStateException ex) {
+                throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage());
+            }
+            if (userRepository.findUsageLedgerById(context.userId()).isPresent()) {
+                long remaining = Math.max(0L, monthlyLimit - usedChars);
+                throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Monthly character limit of " + monthlyLimit
+                                + " characters exceeded (" + usedChars + " used, " + remaining + " remaining). Please upgrade your plan.");
+            }
+        }
+    }
+
+    private void settleExcessSttChars(Long userId, String outputText, int alreadyReservedChars) {
+        if (userId == null || outputText == null) {
+            return;
+        }
+        long excess = (long) outputText.length() - Math.max(0, alreadyReservedChars);
+        if (excess > 0) {
+            userRepository.incrementSttCharsUsed(userId, excess, java.time.LocalDate.now().withDayOfMonth(1));
         }
     }
 

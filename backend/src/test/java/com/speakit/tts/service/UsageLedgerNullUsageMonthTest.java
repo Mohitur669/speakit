@@ -129,6 +129,7 @@ class UsageLedgerNullUsageMonthTest {
         // High prior-month counters with null usageMonth must treat current month usage as 0 (not block)
         UsageLedgerProjection ledger = nullMonthLedger(99999L, 0L);
         when(userRepo.findUsageLedgerById(1L)).thenReturn(Optional.of(ledger));
+        when(userRepo.tryConsumeSttChars(eq(1L), anyLong(), anyLong(), any(LocalDate.class))).thenReturn(1);
 
         HttpServletRequest req = mock(HttpServletRequest.class);
         when(req.getAttribute("userId")).thenReturn(1L);
