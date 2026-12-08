@@ -80,6 +80,7 @@ class LogBackupControllerSecurityTest {
         when(proj.getSubscriptionStatus()).thenReturn(SubscriptionStatus.ACTIVE);
         when(proj.getPlanExpiry()).thenReturn(LocalDateTime.now().plusDays(10));
         when(proj.getRole()).thenReturn(role);
+        when(proj.getIsActive()).thenReturn(true);
         when(userSessionCacheService.getUserSession(username)).thenReturn(Optional.of(proj));
         return proj;
     }

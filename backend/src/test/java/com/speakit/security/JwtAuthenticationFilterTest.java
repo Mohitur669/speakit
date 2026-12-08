@@ -71,6 +71,7 @@ class JwtAuthenticationFilterTest {
             @Override public SubscriptionStatus getSubscriptionStatus() { return SubscriptionStatus.ACTIVE; }
             @Override public LocalDateTime getPlanExpiry() { return LocalDateTime.now().plusDays(30); }
             @Override public String getRole() { return role; }
+            @Override public boolean getIsActive() { return true; }
         };
     }
 
@@ -173,5 +174,25 @@ class JwtAuthenticationFilterTest {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         assertNotNull(auth);
         assertTrue(auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())));
+    }
+
+    @Test
+    @DisplayName("Rejects deactivated account immediately during HTTP authentication")
+    void testDeactivatedUserRejectedImmediately() throws Exception {
+        when(request.getServletPath()).thenReturn("/api/tts/synthesize");
+        when(request.getHeader("Authorization")).thenReturn("Bearer inactive.token.here");
+        when(jwtService.extractUsername("inactive.token.here")).thenReturn("deactivated");
+        when(jwtService.extractSessionVersion("inactive.token.here")).thenReturn(1L);
+
+        UserSessionProjection inactiveProj = mock(UserSessionProjection.class);
+        when(inactiveProj.getSessionVersion()).thenReturn(1L);
+        when(inactiveProj.getIsActive()).thenReturn(false);
+        when(userSessionCacheService.getUserSession("deactivated")).thenReturn(Optional.of(inactiveProj));
+
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(response).sendError(HttpServletResponse.SC_UNAUTHORIZED, "Account deactivated");
+        verify(filterChain, never()).doFilter(request, response);
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
 }

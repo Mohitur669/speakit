@@ -14,4 +14,5 @@ public interface UserSessionProjection {
     LocalDateTime getPlanExpiry();
     @Nullable
     String getRole();
+    boolean getIsActive();
 }

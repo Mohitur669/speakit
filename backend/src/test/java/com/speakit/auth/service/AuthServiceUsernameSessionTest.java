@@ -136,6 +136,7 @@ class AuthServiceUsernameSessionTest {
             lenient().when(proj.getPlanType()).thenReturn(PlanType.PRO);
             lenient().when(proj.getSubscriptionStatus()).thenReturn(SubscriptionStatus.ACTIVE);
             lenient().when(proj.getPlanExpiry()).thenReturn(LocalDateTime.now().plusDays(30));
+            lenient().when(proj.getIsActive()).thenReturn(true);
             return Optional.of(proj);
         });
 

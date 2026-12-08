@@ -132,6 +132,7 @@ class UploadsSecurityTest {
         when(proj.getSubscriptionStatus()).thenReturn(SubscriptionStatus.ACTIVE);
         when(proj.getPlanExpiry()).thenReturn(LocalDateTime.now().plusDays(10));
         when(proj.getRole()).thenReturn("USER");
+        when(proj.getIsActive()).thenReturn(true);
 
         when(jwtService.extractUsername(token)).thenReturn("alice");
         when(jwtService.extractSessionVersion(token)).thenReturn(1L);

@@ -10,6 +10,8 @@ import com.speakit.billing.repository.SubscriptionRepository;
 import com.speakit.parameter.service.SystemParameterService;
 import com.speakit.user.entity.User;
 import com.speakit.user.repository.UserRepository;
+import com.speakit.user.repository.UserSessionProjection;
+import com.speakit.user.service.UserSessionCacheService;
 import com.speakit.billing.config.RazorpayConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,18 +44,21 @@ class SubscriptionPaymentIntegrationTest {
     @Mock
     private RazorpayConfig razorpayConfig;
 
+    private UserSessionCacheService userSessionCacheService;
     private SubscriptionManagementService subscriptionManagementService;
     private RazorpayService razorpayService;
     private User testUser;
 
     @BeforeEach
     void setUp() {
+        userSessionCacheService = new UserSessionCacheService(userRepository);
         subscriptionManagementService = new SubscriptionManagementService(
                 userRepository,
                 subscriptionRepository,
                 null,
                 paymentRepository,
-                systemParameterService
+                systemParameterService,
+                userSessionCacheService
         );
 
         razorpayService = new RazorpayService(
@@ -205,5 +210,28 @@ class SubscriptionPaymentIntegrationTest {
         subscriptionManagementService.applyPendingDowngrades(expiry.plusSeconds(1));
         assertEquals(PlanType.PRO, testUser.getPlanType());
         assertNull(testUser.getPendingPlanType());
+    }
+
+    @Test
+    void upgradeAndCancel_evictUserSessionCacheImmediately() {
+        UserSessionProjection freeProj = mock(UserSessionProjection.class);
+        when(freeProj.getPlanType()).thenReturn(PlanType.FREE);
+        UserSessionProjection proPlusProj = mock(UserSessionProjection.class);
+        when(proPlusProj.getPlanType()).thenReturn(PlanType.PRO_PLUS);
+
+        when(userRepository.findSessionAndPlanByUsername("testcoder"))
+                .thenReturn(java.util.Optional.of(freeProj))
+                .thenReturn(java.util.Optional.of(proPlusProj));
+
+        // Populate 60s cache with FREE
+        assertEquals(PlanType.FREE, userSessionCacheService.getUserSession("testcoder").orElseThrow().getPlanType());
+        assertEquals(PlanType.FREE, userSessionCacheService.getUserSession("testcoder").orElseThrow().getPlanType());
+
+        when(subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(testUser, SubscriptionStatus.ACTIVE))
+                .thenReturn(java.util.Optional.empty());
+        subscriptionManagementService.upgradeUser(testUser, PlanType.PRO_PLUS, "sub_123");
+
+        // Must reflect PRO_PLUS immediately (without waiting 60s TTL)
+        assertEquals(PlanType.PRO_PLUS, userSessionCacheService.getUserSession("testcoder").orElseThrow().getPlanType());
     }
 }

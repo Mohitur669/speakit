@@ -11,11 +11,12 @@ import com.speakit.billing.repository.PaymentRepository;
 import com.speakit.parameter.service.SystemParameterService;
 import com.speakit.billing.repository.SubscriptionRepository;
 import com.speakit.user.repository.UserRepository;
+import com.speakit.user.service.UserSessionCacheService;
 import com.razorpay.RazorpayClient;
 import com.razorpay.RazorpayException;
 import org.json.JSONObject;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +30,6 @@ import java.time.temporal.ChronoUnit;
  * Handles upgrades, downgrades, cancellations, and renewals.
  */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class SubscriptionManagementService {
 
@@ -38,6 +38,30 @@ public class SubscriptionManagementService {
     private final RazorpayClient razorpayClient;
     private final PaymentRepository paymentRepository;
     private final SystemParameterService systemParameterService;
+    private final UserSessionCacheService userSessionCacheService;
+
+    @Autowired
+    public SubscriptionManagementService(
+            UserRepository userRepository,
+            SubscriptionRepository subscriptionRepository,
+            @Autowired(required = false) RazorpayClient razorpayClient,
+            PaymentRepository paymentRepository,
+            SystemParameterService systemParameterService,
+            @Autowired(required = false) UserSessionCacheService userSessionCacheService
+    ) {
+        this.userRepository = userRepository;
+        this.subscriptionRepository = subscriptionRepository;
+        this.razorpayClient = razorpayClient;
+        this.paymentRepository = paymentRepository;
+        this.systemParameterService = systemParameterService;
+        this.userSessionCacheService = userSessionCacheService;
+    }
+
+    private void evictUserSession(User user) {
+        if (userSessionCacheService != null && user != null && user.getUsername() != null) {
+            userSessionCacheService.evictSession(user.getUsername());
+        }
+    }
 
     /**
      * Changes a user's plan.
@@ -98,6 +122,7 @@ public class SubscriptionManagementService {
         subscription.setCancelAtPeriodEnd(false); 
         
         subscriptionRepository.save(subscription);
+        evictUserSession(user);
     }
 
     /**
@@ -119,6 +144,7 @@ public class SubscriptionManagementService {
 
         user.setPlanType(lowerPlan);
         userRepository.save(user);
+        evictUserSession(user);
     }
 
     /**
@@ -140,6 +166,7 @@ public class SubscriptionManagementService {
 
         user.setPendingPlanType(lowerPlan);
         userRepository.save(user);
+        evictUserSession(user);
     }
 
     @org.springframework.scheduling.annotation.Scheduled(fixedRate = 300_000)
@@ -160,6 +187,7 @@ public class SubscriptionManagementService {
             user.setPendingPlanType(null);
             user.setPlanExpiry(target == PlanType.FREE ? null : now.plusMonths(1));
             userRepository.save(user);
+            evictUserSession(user);
         }
     }
 
@@ -179,6 +207,7 @@ public class SubscriptionManagementService {
         activeSub.setCancelledAt(LocalDateTime.now());
         
         subscriptionRepository.save(activeSub);
+        evictUserSession(user);
     }
 
     private void scheduleRazorpayCycleEndCancel(User user, Subscription activeSub) {
@@ -233,6 +262,7 @@ public class SubscriptionManagementService {
         user.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
         user.setPlanExpiry(null);
         userRepository.save(user);
+        evictUserSession(user);
     }
 
     /**
@@ -254,6 +284,7 @@ public class SubscriptionManagementService {
         sub.setCancelledAt(null);
         
         subscriptionRepository.save(sub);
+        evictUserSession(user);
     }
 
     /**

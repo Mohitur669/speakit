@@ -79,6 +79,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
             }
 
+            if (userProj != null && !userProj.getIsActive()) {
+                log.warn("Blocked HTTP request for deactivated account: {}", username);
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Account deactivated");
+                return;
+            }
+
             String rawRole = (userProj != null && userProj.getRole() != null && !userProj.getRole().isBlank())
                     ? userProj.getRole().trim()
                     : "USER";

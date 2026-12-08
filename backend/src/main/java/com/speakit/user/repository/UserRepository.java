@@ -24,7 +24,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     
     Optional<User> findByUsernameOrEmail(String username, String email);
 
-    @Query("SELECT u.id AS id, u.sessionVersion AS sessionVersion, u.planType AS planType, u.subscriptionStatus AS subscriptionStatus, u.planExpiry AS planExpiry, u.role AS role FROM User u WHERE u.username = :username")
+    @Query("SELECT u.id AS id, u.sessionVersion AS sessionVersion, u.planType AS planType, u.subscriptionStatus AS subscriptionStatus, u.planExpiry AS planExpiry, u.role AS role, u.isActive AS isActive FROM User u WHERE u.username = :username")
     Optional<UserSessionProjection> findSessionAndPlanByUsername(@Param("username") String username);
 
     @Modifying
