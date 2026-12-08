@@ -101,6 +101,7 @@ enum APIEndpoint {
     case resetPassword
     case verifyEmail
     case resendSignupOtp
+    case wsTicket
     
     // Users
     case userProfile
@@ -173,6 +174,8 @@ enum APIEndpoint {
             return "/api/auth/verify-email"
         case .resendSignupOtp:
             return "/api/auth/resend-otp"
+        case .wsTicket:
+            return "/api/auth/ws-ticket"
         case .userProfile:
             return "/api/v1/users/me"
         case .requestProfileUpdate:

@@ -5,7 +5,7 @@ import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { NavbarComponent } from '../../../shared/components/navbar/navbar.component';
 import { ToastService } from '../../../core/services/toast.service';
-import { isPasswordValid, OtpInputComponent, PasswordRequirementsComponent } from '../../../shared';
+import { isPasswordValid, OtpInputComponent, PasswordRequirementsComponent, extractQueryEmail } from '../../../shared';
 import { PasswordPolicyModalComponent } from '../../../shared/components/password-policy-modal/password-policy-modal.component';
 
 @Component({
@@ -158,7 +158,7 @@ export class ResetPasswordComponent implements OnInit {
   private route = inject(ActivatedRoute);
 
   ngOnInit(): void {
-    const emailParam = this.route.snapshot.queryParams['email'] || '';
+    const emailParam = extractQueryEmail(this.route);
     this.email = emailParam;
     if (emailParam) {
       this.isEmailPrePopulated = true;

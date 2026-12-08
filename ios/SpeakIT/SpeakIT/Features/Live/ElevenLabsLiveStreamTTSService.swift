@@ -54,33 +54,54 @@ final class ElevenLabsLiveStreamTTSService: NSObject {
 
     // MARK: - Connection Lifecycle
 
-    /// Opens a WebSocket connection to the backend /ws/live-tts proxy.
-    /// - Parameters:
-    ///   - voiceId: ElevenLabs voice ID to use for synthesis.
-    ///   - token: JWT auth token.
-    func connect(voiceId: String, token: String) {
+    nonisolated static func buildWebSocketURL(
+        baseURL: String,
+        ticket: String,
+        voiceId: String
+    ) -> URL? {
+        HTTPClient.buildWebSocketURL(
+            baseURL: baseURL,
+            path: "/ws/live-tts",
+            queryItems: [
+                URLQueryItem(name: "ticket", value: ticket),
+                URLQueryItem(name: "voiceId", value: voiceId)
+            ]
+        )
+    }
+
+    /// Opens a WebSocket connection to the backend /ws/live-tts proxy using a one-time ws-ticket.
+    func connect(voiceId: String, token: String = "") {
         disconnect()
         lastError = nil
         bytesReceived = 0
 
-        // Build WebSocket URL using same pattern as SarvamLiveSTTService
-        let wsBase = APIEndpoint.baseURL
-            .replacingOccurrences(of: "https://", with: "wss://")
-            .replacingOccurrences(of: "http://", with: "ws://")
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let ticket: String
+            do {
+                ticket = try await HTTPClient.shared.fetchWSTicket()
+            } catch {
+                self.lastError = "Unable to authenticate live speech session."
+                return
+            }
 
-        let urlString = "\(wsBase)/ws/live-tts?token=\(token)&voiceId=\(voiceId)"
-        guard let url = URL(string: urlString) else {
-            lastError = "Invalid server URL"
-            return
+            guard let url = Self.buildWebSocketURL(
+                baseURL: APIEndpoint.baseURL,
+                ticket: ticket,
+                voiceId: voiceId
+            ) else {
+                self.lastError = "Invalid server URL"
+                return
+            }
+
+            logger.info("ElevenLabsLiveTTS: Connecting to /ws/live-tts")
+            let request = URLRequest(url: url)
+            self.webSocketTask = self.session.webSocketTask(with: request)
+            self.webSocketTask?.resume()
+            self.isConnected = true
+            self.setupAudioEngine()
+            self.receiveMessages()
         }
-
-        logger.info("ElevenLabsLiveTTS: Connecting to \(urlString)")
-        let request = URLRequest(url: url)
-        webSocketTask = session.webSocketTask(with: request)
-        webSocketTask?.resume()
-        isConnected = true
-        setupAudioEngine()
-        receiveMessages()
     }
 
     /// Sends a text chunk to the backend for TTS synthesis.

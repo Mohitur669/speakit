@@ -166,7 +166,7 @@ public class UserController {
     }
 
     // MARK: - Separated Password Change (Supports both /password and /change-password)
-    @RateLimited(action = RateLimitAction.PUBLIC)
+    @RateLimited(action = RateLimitAction.AUTH)
     @PostMapping({"/password", "/change-password"})
     public ResponseEntity<Void> changePassword(
             @RequestBody ChangePasswordRequest request,

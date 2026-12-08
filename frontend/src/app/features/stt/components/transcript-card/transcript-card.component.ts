@@ -1,6 +1,6 @@
 import { Component, Input, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { SttResult } from '../../models/stt.models';
+import { SttResult, INDIC_CORE_LANGUAGES } from '../../models/stt.models';
 import { ToastService } from '../../../../core/services/toast.service';
 import { SttService } from '../../services/stt.service';
 import { TtsService } from '../../../../core/services/tts.service';
@@ -290,15 +290,7 @@ export class TranscriptCardComponent implements OnInit, OnDestroy {
 
   translationLanguages = [
     { value: 'en-IN', label: 'English' },
-    { value: 'hi-IN', label: 'Hindi' },
-    { value: 'bn-IN', label: 'Bengali' },
-    { value: 'ta-IN', label: 'Tamil' },
-    { value: 'te-IN', label: 'Telugu' },
-    { value: 'mr-IN', label: 'Marathi' },
-    { value: 'kn-IN', label: 'Kannada' },
-    { value: 'gu-IN', label: 'Gujarati' },
-    { value: 'ml-IN', label: 'Malayalam' },
-    { value: 'pa-IN', label: 'Punjabi' },
+    ...INDIC_CORE_LANGUAGES,
     { value: 'or-IN', label: 'Odia' }
   ];
 

@@ -19,18 +19,7 @@ export class SttService {
    * @param mode Optional processing mode ('transcribe', 'translate', 'codemix', 'translit').
    */
   transcribe(file: File, language?: string, provider?: string, mode?: string): Observable<SttResult> {
-    const formData = new FormData();
-    formData.append('file', file);
-    if (language) {
-      formData.append('language', language);
-    }
-    if (provider) {
-      formData.append('provider', provider);
-    }
-    if (mode) {
-      formData.append('mode', mode);
-    }
-    return this.http.post<SttResult>(`${this.apiUrl}/transcribe`, formData);
+    return this.postTranscription('transcribe', file, undefined, language, provider, mode);
   }
 
   /**
@@ -41,9 +30,24 @@ export class SttService {
    * @param mode Optional processing mode ('transcribe', 'translate', 'codemix', 'translit').
    */
   transcribeLive(blob: Blob, language?: string, provider?: string, mode?: string): Observable<SttResult> {
-    const formData = new FormData();
     const filename = blob.type.includes('mp4') ? 'audio.m4a' : 'audio.webm';
-    formData.append('file', blob, filename);
+    return this.postTranscription('transcribe-live', blob, filename, language, provider, mode);
+  }
+
+  private postTranscription(
+    endpoint: string,
+    payload: Blob,
+    filename?: string,
+    language?: string,
+    provider?: string,
+    mode?: string
+  ): Observable<SttResult> {
+    const formData = new FormData();
+    if (filename) {
+      formData.append('file', payload, filename);
+    } else {
+      formData.append('file', payload);
+    }
     if (language) {
       formData.append('language', language);
     }
@@ -53,7 +57,7 @@ export class SttService {
     if (mode) {
       formData.append('mode', mode);
     }
-    return this.http.post<SttResult>(`${this.apiUrl}/transcribe-live`, formData);
+    return this.http.post<SttResult>(`${this.apiUrl}/${endpoint}`, formData);
   }
 
   /**

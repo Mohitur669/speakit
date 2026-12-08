@@ -218,4 +218,44 @@ class TtsControllerExpiryTest {
         verify(realFlowRepo).tryConsumeTtsChars(eq(55L), eq(500L), eq(3000L), any(java.time.LocalDate.class));
         verifyNoInteractions(longFormSynthesisService);
     }
+
+    @Test
+    void submitLongFormJob_whenQueueSubmissionFails_refundsReservedQuota() {
+        when(httpRequest.getAttribute("userId")).thenReturn(10L);
+        when(httpRequest.getAttribute("planType")).thenReturn(PlanType.PRO);
+        when(httpRequest.getAttribute("subscriptionStatus")).thenReturn(SubscriptionStatus.ACTIVE);
+        when(httpRequest.getAttribute("planExpiry")).thenReturn(LocalDateTime.now().plusDays(10));
+        when(pollyService.getBestEngineForVoice("Joanna", PlanType.PRO))
+                .thenReturn(software.amazon.awssdk.services.polly.model.Engine.NEURAL);
+        when(longFormSynthesisService.submitJob(any(), any(), any()))
+                .thenThrow(new IllegalStateException("Queue overloaded"));
+
+        TtsRequest req = new TtsRequest();
+        req.setText("1234567890");
+        req.setVoiceId("Joanna");
+        req.setOutputFormat("mp3");
+
+        controller.submitLongFormJob(req, httpRequest, null);
+
+        verify(ttsService).refundMonthlyQuota(10L, 10);
+    }
+
+    @Test
+    void isolateAudio_whenProviderThrowsSensitiveMessage_returnsSanitized500Error() throws Exception {
+        when(httpRequest.getAttribute("userId")).thenReturn(10L);
+        when(httpRequest.getAttribute("planType")).thenReturn(PlanType.PRO);
+        when(httpRequest.getAttribute("subscriptionStatus")).thenReturn(SubscriptionStatus.ACTIVE);
+        when(httpRequest.getAttribute("planExpiry")).thenReturn(LocalDateTime.now().plusDays(10));
+        when(elevenLabsService.isolateAudio(any(), any()))
+                .thenThrow(new RuntimeException("Upstream failed: xi-api-key=sk_live_secret_xyz"));
+
+        org.springframework.mock.web.MockMultipartFile file = new org.springframework.mock.web.MockMultipartFile(
+                "file", "voice.wav", "audio/wav", new byte[]{1, 2, 3});
+        ResponseEntity<?> response = controller.isolateAudio(file, httpRequest, null);
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        String bodyStr = String.valueOf(response.getBody());
+        assertFalse(bodyStr.contains("sk_live_secret_xyz"), "500 error body must not leak internal exception details");
+        verify(ttsService).refundMonthlyQuota(eq(10L), anyInt());
+    }
 }

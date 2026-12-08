@@ -115,4 +115,17 @@ class RateLimitAspectTest {
         assertThrows(RateLimitExceededException.class, () -> aspect.enforceRateLimit(authJoinPoint("victim99")),
                 "Rotating spoofed CF-Connecting-IP from an untrusted origin peer must hit the same rate-limit bucket");
     }
+
+    @Test
+    void userControllerChangePassword_enforcesAuthRateLimit() throws Exception {
+        Method m = com.speakit.user.controller.UserController.class.getMethod(
+                "changePassword",
+                com.speakit.auth.dto.ChangePasswordRequest.class,
+                java.security.Principal.class
+        );
+        RateLimited annotation = m.getAnnotation(RateLimited.class);
+        org.junit.jupiter.api.Assertions.assertNotNull(annotation);
+        org.junit.jupiter.api.Assertions.assertEquals(RateLimitAction.AUTH, annotation.action(),
+                "changePassword must enforce AUTH rate limiting rather than PUBLIC");
+    }
 }

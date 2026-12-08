@@ -231,4 +231,29 @@ class LiveSttWebSocketHandlerTest {
         verify(upstream).sendMessage(argThat(msg ->
                 msg instanceof TextMessage tm && tm.getPayload().contains("\"" + expectedB64 + "\"")));
     }
+
+    @Test
+    void handleTextMessage_malformedJsonWithQuotes_serializesValidJsonErrorWithoutRawExceptionLeak() throws Exception {
+        when(session.getUri()).thenReturn(URI.create("wss://localhost:8443/ws/live-stt?token=valid-jwt-token"));
+        when(jwtService.extractUsername("valid-jwt-token")).thenReturn("alice");
+        when(jwtService.extractSessionVersion("valid-jwt-token")).thenReturn(1L);
+
+        User alice = new User();
+        alice.setUsername("alice");
+        alice.setActive(true);
+        alice.setPlanType(com.speakit.billing.entity.PlanType.PRO);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+
+        handler.afterConnectionEstablished(session);
+        clearInvocations(session);
+        handler.handleTextMessage(session, new TextMessage("{bad\"json\"token"));
+
+        var captor = org.mockito.ArgumentCaptor.forClass(org.springframework.web.socket.WebSocketMessage.class);
+        verify(session).sendMessage(captor.capture());
+        String sentPayload = ((TextMessage) captor.getValue()).getPayload();
+        var parsed = new com.fasterxml.jackson.databind.ObjectMapper().readTree(sentPayload);
+        org.junit.jupiter.api.Assertions.assertEquals("error", parsed.get("type").asText());
+        org.junit.jupiter.api.Assertions.assertFalse(parsed.get("message").asText().contains("Unexpected character"),
+                "Client WebSocket error must not expose raw Jackson parser internals: " + sentPayload);
+    }
 }

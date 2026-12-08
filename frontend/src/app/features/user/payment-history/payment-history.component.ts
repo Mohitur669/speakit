@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { RazorpayService, PaymentHistoryDto } from '../../../core/services/razorpay.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { NavbarComponent } from '../../../shared/components/navbar/navbar.component';
+import { loadPagedHistory } from '../../../shared';
 
 @Component({
   selector: 'app-payment-history',
@@ -335,19 +336,16 @@ export class PaymentHistoryComponent implements OnInit {
   }
 
   loadHistory(): void {
-    this.loading.set(true);
-    this.razorpayService.getPaymentHistory(this.currentPage(), this.pageSize).subscribe({
-      next: (res) => {
-        this.history.set(res.content || []);
-        this.totalPages.set(res.page.totalPages);
-        this.totalElements.set(res.page.totalElements);
-        this.loading.set(false);
+    loadPagedHistory(
+      this.razorpayService.getPaymentHistory(this.currentPage(), this.pageSize),
+      {
+        items: this.history,
+        totalPages: this.totalPages,
+        totalElements: this.totalElements,
+        loading: this.loading,
       },
-      error: () => {
-        this.toast.show('Failed to load payment history', 'error');
-        this.loading.set(false);
-      },
-    });
+      () => this.toast.show('Failed to load payment history', 'error')
+    );
   }
 
   changePage(page: number): void {

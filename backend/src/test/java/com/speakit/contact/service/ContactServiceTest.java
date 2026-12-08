@@ -93,4 +93,12 @@ class ContactServiceTest {
         verify(telegramService, never()).sendNotification(any(), any(), any(), any(), any());
         verify(discordService, never()).sendNotification(any(), any(), any(), any(), any());
     }
+
+    @Test
+    void deduplicationCache_isBoundedExpiringCaffeineCache() throws Exception {
+        var field = ContactService.class.getDeclaredField("messageFingerprints");
+        org.junit.jupiter.api.Assertions.assertTrue(
+                com.github.benmanes.caffeine.cache.Cache.class.isAssignableFrom(field.getType()),
+                "ContactService messageFingerprints must be a bounded Caffeine Cache");
+    }
 }

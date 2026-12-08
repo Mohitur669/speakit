@@ -72,10 +72,24 @@ class AuthServiceSoftDeleteMaintenanceTest {
 
     @Test
     void purgeStaleUnverifiedAccounts_softDeletesExpiredRegistrationsAndOtps() {
-        accountMaintenanceService.purgeStaleUnverifiedAccounts();
+        java.util.TimeZone originalTz = java.util.TimeZone.getDefault();
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Kolkata"));
+        try {
+            java.time.LocalDateTime beforeUtc = java.time.LocalDateTime.now(java.time.ZoneOffset.UTC);
+            accountMaintenanceService.purgeStaleUnverifiedAccounts();
+            java.time.LocalDateTime afterUtc = java.time.LocalDateTime.now(java.time.ZoneOffset.UTC);
 
-        verify(pendingRegistrationRepository).expireStaleRegistrations(any());
-        verify(pendingRegistrationRepository).softDeleteExpiredRegistrationsOlderThan(any(), any());
-        verify(otpVerificationRepository).softDeleteExpiredOtps(any(), any());
+            var cutoffCaptor = org.mockito.ArgumentCaptor.forClass(java.time.LocalDateTime.class);
+            verify(pendingRegistrationRepository).expireStaleRegistrations(cutoffCaptor.capture());
+            verify(pendingRegistrationRepository).softDeleteExpiredRegistrationsOlderThan(any(), any());
+            verify(otpVerificationRepository).softDeleteExpiredOtps(any(), any());
+
+            java.time.LocalDateTime passedNow = cutoffCaptor.getValue();
+            org.junit.jupiter.api.Assertions.assertFalse(
+                    passedNow.isAfter(afterUtc.plusSeconds(5)) || passedNow.isBefore(beforeUtc.minusSeconds(5)),
+                    "Maintenance expiry cutoff must use UTC rather than JVM local timezone, got: " + passedNow);
+        } finally {
+            java.util.TimeZone.setDefault(originalTz);
+        }
     }
 }

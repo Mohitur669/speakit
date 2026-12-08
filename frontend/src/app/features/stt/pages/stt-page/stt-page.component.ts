@@ -12,7 +12,7 @@ import {
   CustomDropdownComponent,
   DropdownOption,
 } from '../../../../shared/components/custom-dropdown/custom-dropdown.component';
-import { SttResult } from '../../models/stt.models';
+import { SttResult, INDIC_CORE_LANGUAGES } from '../../models/stt.models';
 import { ToastService } from '../../../../core/services/toast.service';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { RazorpayService } from '../../../../core/services/razorpay.service';
@@ -607,15 +607,7 @@ export class SttPageComponent implements OnInit, OnDestroy {
   languages: DropdownOption[] = [
     { value: 'auto', label: 'Auto-Detect' },
     { value: 'en-IN', label: 'English (IN)' },
-    { value: 'hi-IN', label: 'Hindi' },
-    { value: 'bn-IN', label: 'Bengali' },
-    { value: 'ta-IN', label: 'Tamil' },
-    { value: 'te-IN', label: 'Telugu' },
-    { value: 'mr-IN', label: 'Marathi' },
-    { value: 'kn-IN', label: 'Kannada' },
-    { value: 'gu-IN', label: 'Gujarati' },
-    { value: 'ml-IN', label: 'Malayalam' },
-    { value: 'pa-IN', label: 'Punjabi' },
+    ...INDIC_CORE_LANGUAGES,
     { value: 'od-IN', label: 'Odia' },
   ];
 
@@ -809,8 +801,7 @@ export class SttPageComponent implements OnInit, OnDestroy {
     }
   }
 
-  onTimeUpdate(player: HTMLAudioElement): void {
-    this.currentTime.set(player.currentTime);
+  private syncPlayerDuration(player: HTMLAudioElement): void {
     if (player.duration && Number.isFinite(player.duration)) {
       this.duration.set(player.duration);
     } else if (this.recordedDuration() > 0) {
@@ -818,12 +809,13 @@ export class SttPageComponent implements OnInit, OnDestroy {
     }
   }
 
+  onTimeUpdate(player: HTMLAudioElement): void {
+    this.currentTime.set(player.currentTime);
+    this.syncPlayerDuration(player);
+  }
+
   onLoadedMetadata(player: HTMLAudioElement): void {
-    if (player.duration && Number.isFinite(player.duration)) {
-      this.duration.set(player.duration);
-    } else if (this.recordedDuration() > 0) {
-      this.duration.set(this.recordedDuration());
-    }
+    this.syncPlayerDuration(player);
   }
 
   seekAudio(player: HTMLAudioElement, event: MouseEvent): void {
@@ -845,35 +837,55 @@ export class SttPageComponent implements OnInit, OnDestroy {
     return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
   }
 
-  transcribeRecordedAudio() {
-    const blob = this.recordedBlob();
-    if (!blob) return;
-
+  private executeTranscription(
+    request$: import('rxjs').Observable<SttResult>,
+    options: {
+      forbiddenMsg: string;
+      fallbackError: string;
+      tooLargeMsg?: string;
+      onSuccess?: () => void;
+    }
+  ): void {
     this.loading.set(true);
     this.startProgressSimulation();
     this.error.set('');
     this.result.set(null);
 
-    this.sttService.transcribeLive(blob, this.selectedLanguage, this.selectedProvider, this.selectedMode).subscribe({
+    request$.subscribe({
       next: (res) => {
         this.stopProgressSimulation();
         this.result.set(res);
         this.loading.set(false);
-        this.discardRecording();
+        options.onSuccess?.();
         this.toast.show('Transcription complete', 'success');
       },
       error: (err) => {
         this.stopProgressSimulation();
         this.loading.set(false);
         if (err.status === 403) {
-          this.error.set('Live Voice Recording is restricted to Pro Plus and Enterprise tiers.');
+          this.error.set(options.forbiddenMsg);
+        } else if (err.status === 413 && options.tooLargeMsg) {
+          this.error.set(options.tooLargeMsg);
         } else {
-          const serverMsg = err.error?.message;
-          this.error.set(serverMsg || 'Live voice transcription failed.');
+          this.error.set(err.error?.message || options.fallbackError);
         }
         this.toast.show('Operation failed', 'error');
       },
     });
+  }
+
+  transcribeRecordedAudio() {
+    const blob = this.recordedBlob();
+    if (!blob) return;
+
+    this.executeTranscription(
+      this.sttService.transcribeLive(blob, this.selectedLanguage, this.selectedProvider, this.selectedMode),
+      {
+        forbiddenMsg: 'Live Voice Recording is restricted to Pro Plus and Enterprise tiers.',
+        fallbackError: 'Live voice transcription failed.',
+        onSuccess: () => this.discardRecording(),
+      }
+    );
   }
 
   onTranscribe() {
@@ -885,33 +897,14 @@ export class SttPageComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.loading.set(true);
-    this.startProgressSimulation();
-    this.error.set('');
-    this.result.set(null);
-
-    this.sttService.transcribe(file, this.selectedLanguage, this.selectedProvider, this.selectedMode).subscribe({
-      next: (res) => {
-        this.stopProgressSimulation();
-        this.result.set(res);
-        this.loading.set(false);
-        this.toast.show('Transcription complete', 'success');
-      },
-      error: (err) => {
-        this.stopProgressSimulation();
-        this.loading.set(false);
-        if (err.status === 403) {
-          this.error.set('Speech-to-Text is available only for Pro plans.');
-        } else if (err.status === 413) {
-          this.error.set('Audio file is too large for the server to process.');
-        } else {
-          // Check for detailed business rule violation
-          const serverMsg = err.error?.message;
-          this.error.set(serverMsg || 'Transcription failed. Please check the file format.');
-        }
-        this.toast.show('Operation failed', 'error');
-      },
-    });
+    this.executeTranscription(
+      this.sttService.transcribe(file, this.selectedLanguage, this.selectedProvider, this.selectedMode),
+      {
+        forbiddenMsg: 'Speech-to-Text is available only for Pro plans.',
+        tooLargeMsg: 'Audio file is too large for the server to process.',
+        fallbackError: 'Transcription failed. Please check the file format.',
+      }
+    );
   }
 
   ngOnDestroy(): void {

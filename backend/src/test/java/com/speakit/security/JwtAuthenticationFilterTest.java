@@ -217,4 +217,22 @@ class JwtAuthenticationFilterTest {
         assertNotNull(SecurityContextHolder.getContext().getAuthentication());
         assertEquals("mohitur", SecurityContextHolder.getContext().getAuthentication().getName());
     }
+
+    @Test
+    @DisplayName("Rejects token missing sessionVersion claim when user record enforces a sessionVersion")
+    void testMissingTokenSessionVersionWhenUserHasSessionVersion_rejectedUnauthorized() throws Exception {
+        when(request.getServletPath()).thenReturn("/api/v1/users/me");
+        when(request.getHeader("Authorization")).thenReturn("Bearer legacy.token.without.version");
+        when(jwtService.extractUsername("legacy.token.without.version")).thenReturn("mohitur");
+        when(jwtService.extractSessionVersion("legacy.token.without.version")).thenReturn(null);
+
+        UserSessionProjection proj = createMockProjection(1L, 3L);
+        when(userSessionCacheService.getUserSession("mohitur")).thenReturn(Optional.of(proj));
+
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(response).sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid token");
+        verify(filterChain, never()).doFilter(request, response);
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+    }
 }

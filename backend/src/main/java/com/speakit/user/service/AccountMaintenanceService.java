@@ -290,7 +290,7 @@ public class AccountMaintenanceService {
     @Scheduled(cron = "0 0 3 * * *")
     @Transactional
     public void purgeStaleUnverifiedAccounts() {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         LocalDateTime purgeCutoff = now.minusDays(30);
         OffsetDateTime softDeletedAt = OffsetDateTime.now(ZoneOffset.UTC);
         try {

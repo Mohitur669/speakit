@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { NavbarComponent } from '../../../../../shared/components/navbar/navbar.component';
+import { subscribeOtpAction } from '../../../../../shared';
 
 @Component({
   selector: 'app-verify-profile',
@@ -140,38 +141,30 @@ export class VerifyProfileComponent {
 
   onSubmit(): void {
     if (this.otp.length !== 6) return;
-    
-    this.loading.set(true);
-    this.error.set('');
 
-    this.authService.verifyEmailChange(this.otp).subscribe({
-      next: (res) => {
-        this.loading.set(false);
+    subscribeOtpAction(
+      this.authService.verifyEmailChange(this.otp),
+      this.loading,
+      this.error,
+      'Invalid or expired verification code.',
+      () => {
         this.toastService.success('Email verified and profile updated successfully.');
         this.router.navigate(['/settings/profile']);
-      },
-      error: (err) => {
-        this.error.set(err.error?.message || 'Invalid or expired verification code.');
-        this.loading.set(false);
       }
-    });
+    );
   }
 
   onResend(): void {
-    this.resending.set(true);
-    this.error.set('');
-
-    this.authService.resendProfileOtp().subscribe({
-      next: () => {
-        this.resending.set(false);
+    subscribeOtpAction(
+      this.authService.resendProfileOtp(),
+      this.resending,
+      this.error,
+      'Failed to resend code. Please try again.',
+      () => {
         this.toastService.success('Verification code resent successfully.');
         this.startCooldown();
-      },
-      error: (err) => {
-        this.error.set(err.error?.message || 'Failed to resend code. Please try again.');
-        this.resending.set(false);
       }
-    });
+    );
   }
 
   onCancel(): void {

@@ -132,4 +132,12 @@ public class ContactControllerTest {
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    public void replayCache_isBoundedExpiringCaffeineCache() throws Exception {
+        var field = com.speakit.contact.controller.ContactController.class.getDeclaredField("requestIds");
+        org.junit.jupiter.api.Assertions.assertTrue(
+                com.github.benmanes.caffeine.cache.Cache.class.isAssignableFrom(field.getType()),
+                "ContactController requestIds replay cache must be a bounded Caffeine Cache");
+    }
 }

@@ -541,9 +541,10 @@ public class UserService {
                 characterLimit = subscriptionService.getMonthlyCharacterLimit(effectivePlan);
                 long tLimits = System.currentTimeMillis() - t0;
 
-                LocalDateTime todayStart = LocalDateTime.now().truncatedTo(ChronoUnit.DAYS);
-                LocalDateTime monthStart = LocalDateTime.now().withDayOfMonth(1).truncatedTo(ChronoUnit.DAYS);
-                LocalDateTime startOfTodayUtc = LocalDate.now(ZoneOffset.UTC).atStartOfDay();
+                LocalDate todayUtc = LocalDate.now(ZoneOffset.UTC);
+                LocalDateTime todayStart = todayUtc.atStartOfDay();
+                LocalDateTime monthStart = todayUtc.withDayOfMonth(1).atStartOfDay();
+                LocalDateTime startOfTodayUtc = todayStart;
                 final Long finalUserId = user.getId();
 
                 long tDb0 = System.currentTimeMillis();

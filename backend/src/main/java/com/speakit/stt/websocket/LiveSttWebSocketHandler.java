@@ -185,7 +185,11 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
                 if (ctx.effectivePlan == null || ctx.effectivePlan.getRank() < PlanType.PRO_PLUS.getRank()) {
                     log.warn("User {} attempted Live Translation on {} plan; requires PRO_PLUS+",
                             ctx.user.getUsername(), ctx.effectivePlan);
-                    session.sendMessage(new TextMessage("{\"type\": \"error\", \"code\": \"PLAN_UPGRADE_REQUIRED\", \"message\": \"Live Translation requires Pro Plus or Enterprise plan.\"}"));
+                    String errorJson = objectMapper.writeValueAsString(Map.of(
+                            "type", "error",
+                            "code", "PLAN_UPGRADE_REQUIRED",
+                            "message", "Live Translation requires Pro Plus or Enterprise plan."));
+                    session.sendMessage(new TextMessage(errorJson));
                     return;
                 }
             }
@@ -199,7 +203,10 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
             }
         } catch (Exception e) {
             log.error("Failed to parse/forward client text message for session {}: {}", session.getId(), e.getMessage());
-            session.sendMessage(new TextMessage("{\"type\": \"error\", \"message\": \"" + e.getMessage() + "\"}"));
+            String errorJson = objectMapper.writeValueAsString(Map.of(
+                    "type", "error",
+                    "message", "Invalid or malformed message payload."));
+            session.sendMessage(new TextMessage(errorJson));
         }
     }
 

@@ -133,20 +133,38 @@ final class SarvamLiveSTTService {
     // MARK: - Internal Microphone & WebSocket Engine
     @MainActor
     private func connectAndRecord() {
-        // 1. Establish WebSocket Connection to SpeakIT backend proxy
-        let wsBase = APIEndpoint.baseURL
-            .replacingOccurrences(of: "https://", with: "wss://")
-            .replacingOccurrences(of: "http://", with: "ws://")
-        
-        let token = KeychainHelper.shared.getToken() ?? ""
-        let encodedLang = languageCode.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? languageCode
-        let encodedMode = mode.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? mode
-        guard let url = URL(string: "\(wsBase)/ws/live-stt?token=\(token)&language_code=\(encodedLang)&mode=\(encodedMode)") else {
-            self.isConnecting = false
-            self.errorMessage = "Invalid WebSocket connection URL."
-            return
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let ticket: String
+            do {
+                ticket = try await HTTPClient.shared.fetchWSTicket()
+            } catch {
+                self.isConnecting = false
+                self.errorMessage = "Unable to authenticate live speech session."
+                return
+            }
+
+            guard let url = Self.buildWebSocketURL(
+                baseURL: APIEndpoint.baseURL,
+                path: "/ws/live-stt",
+                queryItems: [
+                    URLQueryItem(name: "ticket", value: ticket),
+                    URLQueryItem(name: "language_code", value: self.languageCode),
+                    URLQueryItem(name: "mode", value: self.mode)
+                ]
+            ) else {
+                self.isConnecting = false
+                self.errorMessage = "Invalid WebSocket connection URL."
+                return
+            }
+
+            self.openWebSocketAndStartCapture(url: url)
         }
-        
+    }
+
+    @MainActor
+    private func openWebSocketAndStartCapture(url: URL) {
+        guard self.isConnecting else { return }
         let task = urlSession?.webSocketTask(with: url)
         self.webSocketTask = task
         task?.resume()
@@ -347,6 +365,31 @@ final class SarvamLiveSTTService {
         }
     }
     
+    nonisolated static func buildWebSocketURL(
+        baseURL: String,
+        ticket: String,
+        languageCode: String,
+        mode: String
+    ) -> URL? {
+        HTTPClient.buildWebSocketURL(
+            baseURL: baseURL,
+            path: "/ws/live-stt",
+            queryItems: [
+                URLQueryItem(name: "ticket", value: ticket),
+                URLQueryItem(name: "language_code", value: languageCode),
+                URLQueryItem(name: "mode", value: mode)
+            ]
+        )
+    }
+
+    nonisolated static func buildWebSocketURL(
+        baseURL: String,
+        path: String,
+        queryItems: [URLQueryItem]
+    ) -> URL? {
+        HTTPClient.buildWebSocketURL(baseURL: baseURL, path: path, queryItems: queryItems)
+    }
+
     nonisolated static func computePcmFrameCapacity(
         frameLength: AVAudioFrameCount,
         inputSampleRate: Double,
