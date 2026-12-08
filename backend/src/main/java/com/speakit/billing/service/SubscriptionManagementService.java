@@ -126,28 +126,6 @@ public class SubscriptionManagementService {
     }
 
     /**
-     * Downgrades a user's plan immediately while keeping period validity.
-     * Updates plan type and quota to the lower tier and cancels recurring auto-renewals.
-     */
-    @Transactional
-    public void downgradeUser(User user, PlanType lowerPlan) {
-        log.info("Downgrading user: {} from {} to plan: {}", user.getUsername(), user.getPlanType(), lowerPlan);
-
-        Subscription activeSub = subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, SubscriptionStatus.ACTIVE).orElse(null);
-
-        if (activeSub != null) {
-            scheduleRazorpayCycleEndCancel(user, activeSub);
-            activeSub.setPlanType(lowerPlan);
-            activeSub.setCancelAtPeriodEnd(true);
-            subscriptionRepository.save(activeSub);
-        }
-
-        user.setPlanType(lowerPlan);
-        userRepository.save(user);
-        evictUserSession(user);
-    }
-
-    /**
      * Schedules a downgrade for a user.
      * Per Industry Standards: Access remains until the current period ends.
      */

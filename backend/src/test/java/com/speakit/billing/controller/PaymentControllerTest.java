@@ -6,12 +6,16 @@ import com.speakit.billing.dto.ProrationQuoteResponse;
 import com.speakit.billing.entity.Payment;
 import com.speakit.billing.entity.PaymentStatus;
 import com.speakit.billing.entity.PlanType;
+import com.speakit.billing.entity.SubscriptionStatus;
 import com.speakit.billing.repository.PaymentRepository;
 import com.speakit.billing.repository.SubscriptionRepository;
 import com.speakit.billing.service.RazorpayService;
 import com.speakit.billing.service.SubscriptionManagementService;
+import com.speakit.parameter.service.SystemParameterService;
 import com.speakit.user.entity.User;
+import com.speakit.user.repository.UserRepository;
 import com.speakit.user.service.UserService;
+import com.speakit.user.service.UserSessionCacheService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -230,5 +234,44 @@ class PaymentControllerTest {
         assertTrue(response.getBody().contains("cancellation"));
         verify(subscriptionManagementService).cancelSubscription(testUser);
         verify(subscriptionManagementService).recordCancellationAudit(testUser, null);
+    }
+
+    @Test
+    void downgradePlan_toPaidLowerTier_schedulesDowngradeAtPeriodEndInsteadOfImmediateStrip() {
+        UserRepository realFlowUserRepo = mock(UserRepository.class);
+        SubscriptionManagementService realSubMgmt = new SubscriptionManagementService(
+                realFlowUserRepo,
+                subscriptionRepository,
+                null,
+                paymentRepository,
+                mock(SystemParameterService.class),
+                mock(UserSessionCacheService.class)
+        );
+        PaymentController controllerWithRealMgmt = new PaymentController(
+                razorpayService, userService, paymentRepository, subscriptionRepository, realSubMgmt);
+
+        java.time.LocalDateTime expiry = java.time.LocalDateTime.now().plusDays(15);
+        testUser.setPlanType(PlanType.PRO_PLUS);
+        testUser.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
+        testUser.setPlanExpiry(expiry);
+
+        when(httpRequest.getAttribute("userId")).thenReturn(100L);
+        when(userService.getUserById(100L)).thenReturn(testUser);
+        when(subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(testUser, SubscriptionStatus.ACTIVE))
+                .thenReturn(Optional.empty());
+
+        ResponseEntity<String> response = controllerWithRealMgmt.downgradePlan(PlanType.PRO, null, httpRequest);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(PlanType.PRO_PLUS, testUser.getPlanType(),
+                "Current paid plan must remain active until planExpiry");
+        assertEquals(PlanType.PRO, testUser.getPendingPlanType(),
+                "Target plan must be stored as pendingPlanType until planExpiry");
+
+        when(realFlowUserRepo.findUsersWithDuePendingDowngrade(expiry.plusSeconds(1)))
+                .thenReturn(List.of(testUser));
+        realSubMgmt.applyPendingDowngrades(expiry.plusSeconds(1));
+        assertEquals(PlanType.PRO, testUser.getPlanType());
+        assertNull(testUser.getPendingPlanType());
     }
 }
