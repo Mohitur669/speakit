@@ -111,37 +111,32 @@ class AccountDeletionTest {
     @Mock
     private AudioStorageService audioStorageService;
 
-    private AuthService authService;
+    private AccountMaintenanceService accountMaintenanceService;
     private UserController userController;
     private User testUser;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(
+        accountMaintenanceService = new AccountMaintenanceService(
                 userRepository,
                 pendingRegistrationRepository,
                 passwordEncoder,
-                jwtService,
                 otpVerificationRepository,
-                otpEmailSender,
-                wsTicketService,
-                webSocketConfig,
                 ttsHistoryRepository,
                 speechToTextRequestRepository,
-                subscriptionService,
-                avatarStorageService,
                 userAvatarHistoryRepository,
-                userSessionCacheService,
                 liveSessionTurnRepository,
                 subscriptionRepository,
                 paymentRepository,
                 logBackupAuditRepository,
+                userSessionCacheService,
+                avatarStorageService,
+                audioStorageService,
                 emailService,
-                discordService,
-                audioStorageService
+                discordService
         );
 
-        userController = new UserController(authService);
+        userController = new UserController(mock(UserService.class), accountMaintenanceService, mock(AuthService.class));
 
         testUser = User.builder()
                 .id(101L)
@@ -172,7 +167,7 @@ class AccountDeletionTest {
                         storageObj("transcribe-audio/u_101/rec1.wav", "https://r2.speakit.local/transcribe-audio/u_101/rec1.wav")
                 ));
 
-        Map<String, String> response = authService.deleteAccount("testuser", null);
+        Map<String, String> response = accountMaintenanceService.deleteAccount("testuser", null);
 
         assertNotNull(response);
         assertEquals("DELETED", response.get("status"));
@@ -218,7 +213,7 @@ class AccountDeletionTest {
         doThrow(new RuntimeException("Simulated R2 timeout"))
                 .when(audioStorageService).deleteAudio("translate-audio/u_101/broken.mp3", null);
 
-        Map<String, String> response = authService.deleteAccount("testuser", null);
+        Map<String, String> response = accountMaintenanceService.deleteAccount("testuser", null);
 
         assertEquals("DELETED", response.get("status"));
         verify(audioStorageService, times(1)).deleteAudio("translate-audio/u_101/healthy.mp3", null);
@@ -236,7 +231,7 @@ class AccountDeletionTest {
                 .reason("No longer needed")
                 .build();
 
-        Map<String, String> response = authService.deleteAccount("testuser", request);
+        Map<String, String> response = accountMaintenanceService.deleteAccount("testuser", request);
 
         assertNotNull(response);
         assertEquals("DELETED", response.get("status"));
@@ -254,7 +249,7 @@ class AccountDeletionTest {
                 .reason("Test")
                 .build();
 
-        assertThrows(BadCredentialsException.class, () -> authService.deleteAccount("testuser", request));
+        assertThrows(BadCredentialsException.class, () -> accountMaintenanceService.deleteAccount("testuser", request));
 
         // Ensure nothing was deleted or anonymized
         verify(userRepository, never()).hardDeleteById(anyLong());
@@ -283,7 +278,7 @@ class AccountDeletionTest {
     void testCascadingAccountDeletion_UserNotFound() {
         when(userRepository.findByUsername("unknown")).thenReturn(Optional.empty());
 
-        assertThrows(UsernameNotFoundException.class, () -> authService.deleteAccount("unknown", null));
+        assertThrows(UsernameNotFoundException.class, () -> accountMaintenanceService.deleteAccount("unknown", null));
         verify(userRepository, never()).delete(any());
     }
 

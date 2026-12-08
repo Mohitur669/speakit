@@ -34,6 +34,7 @@ import com.speakit.user.repository.UsageLedgerProjection;
 import com.speakit.user.repository.UserAvatarHistoryRepository;
 import com.speakit.user.repository.UserRepository;
 import com.speakit.user.service.AvatarStorageService;
+import com.speakit.user.service.UserService;
 import com.speakit.user.service.UserSessionCacheService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
@@ -91,12 +92,11 @@ class UsageLedgerNullUsageMonthTest {
         SpeechToTextRequestRepository sttRepo = mock(SpeechToTextRequestRepository.class);
         SubscriptionService subSvc = realSubService(mock(SystemParameterService.class), historyRepo);
 
-        AuthService authService = new AuthService(
-                userRepo, mock(PendingRegistrationRepository.class), mock(PasswordEncoder.class), mock(JwtService.class),
-                mock(OtpVerificationRepository.class), mock(OtpEmailSender.class), mock(WSTicketService.class), mock(WebSocketConfig.class),
+        UserService userService = new UserService(
+                userRepo, mock(PasswordEncoder.class), mock(JwtService.class),
+                mock(OtpVerificationRepository.class), mock(OtpEmailSender.class), mock(WebSocketConfig.class),
                 historyRepo, sttRepo, subSvc, mock(AvatarStorageService.class), mock(UserAvatarHistoryRepository.class),
-                mock(UserSessionCacheService.class), mock(LiveSessionTurnRepository.class), mock(SubscriptionRepository.class),
-                mock(PaymentRepository.class), mock(LogBackupAuditRepository.class), mock(EmailService.class), mock(DiscordService.class)
+                mock(UserSessionCacheService.class)
         );
         User user = User.builder()
                 .id(1L).username("alice").email("a@b.com").password("p").role("ROLE_USER")
@@ -107,7 +107,7 @@ class UsageLedgerNullUsageMonthTest {
         when(historyRepo.sumCharactersUsedSince(eq(1L), any())).thenReturn(0L);
         when(sttRepo.sumCharactersUsedSince(eq(1L), any())).thenReturn(0L);
 
-        AuthResponse profile = assertDoesNotThrow(() -> authService.getUserProfile("alice"));
+        AuthResponse profile = assertDoesNotThrow(() -> userService.getUserProfile("alice"));
         assertEquals(0, profile.getCharactersUsed());
     }
 

@@ -1,6 +1,5 @@
 package com.speakit.user.service;
 
-import com.speakit.auth.service.AuthService;
 import com.speakit.billing.entity.PlanType;
 import com.speakit.billing.entity.SubscriptionStatus;
 import com.speakit.billing.service.SubscriptionService;
@@ -47,16 +46,16 @@ class AvatarDailyLimitTest {
     private SubscriptionService subscriptionService;
 
     @InjectMocks
-    private AuthService authService;
+    private UserService userService;
 
     private User testUser;
     private MockMultipartFile mockFile;
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(authService, "avatarDailyLimit", 2);
-        ReflectionTestUtils.setField(authService, "sessionDurationMs", 7200000L);
-        ReflectionTestUtils.setField(authService, "idleTimeoutMs", 60000L);
+        ReflectionTestUtils.setField(userService, "avatarDailyLimit", 2);
+        ReflectionTestUtils.setField(userService, "sessionDurationMs", 7200000L);
+        ReflectionTestUtils.setField(userService, "idleTimeoutMs", 60000L);
 
         testUser = User.builder()
                 .id(101L)
@@ -82,7 +81,7 @@ class AvatarDailyLimitTest {
         when(avatarStorageService.storeAvatar(eq(101L), any()))
                 .thenReturn(new AvatarStorageService.StoredAvatar("https://cdn.speakit.com/avatars/u_101_1.jpg", "avatars/u_101_1.jpg", 1024L, "image/jpeg"));
 
-        AvatarResponse response = authService.updateAvatar("testcoder", mockFile);
+        AvatarResponse response = userService.updateAvatar("testcoder", mockFile);
 
         assertNotNull(response);
         assertEquals("https://cdn.speakit.com/avatars/u_101_1.jpg", response.getAvatarUrl());
@@ -106,7 +105,7 @@ class AvatarDailyLimitTest {
         when(avatarStorageService.storeAvatar(eq(101L), any()))
                 .thenReturn(new AvatarStorageService.StoredAvatar("https://cdn.speakit.com/avatars/u_101_2.jpg", "avatars/u_101_2.jpg", 1024L, "image/jpeg"));
 
-        AvatarResponse response = authService.updateAvatar("testcoder", mockFile);
+        AvatarResponse response = userService.updateAvatar("testcoder", mockFile);
 
         assertNotNull(response);
         assertEquals(2, response.getDailyLimit());
@@ -122,7 +121,7 @@ class AvatarDailyLimitTest {
                 .thenReturn(2L);
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
-                authService.updateAvatar("testcoder", mockFile)
+                userService.updateAvatar("testcoder", mockFile)
         );
 
         assertTrue(ex.getMessage().contains("Daily avatar change limit reached"));
@@ -139,7 +138,7 @@ class AvatarDailyLimitTest {
         when(userAvatarHistoryRepository.countByUserIdAndActionAndCreatedAtGreaterThanEqual(eq(101L), eq("UPLOAD"), any()))
                 .thenReturn(1L);
 
-        AvatarResponse response = authService.deleteAvatar("testcoder");
+        AvatarResponse response = userService.deleteAvatar("testcoder");
 
         assertNotNull(response);
         assertNull(response.getAvatarUrl());

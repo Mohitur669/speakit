@@ -9,6 +9,7 @@ import com.speakit.security.JwtAuthenticationFilter;
 import com.speakit.shared.aspect.RateLimitAction;
 import com.speakit.shared.aspect.RateLimited;
 import com.speakit.auth.service.AuthService;
+import com.speakit.user.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -33,9 +34,11 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final UserService userService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, UserService userService) {
         this.authService = authService;
+        this.userService = userService;
     }
 
     /**
@@ -91,7 +94,7 @@ public class AuthController {
     public ResponseEntity<AuthResponse> getMe() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         String username = (auth != null) ? auth.getName() : "";
-        return ResponseEntity.ok(authService.getUserProfile(username));
+        return ResponseEntity.ok(userService.getUserProfile(username));
     }
 
     /**

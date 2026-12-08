@@ -2,23 +2,15 @@ package com.speakit.auth.service;
 
 import com.speakit.auth.entity.OtpVerification;
 import com.speakit.auth.repository.OtpVerificationRepository;
-import com.speakit.auth.repository.PendingRegistrationRepository;
 import com.speakit.billing.entity.PlanType;
 import com.speakit.billing.entity.SubscriptionStatus;
-import com.speakit.billing.repository.PaymentRepository;
-import com.speakit.billing.repository.SubscriptionRepository;
 import com.speakit.billing.service.SubscriptionService;
 import com.speakit.config.WebSocketConfig;
-import com.speakit.notification.repository.LogBackupAuditRepository;
-import com.speakit.notification.service.DiscordService;
-import com.speakit.notification.service.EmailService;
 import com.speakit.notification.service.OtpEmailSender;
 import com.speakit.security.JwtAuthenticationFilter;
 import com.speakit.security.JwtService;
-import com.speakit.stt.repository.LiveSessionTurnRepository;
 import com.speakit.stt.repository.SpeechToTextRequestRepository;
 import com.speakit.tts.repository.TtsHistoryRepository;
-import com.speakit.tts.service.WSTicketService;
 import com.speakit.user.dto.UpdateUsernameRequest;
 import com.speakit.user.dto.UserProfileUpdateRequest;
 import com.speakit.user.entity.User;
@@ -26,6 +18,7 @@ import com.speakit.user.repository.UserAvatarHistoryRepository;
 import com.speakit.user.repository.UserRepository;
 import com.speakit.user.repository.UserSessionProjection;
 import com.speakit.user.service.AvatarStorageService;
+import com.speakit.user.service.UserService;
 import com.speakit.user.service.UserSessionCacheService;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.AfterEach;
@@ -56,27 +49,19 @@ import static org.mockito.Mockito.*;
 class AuthServiceUsernameSessionTest {
 
     @Mock private UserRepository userRepository;
-    @Mock private PendingRegistrationRepository pendingRegistrationRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private JwtService jwtService;
     @Mock private OtpVerificationRepository otpVerificationRepository;
     @Mock private OtpEmailSender otpEmailSender;
-    @Mock private WSTicketService wsTicketService;
     @Mock private WebSocketConfig webSocketConfig;
     @Mock private TtsHistoryRepository ttsHistoryRepository;
     @Mock private SpeechToTextRequestRepository speechToTextRequestRepository;
     @Mock private SubscriptionService subscriptionService;
     @Mock private AvatarStorageService avatarStorageService;
     @Mock private UserAvatarHistoryRepository userAvatarHistoryRepository;
-    @Mock private LiveSessionTurnRepository liveSessionTurnRepository;
-    @Mock private SubscriptionRepository subscriptionRepository;
-    @Mock private PaymentRepository paymentRepository;
-    @Mock private LogBackupAuditRepository logBackupAuditRepository;
-    @Mock private EmailService emailService;
-    @Mock private DiscordService discordService;
 
     private UserSessionCacheService realSessionCache;
-    private AuthService authService;
+    private UserService userService;
     private JwtAuthenticationFilter jwtFilter;
 
     private AtomicReference<String> persistedUsername;
@@ -87,13 +72,11 @@ class AuthServiceUsernameSessionTest {
     void setUp() {
         SecurityContextHolder.clearContext();
         realSessionCache = new UserSessionCacheService(userRepository);
-        authService = new AuthService(
-                userRepository, pendingRegistrationRepository, passwordEncoder, jwtService,
-                otpVerificationRepository, otpEmailSender, wsTicketService, webSocketConfig,
+        userService = new UserService(
+                userRepository, passwordEncoder, jwtService,
+                otpVerificationRepository, otpEmailSender, webSocketConfig,
                 ttsHistoryRepository, speechToTextRequestRepository, subscriptionService,
-                avatarStorageService, userAvatarHistoryRepository, realSessionCache,
-                liveSessionTurnRepository, subscriptionRepository, paymentRepository,
-                logBackupAuditRepository, emailService, discordService
+                avatarStorageService, userAvatarHistoryRepository, realSessionCache
         );
         jwtFilter = new JwtAuthenticationFilter(jwtService, realSessionCache, userRepository);
 
@@ -164,7 +147,7 @@ class AuthServiceUsernameSessionTest {
 
         UpdateUsernameRequest req = new UpdateUsernameRequest();
         req.setUsername("newuser");
-        authService.updateUsername("olduser", req);
+        userService.updateUsername("olduser", req);
 
         assertTrue(persistedSessionVersion.get() > 8L, "sessionVersion must increment on username change");
         verify(webSocketConfig).notifyLogout("olduser");
@@ -208,7 +191,7 @@ class AuthServiceUsernameSessionTest {
         req.setCurrentPassword("secret");
         req.setOtp("123456");
         req.setUsername("renameduser");
-        authService.updateProfile("olduser", req);
+        userService.updateProfile("olduser", req);
 
         assertTrue(persistedSessionVersion.get() > 8L, "sessionVersion must increment on profile username change");
         verify(webSocketConfig).notifyLogout("olduser");

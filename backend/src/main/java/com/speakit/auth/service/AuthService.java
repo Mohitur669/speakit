@@ -6,41 +6,19 @@ import com.speakit.auth.dto.ChangePasswordRequest;
 import com.speakit.auth.dto.ForgotPasswordRequest;
 import com.speakit.auth.dto.ResendOtpRequest;
 import com.speakit.auth.dto.ResetPasswordRequest;
-import com.speakit.auth.dto.VerifyEmailChangeRequest;
 import com.speakit.auth.dto.VerifyEmailRequest;
 import com.speakit.auth.entity.OtpVerification;
 import com.speakit.auth.entity.PendingRegistration;
 import com.speakit.auth.repository.OtpVerificationRepository;
 import com.speakit.auth.repository.PendingRegistrationRepository;
 import com.speakit.billing.entity.PlanType;
-import com.speakit.billing.repository.PaymentRepository;
-import com.speakit.billing.repository.SubscriptionRepository;
-import com.speakit.billing.service.SubscriptionService;
 import com.speakit.config.WebSocketConfig;
-import com.speakit.notification.repository.LogBackupAuditRepository;
-import com.speakit.notification.service.DiscordService;
-import com.speakit.notification.service.EmailService;
 import com.speakit.notification.service.OtpEmailSender;
-import com.speakit.security.JwtService;
 import com.speakit.shared.exception.BusinessException;
 import com.speakit.shared.util.Sanitizer;
-import com.speakit.stt.repository.LiveSessionTurnRepository;
-import com.speakit.stt.repository.SpeechToTextRequestRepository;
-import com.speakit.tts.repository.TtsHistoryRepository;
-import com.speakit.tts.service.AudioStorageService;
 import com.speakit.tts.service.WSTicketService;
-import com.speakit.user.dto.AvatarResponse;
-import com.speakit.user.dto.DeleteAccountRequest;
-import com.speakit.user.dto.UpdateEmailRequest;
-import com.speakit.user.dto.UpdateFullNameRequest;
-import com.speakit.user.dto.UpdatePhoneRequest;
-import com.speakit.user.dto.UpdateUsernameRequest;
-import com.speakit.user.dto.UserProfileUpdateRequest;
 import com.speakit.user.entity.User;
-import com.speakit.user.repository.UserAvatarHistoryRepository;
 import com.speakit.user.repository.UserRepository;
-import com.speakit.user.service.AccountMaintenanceService;
-import com.speakit.user.service.AvatarStorageService;
 import com.speakit.user.service.UserService;
 import com.speakit.user.service.UserSessionCacheService;
 import lombok.extern.slf4j.Slf4j;
@@ -49,11 +27,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.time.LocalDateTime;
-import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -69,10 +44,6 @@ public class AuthService {
     private final WebSocketConfig webSocketConfig;
     private final UserSessionCacheService userSessionCacheService;
     private final UserService userService;
-
-    // Populated only by legacy 20/21-arg test constructors for compatibility
-    private UserService compatUserDelegate;
-    private AccountMaintenanceService compatMaintenanceDelegate;
 
     @Value("${auth.session-duration-ms:7200000}")
     private long sessionDurationMs = 7200000L;
@@ -107,94 +78,6 @@ public class AuthService {
         this.webSocketConfig = webSocketConfig;
         this.userSessionCacheService = userSessionCacheService;
         this.userService = userService;
-    }
-
-    @Deprecated(forRemoval = false)
-    public AuthService(
-            UserRepository userRepository,
-            PendingRegistrationRepository pendingRegistrationRepository,
-            PasswordEncoder passwordEncoder,
-            JwtService jwtService,
-            OtpVerificationRepository otpVerificationRepository,
-            OtpEmailSender otpEmailSender,
-            WSTicketService wsTicketService,
-            WebSocketConfig webSocketConfig,
-            TtsHistoryRepository ttsHistoryRepository,
-            SpeechToTextRequestRepository speechToTextRequestRepository,
-            SubscriptionService subscriptionService,
-            AvatarStorageService avatarStorageService,
-            UserAvatarHistoryRepository userAvatarHistoryRepository,
-            UserSessionCacheService userSessionCacheService,
-            LiveSessionTurnRepository liveSessionTurnRepository,
-            SubscriptionRepository subscriptionRepository,
-            PaymentRepository paymentRepository,
-            LogBackupAuditRepository logBackupAuditRepository,
-            EmailService emailService,
-            DiscordService discordService
-    ) {
-        this(
-                userRepository, pendingRegistrationRepository, passwordEncoder, jwtService,
-                otpVerificationRepository, otpEmailSender, wsTicketService, webSocketConfig,
-                ttsHistoryRepository, speechToTextRequestRepository, subscriptionService,
-                avatarStorageService, userAvatarHistoryRepository, userSessionCacheService,
-                liveSessionTurnRepository, subscriptionRepository, paymentRepository,
-                logBackupAuditRepository, emailService, discordService, null
-        );
-    }
-
-    @Deprecated(forRemoval = false)
-    public AuthService(
-            UserRepository userRepository,
-            PendingRegistrationRepository pendingRegistrationRepository,
-            PasswordEncoder passwordEncoder,
-            JwtService jwtService,
-            OtpVerificationRepository otpVerificationRepository,
-            OtpEmailSender otpEmailSender,
-            WSTicketService wsTicketService,
-            WebSocketConfig webSocketConfig,
-            TtsHistoryRepository ttsHistoryRepository,
-            SpeechToTextRequestRepository speechToTextRequestRepository,
-            SubscriptionService subscriptionService,
-            AvatarStorageService avatarStorageService,
-            UserAvatarHistoryRepository userAvatarHistoryRepository,
-            UserSessionCacheService userSessionCacheService,
-            LiveSessionTurnRepository liveSessionTurnRepository,
-            SubscriptionRepository subscriptionRepository,
-            PaymentRepository paymentRepository,
-            LogBackupAuditRepository logBackupAuditRepository,
-            EmailService emailService,
-            DiscordService discordService,
-            AudioStorageService audioStorageService
-    ) {
-        this.userRepository = userRepository;
-        this.pendingRegistrationRepository = pendingRegistrationRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.otpVerificationRepository = otpVerificationRepository;
-        this.otpEmailSender = otpEmailSender;
-        this.wsTicketService = wsTicketService;
-        this.webSocketConfig = webSocketConfig;
-        this.userSessionCacheService = userSessionCacheService;
-        this.userService = null;
-        this.compatUserDelegate = new UserService(
-                userRepository, passwordEncoder, jwtService, otpVerificationRepository,
-                otpEmailSender, webSocketConfig, ttsHistoryRepository, speechToTextRequestRepository,
-                subscriptionService, avatarStorageService, userAvatarHistoryRepository, userSessionCacheService
-        );
-        this.compatMaintenanceDelegate = new AccountMaintenanceService(
-                userRepository, pendingRegistrationRepository, passwordEncoder, otpVerificationRepository,
-                ttsHistoryRepository, speechToTextRequestRepository, userAvatarHistoryRepository,
-                liveSessionTurnRepository, subscriptionRepository, paymentRepository,
-                logBackupAuditRepository, userSessionCacheService, avatarStorageService,
-                audioStorageService, emailService, discordService
-        );
-    }
-
-    private UserService userDelegate() {
-        if (userService != null) {
-            return userService;
-        }
-        compatUserDelegate.configureRuntimeSettings(sessionDurationMs, idleTimeoutMs, otpExpiryMinutes, avatarDailyLimit);
-        return compatUserDelegate;
     }
 
     @Transactional
@@ -626,32 +509,5 @@ public class AuthService {
         user.setSessionVersion(currentVersion + 1);
         webSocketConfig.notifyLogout(user.getUsername());
         userRepository.save(user);
-    }
-
-    // --- Compatibility forwarders for unmodified AuthService tests ---
-
-    public AuthResponse getUserProfile(String username) { return userDelegate().getUserProfile(username); }
-    @Transactional public void requestProfileUpdate(String u, String p) { userDelegate().requestProfileUpdate(u, p); }
-    @Transactional public void requestProfileUpdate(String u) { userDelegate().requestProfileUpdate(u); }
-    @Transactional public AuthResponse updateProfile(String u, UserProfileUpdateRequest r) { return userDelegate().updateProfile(u, r); }
-    @Transactional public AuthResponse updateFullName(String u, UpdateFullNameRequest r) { return userDelegate().updateFullName(u, r); }
-    @Transactional public AuthResponse updateUsername(String u, UpdateUsernameRequest r) { return userDelegate().updateUsername(u, r); }
-    @Transactional public AuthResponse updatePhoneNumber(String u, UpdatePhoneRequest r) { return userDelegate().updatePhoneNumber(u, r); }
-    @Transactional public void requestEmailChangeOtp(String u, String p) { userDelegate().requestEmailChangeOtp(u, p); }
-    @Transactional public AuthResponse updateEmail(String u, UpdateEmailRequest r) { return userDelegate().updateEmail(u, r); }
-    @Transactional public AuthResponse verifyEmailChange(String u, VerifyEmailChangeRequest r) { return userDelegate().verifyEmailChange(u, r); }
-    @Transactional public AuthResponse cancelProfileChanges(String u) { return userDelegate().cancelProfileChanges(u); }
-    @Transactional public void resendProfileOtp(String u) { userDelegate().resendProfileOtp(u); }
-    @Transactional public AvatarResponse updateAvatar(String u, MultipartFile f) throws IOException { return userDelegate().updateAvatar(u, f); }
-    @Transactional public AvatarResponse deleteAvatar(String u) { return userDelegate().deleteAvatar(u); }
-
-    @Transactional
-    public Map<String, String> deleteAccount(String username, DeleteAccountRequest request) {
-        return compatMaintenanceDelegate.deleteAccount(username, request);
-    }
-
-    @Transactional
-    public void purgeStaleUnverifiedAccounts() {
-        compatMaintenanceDelegate.purgeStaleUnverifiedAccounts();
     }
 }

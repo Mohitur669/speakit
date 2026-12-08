@@ -2,6 +2,7 @@ package com.speakit.auth.controller;
 
 import com.speakit.auth.dto.AuthResponse;
 import com.speakit.auth.service.AuthService;
+import com.speakit.user.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -29,7 +30,7 @@ class AuthControllerCookieTest {
                 .sessionDurationMs(7_200_000L)
                 .build());
 
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService)).build();
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, mock(UserService.class))).build();
 
         mockMvc.perform(post("/api/auth/login")
                         .header("X-Forwarded-Proto", "https")
@@ -48,7 +49,7 @@ class AuthControllerCookieTest {
     @Test
     void logout_expiresAuthCookie() throws Exception {
         AuthService authService = mock(AuthService.class);
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService)).build();
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, mock(UserService.class))).build();
 
         mockMvc.perform(post("/api/auth/logout")
                         .header("X-Forwarded-Proto", "https"))

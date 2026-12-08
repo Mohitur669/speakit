@@ -45,9 +45,9 @@ class AuthServiceBoundaryTest {
         assertTrue(maintenancePurge.isAnnotationPresent(Scheduled.class),
                 "AccountMaintenanceService.purgeStaleUnverifiedAccounts must carry @Scheduled");
 
-        Method authPurge = AuthService.class.getMethod("purgeStaleUnverifiedAccounts");
-        assertFalse(authPurge.isAnnotationPresent(Scheduled.class),
-                "AuthService must not keep @Scheduled after moving maintenance to AccountMaintenanceService");
+        assertThrows(NoSuchMethodException.class,
+                () -> AuthService.class.getMethod("purgeStaleUnverifiedAccounts"),
+                "AuthService must not keep compatibility purgeStaleUnverifiedAccounts shim");
     }
 
     @Test
