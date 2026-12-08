@@ -7,9 +7,6 @@ import com.speakit.stt.repository.SpeechToTextRequestRepository;
 import com.speakit.tts.dto.TtsHistoryDto;
 import com.speakit.tts.repository.TtsHistoryRepository;
 import com.speakit.tts.service.AudioStorageService;
-import com.speakit.tts.service.PollyService;
-import com.speakit.tts.service.ElevenLabsService;
-import com.speakit.tts.service.SarvamService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,9 +42,6 @@ public class HistoryController {
     private final SpeechToTextRequestRepository speechToTextRequestRepository;
     private final LiveSessionTurnRepository liveSessionTurnRepository;
     private final AudioStorageService audioStorageService;
-    private final PollyService pollyService;
-    private final ElevenLabsService elevenLabsService;
-    private final SarvamService sarvamService;
 
     @GetMapping
     public ResponseEntity<PagedModel<TtsHistoryDto>> getHistory(
@@ -247,10 +241,6 @@ public class HistoryController {
         // Stream private audio directly after ownership authorization (never redirect to unauthenticated CDN URLs)
         try {
             InputStream audioStream = audioStorageService.getAudioInputStream(storageKey, audioUrl);
-            if (audioStream == null && ttsHistory != null) {
-                // Self-Healing On-Demand Synthesis Fallback for legacy TTS history items without storage
-                audioStream = resynthesizeAudio(ttsHistory);
-            }
             if (audioStream == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
             }
@@ -263,51 +253,6 @@ public class HistoryController {
         } catch (Exception e) {
             log.error("Failed to stream audio for history ID {} (user {}): {}", id, userId, e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
-        }
-    }
-
-    /**
-     * Resynthesizes audio on-demand for older history records where audio files were not stored,
-     * saving it to storage so subsequent plays are instant.
-     */
-    private @Nullable InputStream resynthesizeAudio(com.speakit.tts.entity.TtsHistory history) {
-        try {
-            String text = history.getFullText() != null ? history.getFullText() : history.getTextSnippet();
-            if (text == null || text.trim().isEmpty()) return null;
-
-            String voiceId = history.getVoiceId();
-            String format = history.getOutputFormat() != null ? history.getOutputFormat() : "mp3";
-            InputStream stream = null;
-
-            if ("NATURAL".equalsIgnoreCase(history.getVoiceType()) && elevenLabsService != null) {
-                stream = elevenLabsService.synthesizeSpeech(text, voiceId);
-            } else if ("INDIAN".equalsIgnoreCase(history.getVoiceType()) && sarvamService != null) {
-                stream = sarvamService.synthesizeSpeech(text, voiceId, "hi-IN", 1.0, 22050);
-            } else if (pollyService != null) {
-                software.amazon.awssdk.services.polly.model.Engine engine = 
-                        "NEURAL".equalsIgnoreCase(history.getVoiceType()) ? 
-                        software.amazon.awssdk.services.polly.model.Engine.NEURAL : 
-                        software.amazon.awssdk.services.polly.model.Engine.STANDARD;
-                stream = pollyService.synthesizeSpeech(text, voiceId, format, java.util.Map.of("engine", engine));
-            }
-
-            if (stream == null) return null;
-            byte[] bytes = stream.readAllBytes();
-
-            try {
-                Long ownerId = history.getUser() != null ? history.getUser().getId() : 0L;
-                var stored = audioStorageService.storeAudio(ownerId, bytes, format);
-                history.setAudioUrl(stored.url());
-                history.setStorageKey(stored.storageKey());
-                ttsHistoryRepository.save(history);
-            } catch (Exception e) {
-                log.warn("Failed to persist on-demand synthesized audio for history {}: {}", history.getId(), e.getMessage());
-            }
-
-            return new java.io.ByteArrayInputStream(bytes);
-        } catch (Exception e) {
-            log.error("On-demand synthesis failed for history ID {}: {}", history.getId(), e.getMessage());
-            return null;
         }
     }
 

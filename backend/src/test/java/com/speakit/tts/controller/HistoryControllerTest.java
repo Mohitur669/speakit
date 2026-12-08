@@ -7,9 +7,6 @@ import com.speakit.tts.dto.TtsHistoryDto;
 import com.speakit.tts.entity.TtsHistory;
 import com.speakit.tts.repository.TtsHistoryRepository;
 import com.speakit.tts.service.AudioStorageService;
-import com.speakit.tts.service.ElevenLabsService;
-import com.speakit.tts.service.PollyService;
-import com.speakit.tts.service.SarvamService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,15 +46,6 @@ class HistoryControllerTest {
     private AudioStorageService audioStorageService;
 
     @Mock
-    private PollyService pollyService;
-
-    @Mock
-    private ElevenLabsService elevenLabsService;
-
-    @Mock
-    private SarvamService sarvamService;
-
-    @Mock
     private HttpServletRequest httpRequest;
 
     private HistoryController historyController;
@@ -70,10 +58,7 @@ class HistoryControllerTest {
                 ttsHistoryRepository,
                 speechToTextRequestRepository,
                 liveSessionTurnRepository,
-                audioStorageService,
-                pollyService,
-                elevenLabsService,
-                sarvamService
+                audioStorageService
         );
         when(httpRequest.getAttribute("userId")).thenReturn(userId);
     }
@@ -275,5 +260,23 @@ class HistoryControllerTest {
         assertEquals("private, max-age=31536000, immutable",
                 response.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL));
         assertArrayEquals("PRIVATE_BYTES".getBytes(), ((Resource) response.getBody()).getContentAsByteArray());
+    }
+
+    @Test
+    void testGetHistoryAudio_whenStoredAudioMissing_returnsNotFoundWithoutResynthesis() throws Exception {
+        TtsHistory history = TtsHistory.builder()
+                .id(17L)
+                .voiceType("NATURAL")
+                .voiceId("el-voice")
+                .fullText("Expensive legacy text")
+                .outputFormat("mp3")
+                .build();
+        when(ttsHistoryRepository.findByIdAndUserId(17L, userId)).thenReturn(Optional.of(history));
+        when(audioStorageService.getAudioInputStream(null, null)).thenReturn(null);
+
+        ResponseEntity<?> response = historyController.getHistoryAudio(httpRequest, 17L);
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        verify(ttsHistoryRepository, never()).save(any());
     }
 }
