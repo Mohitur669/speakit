@@ -23,6 +23,7 @@ struct ProfileSettingsView: View {
         case contact
         case blog
         case billingHistory
+        case deleteAccount
         
         var id: String {
             switch self {
@@ -35,6 +36,7 @@ struct ProfileSettingsView: View {
             case .contact: return "contact"
             case .blog: return "blog"
             case .billingHistory: return "billingHistory"
+            case .deleteAccount: return "deleteAccount"
             }
         }
     }
@@ -42,13 +44,10 @@ struct ProfileSettingsView: View {
     // Sub-screens & Sheets
     @State private var activeSheet: ActiveSheet? = nil
     @State private var showSignOutAlert: Bool = false
-    @State private var showDeleteConfirmation: Bool = false
-    @State private var deletePassword: String = ""
     
     // Status & Feedback
     @State private var successMessage: String? = nil
     @State private var errorMessage: String? = nil
-    @State private var isDeletingAccount: Bool = false
     
     // Preferences (Stored locally)
     @AppStorage("hapticsEnabled") private var hapticsEnabled: Bool = true
@@ -108,6 +107,13 @@ struct ProfileSettingsView: View {
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
                     .presentationBackground(Color.speakitScreenBackground)
+            case .deleteAccount:
+                DeleteAccountConfirmationSheet {
+                    self.appState.logout()
+                }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Color.speakitScreenBackground)
             }
         }
         .alert("Sign Out", isPresented: $showSignOutAlert) {
@@ -117,17 +123,6 @@ struct ProfileSettingsView: View {
             }
         } message: {
             Text("Are you sure you want to sign out of SpeakIT?")
-        }
-        .alert("Permanently Delete Account?", isPresented: $showDeleteConfirmation) {
-            SecureField("Current Password", text: $deletePassword)
-            Button("Cancel", role: .cancel) {
-                deletePassword = ""
-            }
-            Button("Delete Forever", role: .destructive) {
-                executeAccountDeletion()
-            }
-        } message: {
-            Text("This action cannot be undone. Enter your current password to permanently delete your account, synthesis history, and usage quotas.")
         }
         .speakITToast(successMessage: $successMessage, errorMessage: $errorMessage, bottomPadding: 16)
     }
@@ -568,19 +563,13 @@ struct ProfileSettingsView: View {
                 
                 Button(action: {
                     HapticManager.shared.warning()
-                    deletePassword = ""
-                    showDeleteConfirmation = true
+                    activeSheet = .deleteAccount
                 }) {
                     HStack(spacing: 12) {
-                        if isDeletingAccount {
-                            ProgressView()
-                                .frame(width: 24)
-                        } else {
-                            Image(systemName: "trash.fill")
-                                .font(.speakitSecondary)
-                                .foregroundColor(Color.speakitDestructive)
-                                .frame(width: 24)
-                        }
+                        Image(systemName: "trash.fill")
+                            .font(.speakitSecondary)
+                            .foregroundColor(Color.speakitDestructive)
+                            .frame(width: 24)
                         
                         Text("Delete Account Permanently")
                             .font(.speakitSecondary.weight(.semibold))
@@ -593,7 +582,6 @@ struct ProfileSettingsView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(isDeletingAccount)
             }
             .background(Color.speakitCardSurface)
             .cornerRadius(16)
@@ -669,27 +657,95 @@ struct ProfileSettingsView: View {
         }
         return try? JSONEncoder().encode(DeleteAccountPayload(password: password))
     }
+}
 
-    private func executeAccountDeletion() {
-        guard let body = Self.encodeDeleteAccountBody(password: deletePassword) else {
+private struct DeleteAccountConfirmationSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    var onDeleted: () -> Void
+
+    @State private var password: String = ""
+    @State private var isDeleting: Bool = false
+    @State private var errorMessage: String? = nil
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text("This permanently removes your account, saved synthesis history, and usage quotas. This action cannot be undone.")
+                        .font(.speakitSecondary)
+                        .foregroundColor(Color.speakitTextSecondary)
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Current password")
+                            .font(.speakitCaption.weight(.semibold))
+                            .foregroundColor(Color.speakitTextSecondary)
+
+                        SpeakITTextField(
+                            placeholder: "Enter current password",
+                            text: $password,
+                            icon: "lock.fill",
+                            isSecure: true,
+                            textContentType: .password
+                        )
+                    }
+
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.speakitCaption)
+                            .foregroundColor(Color.speakitDestructive)
+                            .accessibilityAddTraits(.isStaticText)
+                    }
+
+                    SpeakITButton(
+                        title: "Delete Account Permanently",
+                        style: .destructive,
+                        isLoading: isDeleting,
+                        isEnabled: ProfileSettingsView.encodeDeleteAccountBody(password: password) != nil
+                    ) {
+                        submitDeletion()
+                    }
+                    .padding(.top, 4)
+                }
+                .padding(.horizontal, SpeakITSpacing.screenMargin)
+                .padding(.top, 16)
+                .padding(.bottom, 28)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            .background(Color.speakitScreenBackground)
+            .navigationTitle("Delete Account")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                    .disabled(isDeleting)
+                }
+            }
+        }
+    }
+
+    private func submitDeletion() {
+        guard let body = ProfileSettingsView.encodeDeleteAccountBody(password: password) else {
             errorMessage = "Please enter your current password to confirm account deletion."
             return
         }
-        isDeletingAccount = true
+        isDeleting = true
         errorMessage = nil
-        deletePassword = ""
-        
+
         Task {
             do {
                 let _: EmptyResponse = try await HTTPClient.shared.request(.deleteAccount, method: "DELETE", body: body)
                 await MainActor.run {
-                    self.isDeletingAccount = false
-                    self.appState.logout()
+                    isDeleting = false
+                    dismiss()
+                    onDeleted()
                 }
             } catch {
                 await MainActor.run {
-                    self.isDeletingAccount = false
-                    self.errorMessage = error.userFriendlyMessage
+                    isDeleting = false
+                    errorMessage = error.userFriendlyMessage
                 }
             }
         }
