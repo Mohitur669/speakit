@@ -2,7 +2,7 @@
     "info": {
         "_postman_id": "b4e9b07a-c09f-4374-ad82-c9844df870e4",
         "name": "SpeakIT API",
-        "description": "# SpeakIT Production API Collection\n\nOfficial Postman Collection for SpeakIT SaaS \u2014 AI Voice Generation (TTS) & Speech-to-Text (STT) Platform.\n\n## Authentication Flow\n1. **Register**: `POST /api/auth/register` initiates user registration with username, email, phone, and password.\n2. **Verify Email**: `POST /api/auth/verify-email` verifies the OTP sent to email and returns the initial JWT `token`.\n3. **Login**: `POST /api/auth/login` returns a JWT `token`. The test script automatically stores this in the `{{token}}` variable.\n4. **Authenticated Requests**: All protected endpoints use Bearer Token auth (`{{token}}`).\n5. **WebSocket Session**: `POST /api/auth/ws-ticket` issues a single-use ticket for secure WebSocket handshakes (`/ws/logout`).\n\n## Environment Variables\n- `baseUrl`: The root HTTP URL of the backend (Default: `http://localhost:8080`)\n- `wsUrl`: The root WebSocket URL of the backend (Default: `ws://localhost:8080`)\n- `token`: The active JWT Bearer token (populated automatically on Login/Verify Email)\n- `ticket`: Single-use ticket for WebSocket connections (populated automatically on Issue WS Ticket)\n\n## Included Domains\n- Authentication & Account Lifecycles\n- User Profile & Security Management\n- Text-to-Speech (TTS - AWS Polly, ElevenLabs, Sarvam AI)\n- Speech-to-Text & Translation (STT)\n- TTS History & Analytics\n- Billing & Razorpay Subscriptions\n- Webhooks (Razorpay event handler)\n- Contact & Enterprise Inquiries\n- System Parameters (Whitelist-protected dynamic feature flags)\n- WebSocket Real-Time Invalidation\n- Administration & Disaster Recovery (Cloudflare R2 Log Backups)",
+        "description": "# SpeakIT Production API Collection\n\nOfficial Postman Collection for SpeakIT SaaS \u2014 AI Voice Generation (TTS) & Speech-to-Text (STT) Platform.\n\n## Authentication Flow\n1. **Register**: `POST /api/auth/register` initiates user registration with username, email, phone, and password.\n2. **Verify Email**: `POST /api/auth/verify-email` verifies the OTP sent to email and returns the initial JWT `token`.\n3. **Login**: `POST /api/auth/login` returns a JWT `token`. The test script automatically stores this in the `{{token}}` variable.\n4. **Authenticated Requests**: All protected endpoints use Bearer Token auth (`{{token}}`).\n5. **WebSocket Session**: `POST /api/auth/ws-ticket` issues a single-use ticket for secure WebSocket handshakes (`/ws/logout`, `/ws/live-stt`, `/ws/live-tts`).\n\n## Environment Variables\n- `baseUrl`: The root HTTP URL of the backend (Default: `http://localhost:8080`)\n- `wsUrl`: The root WebSocket URL of the backend (Default: `ws://localhost:8080`)\n- `token`: The active JWT Bearer token (populated automatically on Login/Verify Email)\n- `ticket`: Single-use ticket for WebSocket connections (populated automatically on Issue WS Ticket)\n\n## Included Domains\n- Authentication & Account Lifecycles (`/api/auth`)\n- User Profile, Avatar & Security Management (`/api/v1/users`)\n- Text-to-Speech, Audio Tools & Long-Form PDF Jobs (`/api/tts`)\n- Speech-to-Text, Translation, Transliteration & Live Sessions (`/api/stt`)\n- History & Private Audio Streaming (`/api/history`)\n- Billing, Proration, Razorpay & Apple StoreKit Subscriptions (`/api/v1/payments`)\n- Webhooks (`/api/v1/webhooks`)\n- Contact & Enterprise Inquiries (`/api/contact`)\n- System Parameters (`/api/system-parameters`)\n- Real-Time WebSockets (`/ws/logout`, `/ws/live-stt`, `/ws/live-tts`)\n- Administration & Disaster Recovery (`/api/admin/logs`)",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
     },
     "item": [
@@ -21,7 +21,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"username\": \"testuser\",\n    \"email\": \"user@example.com\",\n    \"password\": \"Password123!\",\n    \"phoneNumber\": \"+15551234567\"\n}",
+                            "raw": "{\n    \"fullName\": \"Test User\",\n    \"username\": \"testuser\",\n    \"email\": \"user@example.com\",\n    \"password\": \"Password123!\",\n    \"phoneNumber\": \"+15551234567\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -488,7 +488,22 @@
                                 "request-update"
                             ]
                         },
-                        "description": "Dispatches an OTP to user's registered email before sensitive profile modifications can be performed."
+                        "description": "Initiates a profile update flow by sending a 6-digit OTP. Request body with `currentPassword` is optional depending on update flow.",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"currentPassword\": \"Password123!\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
                     }
                 },
                 {
@@ -513,7 +528,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"username\": \"updateduser\",\n    \"email\": \"updated@example.com\",\n    \"phoneNumber\": \"+15551234568\",\n    \"currentPassword\": \"Password123!\",\n    \"newPassword\": \"NewSecurePassword123!\",\n    \"otp\": \"123456\"\n}",
+                            "raw": "{\n    \"fullName\": \"Updated User\",\n    \"username\": \"updateduser\",\n    \"email\": \"updated@example.com\",\n    \"phoneNumber\": \"+15551234568\",\n    \"currentPassword\": \"Password123!\",\n    \"newPassword\": \"NewSecurePassword123!\",\n    \"otp\": \"123456\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -533,6 +548,227 @@
                             ]
                         },
                         "description": "Updates username, email, or phone number with mandatory OTP and current password validation."
+                    }
+                },
+                {
+                    "name": "Update Full Name",
+                    "request": {
+                        "method": "PUT",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"fullName\": \"Updated User\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/users/full-name",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "full-name"
+                            ]
+                        },
+                        "description": "Updates only the authenticated user's full name."
+                    }
+                },
+                {
+                    "name": "Update Username",
+                    "request": {
+                        "method": "PUT",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"username\": \"updateduser\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/users/username",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "username"
+                            ]
+                        },
+                        "description": "Updates username and issues a refreshed JWT/auth cookie."
+                    }
+                },
+                {
+                    "name": "Update Phone Number",
+                    "request": {
+                        "method": "PUT",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"phoneNumber\": \"+15551234568\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/users/phone-number",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "phone-number"
+                            ]
+                        },
+                        "description": "Updates phone number (also aliased at PUT /api/v1/users/phone)."
+                    }
+                },
+                {
+                    "name": "Request Email Change OTP",
+                    "request": {
+                        "method": "POST",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"currentPassword\": \"Password123!\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/users/email/request-otp",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "email",
+                                "request-otp"
+                            ]
+                        },
+                        "description": "Verifies currentPassword and dispatches an OTP for email update."
+                    }
+                },
+                {
+                    "name": "Update Email",
+                    "request": {
+                        "method": "PUT",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"newEmail\": \"updated@example.com\",\n    \"currentPassword\": \"Password123!\",\n    \"otp\": \"123456\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/users/email",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "email"
+                            ]
+                        },
+                        "description": "Completes separated email update using currentPassword and OTP."
                     }
                 },
                 {
@@ -611,6 +847,51 @@
                     }
                 },
                 {
+                    "name": "Request Password Change OTP",
+                    "request": {
+                        "method": "POST",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"currentPassword\": \"Password123!\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/users/password/request-otp",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "password",
+                                "request-otp"
+                            ]
+                        },
+                        "description": "Verifies currentPassword and dispatches a PASSWORD_CHANGE OTP."
+                    }
+                },
+                {
                     "name": "Change Password",
                     "request": {
                         "auth": {
@@ -632,7 +913,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"currentPassword\": \"Password123!\",\n    \"newPassword\": \"NewSecurePassword123!\"\n}",
+                            "raw": "{\n    \"currentPassword\": \"Password123!\",\n    \"newPassword\": \"NewSecurePassword123!\",\n    \"otp\": \"\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -651,7 +932,7 @@
                                 "password"
                             ]
                         },
-                        "description": "Changes the password for the authenticated user and resets session version."
+                        "description": "Changes the authenticated user's password (also aliased at POST /api/v1/users/change-password). Provide `otp` when completing an OTP-verified password change via POST /api/v1/users/password/request-otp."
                     }
                 },
                 {
@@ -682,6 +963,76 @@
                             ]
                         },
                         "description": "Cancels any pending unverified email or profile updates and clears cached OTPs."
+                    }
+                },
+                {
+                    "name": "Upload Avatar",
+                    "request": {
+                        "method": "POST",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [],
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "file",
+                                    "type": "file",
+                                    "src": []
+                                }
+                            ]
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/users/avatar",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "avatar"
+                            ]
+                        },
+                        "description": "Uploads and optimizes a profile avatar image to Cloudflare R2 (subject to daily limit)."
+                    }
+                },
+                {
+                    "name": "Delete Avatar",
+                    "request": {
+                        "method": "DELETE",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/users/avatar",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "avatar"
+                            ]
+                        },
+                        "description": "Removes the user's current profile avatar from Cloudflare R2."
                     }
                 },
                 {
@@ -841,7 +1192,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"text\": \"Welcome to SpeakIT text-to-speech platform.\",\n    \"voiceId\": \"Joanna\",\n    \"voiceName\": \"Joanna\",\n    \"voiceType\": \"NEURAL\",\n    \"outputFormat\": \"mp3\",\n    \"isElevenLabs\": false,\n    \"isSarvam\": false,\n    \"languageCode\": \"en-US\",\n    \"pace\": 1.0,\n    \"samplingRate\": 22050\n}",
+                            "raw": "{\n    \"text\": \"Welcome to SpeakIT text-to-speech platform.\",\n    \"voiceId\": \"Joanna\",\n    \"voiceName\": \"Joanna\",\n    \"voiceType\": \"NEURAL\",\n    \"outputFormat\": \"mp3\",\n    \"isElevenLabs\": false,\n    \"isSarvam\": false,\n    \"languageCode\": \"en-US\",\n    \"pace\": 1.0,\n    \"samplingRate\": 22050,\n    \"voiceStyle\": \"\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -884,7 +1235,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"text\": \"Streaming low-latency audio directly from AWS Polly engine.\",\n    \"voiceId\": \"Matthew\",\n    \"voiceName\": \"Matthew\",\n    \"voiceType\": \"NEURAL\",\n    \"outputFormat\": \"mp3\",\n    \"isElevenLabs\": false,\n    \"isSarvam\": false,\n    \"languageCode\": \"en-US\",\n    \"pace\": 1.0,\n    \"samplingRate\": 22050\n}",
+                            "raw": "{\n    \"text\": \"Streaming low-latency audio directly from AWS Polly engine.\",\n    \"voiceId\": \"Matthew\",\n    \"voiceName\": \"Matthew\",\n    \"voiceType\": \"NEURAL\",\n    \"outputFormat\": \"mp3\",\n    \"isElevenLabs\": false,\n    \"isSarvam\": false,\n    \"languageCode\": \"en-US\",\n    \"pace\": 1.0,\n    \"samplingRate\": 22050,\n    \"voiceStyle\": \"\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -903,6 +1254,328 @@
                             ]
                         },
                         "description": "Streams generated speech audio in real time for immediate playback."
+                    }
+                },
+                {
+                    "name": "Audio Isolation",
+                    "request": {
+                        "method": "POST",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [],
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "file",
+                                    "type": "file",
+                                    "src": []
+                                }
+                            ]
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/tts/audio-isolation",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "tts",
+                                "audio-isolation"
+                            ]
+                        },
+                        "description": "Removes background noise from uploaded audio via ElevenLabs Audio Isolation (requires PRO or higher)."
+                    }
+                },
+                {
+                    "name": "Speech-to-Speech (Voice Changer)",
+                    "request": {
+                        "method": "POST",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [],
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "file",
+                                    "type": "file",
+                                    "src": []
+                                },
+                                {
+                                    "key": "voiceId",
+                                    "value": "21m00Tcm4TlvDq8ikWAM",
+                                    "type": "text"
+                                }
+                            ]
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/tts/speech-to-speech",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "tts",
+                                "speech-to-speech"
+                            ]
+                        },
+                        "description": "Transforms source audio into a target ElevenLabs voice (requires PRO_PLUS or ENTERPRISE)."
+                    }
+                },
+                {
+                    "name": "Generate Sound Effect",
+                    "request": {
+                        "method": "POST",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"prompt\": \"Gentle rain falling on a tin roof at night\",\n    \"durationSeconds\": 5.0\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/tts/sound-effects",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "tts",
+                                "sound-effects"
+                            ]
+                        },
+                        "description": "Generates an AI sound effect from a text prompt (requires PRO_PLUS or ENTERPRISE)."
+                    }
+                },
+                {
+                    "name": "Analyze Document (PDF)",
+                    "request": {
+                        "method": "POST",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [],
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "file",
+                                    "type": "file",
+                                    "src": []
+                                }
+                            ]
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/tts/documents/analyze",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "tts",
+                                "documents",
+                                "analyze"
+                            ]
+                        },
+                        "description": "Extracts text, validates character/page limits, and stages a PDF returning a `documentToken` for long-form synthesis."
+                    }
+                },
+                {
+                    "name": "Submit Document Synthesis Job",
+                    "request": {
+                        "method": "POST",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [],
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "file",
+                                    "type": "file",
+                                    "src": []
+                                },
+                                {
+                                    "key": "voiceId",
+                                    "value": "Joanna",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "outputFormat",
+                                    "value": "mp3",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "title",
+                                    "value": "Sample Document",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "isElevenLabs",
+                                    "value": "false",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "isSarvam",
+                                    "value": "false",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "languageCode",
+                                    "value": "en-US",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "voiceStyle",
+                                    "value": "",
+                                    "type": "text",
+                                    "disabled": true
+                                }
+                            ]
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/tts/jobs/document",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "tts",
+                                "jobs",
+                                "document"
+                            ]
+                        },
+                        "description": "Uploads and queues an asynchronous long-form audiobook/document TTS job in one request."
+                    }
+                },
+                {
+                    "name": "Submit Long-Form TTS Job",
+                    "request": {
+                        "method": "POST",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"text\": \"Long-form text payload for asynchronous chunked synthesis...\",\n    \"title\": \"Sample Long-Form Audio\",\n    \"voiceId\": \"Joanna\",\n    \"voiceName\": \"Joanna\",\n    \"voiceType\": \"NEURAL\",\n    \"outputFormat\": \"mp3\",\n    \"isElevenLabs\": false,\n    \"isSarvam\": false,\n    \"languageCode\": \"en-US\",\n    \"pace\": 1.0,\n    \"samplingRate\": 22050,\n    \"voiceStyle\": \"\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/tts/jobs",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "tts",
+                                "jobs"
+                            ]
+                        },
+                        "description": "Queues a background long-form TTS synthesis job from `text` or a staged `documentToken` (+ optional `sourceFileName`)."
+                    }
+                },
+                {
+                    "name": "Get Long-Form Job Status",
+                    "request": {
+                        "method": "GET",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/tts/jobs/:jobId",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "tts",
+                                "jobs",
+                                ":jobId"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "jobId",
+                                    "value": "job-uuid-here",
+                                    "description": "Job ID returned by POST /api/tts/jobs or /api/tts/jobs/document"
+                                }
+                            ]
+                        },
+                        "description": "Polls status, progress percentage, chunk counts, and final `audioUrl` for a long-form TTS job."
                     }
                 }
             ],
@@ -945,6 +1618,12 @@
                                     "value": "SARVAM",
                                     "type": "text",
                                     "description": "Optional STT provider (SARVAM or ELEVEN_LABS)"
+                                },
+                                {
+                                    "key": "mode",
+                                    "value": "transcribe",
+                                    "type": "text",
+                                    "disabled": true
                                 }
                             ]
                         },
@@ -996,6 +1675,12 @@
                                     "value": "SARVAM",
                                     "type": "text",
                                     "description": "Optional STT provider"
+                                },
+                                {
+                                    "key": "mode",
+                                    "value": "transcribe",
+                                    "type": "text",
+                                    "disabled": true
                                 }
                             ]
                         },
@@ -1035,7 +1720,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"text\": \"Hello, welcome to SpeakIT translation service.\",\n    \"sourceLanguage\": \"en\",\n    \"targetLanguage\": \"hi\"\n}",
+                            "raw": "{\n    \"text\": \"Hello, welcome to SpeakIT translation service.\",\n    \"sourceLanguage\": \"en\",\n    \"targetLanguage\": \"hi\",\n    \"mode\": \"translate\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -1054,6 +1739,177 @@
                             ]
                         },
                         "description": "Translates transcribed text between supported languages."
+                    }
+                },
+                {
+                    "name": "Transliterate Text",
+                    "request": {
+                        "method": "POST",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"text\": \"Namaste Bharat\",\n    \"sourceLanguage\": \"en\",\n    \"targetLanguage\": \"hi\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/stt/transliterate",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "stt",
+                                "transliterate"
+                            ]
+                        },
+                        "description": "Converts text phonetically across Indian language scripts and Roman/Latin script."
+                    }
+                },
+                {
+                    "name": "Save Live Session",
+                    "request": {
+                        "method": "POST",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"sessionId\": \"b8c7d2f1-4a3e-4d9c-9f22-1234567890ab\",\n    \"sessionType\": \"CONVERSATION\",\n    \"title\": \"Live Conversation\",\n    \"language\": \"hi-IN, en-IN\",\n    \"mode\": \"translate\",\n    \"durationSeconds\": 42,\n    \"transcript\": \"Hello! Welcome to SpeakIT.\",\n    \"characterCount\": 26,\n    \"turns\": [\n        {\n            \"turnIndex\": 0,\n            \"speakerRole\": \"PERSON_A\",\n            \"speakerName\": \"Speaker A\",\n            \"sourceLanguage\": \"en-IN\",\n            \"originalText\": \"Hello! Welcome to SpeakIT.\",\n            \"targetLanguage\": \"hi-IN\",\n            \"translatedText\": \"\\u0928\\u092e\\u0938\\u094d\\u0924\\u0947! SpeakIT \\u092e\\u0947\\u0902 \\u0906\\u092a\\u0915\\u093e \\u0938\\u094d\\u0935\\u093e\\u0917\\u0924 \\u0939\\u0948\\u0964\",\n            \"characterCount\": 26\n        }\n    ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/stt/live/session",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "stt",
+                                "live",
+                                "session"
+                            ]
+                        },
+                        "description": "Persists a solo dictation (`SOLO`) or face-to-face (`CONVERSATION`) live session and ordered speaker turns."
+                    }
+                },
+                {
+                    "name": "Get Live Session Turns",
+                    "request": {
+                        "method": "GET",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/stt/live/session/:id/turns",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "stt",
+                                "live",
+                                "session",
+                                ":id",
+                                "turns"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "1",
+                                    "description": "SpeechToTextRequest session record ID"
+                                }
+                            ]
+                        },
+                        "description": "Retrieves ordered speaker turns (`LiveSessionTurnDto`) for a saved live session."
+                    }
+                },
+                {
+                    "name": "Export Transcript",
+                    "request": {
+                        "method": "GET",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/stt/session/:id/export?format=TXT",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "stt",
+                                "session",
+                                ":id",
+                                "export"
+                            ],
+                            "query": [
+                                {
+                                    "key": "format",
+                                    "value": "TXT",
+                                    "description": "TXT | SRT | VTT | MARKDOWN | MD"
+                                }
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "1",
+                                    "description": "SpeechToTextRequest session record ID"
+                                }
+                            ]
+                        },
+                        "description": "Exports a saved transcription session as TXT, SRT, VTT, or MARKDOWN attachment."
                     }
                 }
             ],
@@ -1077,7 +1933,7 @@
                         },
                         "method": "GET",
                         "url": {
-                            "raw": "{{baseUrl}}/api/history?page=0&size=20",
+                            "raw": "{{baseUrl}}/api/history?page=0&size=20&type=ALL",
                             "host": [
                                 "{{baseUrl}}"
                             ],
@@ -1095,10 +1951,52 @@
                                     "key": "size",
                                     "value": "20",
                                     "description": "Page size"
+                                },
+                                {
+                                    "key": "type",
+                                    "value": "ALL",
+                                    "description": "ALL | TTS | STT"
                                 }
                             ]
                         },
                         "description": "Retrieves paginated synthesis history logs for the current authenticated user."
+                    }
+                },
+                {
+                    "name": "Stream History Audio",
+                    "request": {
+                        "method": "GET",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/history/:id/audio",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "history",
+                                ":id",
+                                "audio"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "1",
+                                    "description": "TTS or STT history item ID"
+                                }
+                            ]
+                        },
+                        "description": "Streams stored audio bytes for a TTS or STT history entry after ownership verification."
                     }
                 },
                 {
@@ -1131,7 +2029,7 @@
                             }
                         },
                         "url": {
-                            "raw": "{{baseUrl}}/api/history/delete",
+                            "raw": "{{baseUrl}}/api/history/delete?type=ALL",
                             "host": [
                                 "{{baseUrl}}"
                             ],
@@ -1139,6 +2037,13 @@
                                 "api",
                                 "history",
                                 "delete"
+                            ],
+                            "query": [
+                                {
+                                    "key": "type",
+                                    "value": "ALL",
+                                    "description": "ALL | TTS | STT"
+                                }
                             ]
                         },
                         "description": "Deletes specific history IDs owned by the authenticated user (max 100 per request)."
@@ -1159,7 +2064,7 @@
                         },
                         "method": "DELETE",
                         "url": {
-                            "raw": "{{baseUrl}}/api/history/clear-all",
+                            "raw": "{{baseUrl}}/api/history/clear-all?type=ALL",
                             "host": [
                                 "{{baseUrl}}"
                             ],
@@ -1167,6 +2072,13 @@
                                 "api",
                                 "history",
                                 "clear-all"
+                            ],
+                            "query": [
+                                {
+                                    "key": "type",
+                                    "value": "ALL",
+                                    "description": "ALL | TTS | STT"
+                                }
                             ]
                         },
                         "description": "Deletes all synthesis history entries for the authenticated user."
@@ -1178,6 +2090,47 @@
         {
             "name": "6. Billing & Subscriptions",
             "item": [
+                {
+                    "name": "Get Proration Quote",
+                    "request": {
+                        "method": "GET",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/payments/proration-quote?targetPlan=PRO_PLUS&currency=INR",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments",
+                                "proration-quote"
+                            ],
+                            "query": [
+                                {
+                                    "key": "targetPlan",
+                                    "value": "PRO_PLUS",
+                                    "description": "FREE | PRO | PRO_PLUS | ENTERPRISE"
+                                },
+                                {
+                                    "key": "currency",
+                                    "value": "INR"
+                                }
+                            ]
+                        },
+                        "description": "Calculates unused billing cycle credit and prorated amount due when changing plans."
+                    }
+                },
                 {
                     "name": "Create Razorpay Order",
                     "request": {
@@ -1267,6 +2220,117 @@
                     }
                 },
                 {
+                    "name": "Downgrade to Free Plan",
+                    "request": {
+                        "method": "POST",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/payments/downgrade-free",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments",
+                                "downgrade-free"
+                            ]
+                        },
+                        "description": "Immediately downgrades the user's active subscription to the FREE tier and records an audit entry."
+                    }
+                },
+                {
+                    "name": "Schedule Plan Downgrade",
+                    "request": {
+                        "method": "POST",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"targetPlan\": \"PRO\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/payments/downgrade?targetPlan=PRO",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments",
+                                "downgrade"
+                            ],
+                            "query": [
+                                {
+                                    "key": "targetPlan",
+                                    "value": "PRO",
+                                    "description": "Target PlanType (FREE | PRO | PRO_PLUS)"
+                                }
+                            ]
+                        },
+                        "description": "Schedules a downgrade to a lower paid tier at current billing period end (or immediate demotion if FREE)."
+                    }
+                },
+                {
+                    "name": "Cancel Subscription",
+                    "request": {
+                        "method": "POST",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/payments/cancel",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments",
+                                "cancel"
+                            ]
+                        },
+                        "description": "Schedules active subscription cancellation at the end of the current billing period."
+                    }
+                },
+                {
                     "name": "Get Payment History",
                     "request": {
                         "auth": {
@@ -1306,6 +2370,51 @@
                         },
                         "description": "Retrieves paginated history of transactions and plan subscriptions."
                     }
+                },
+                {
+                    "name": "Verify Apple StoreKit Purchase",
+                    "request": {
+                        "method": "POST",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"transactionId\": \"2000000123456789\",\n    \"productId\": \"com.speakit.pro.monthly\",\n    \"amount\": 499.0,\n    \"currency\": \"INR\",\n    \"originalTransactionId\": \"2000000123456789\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/payments/apple/verify",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments",
+                                "apple",
+                                "verify"
+                            ]
+                        },
+                        "description": "Verifies an iOS StoreKit 2 purchase (when Apple sandbox verification is enabled) and activates the corresponding plan."
+                    }
                 }
             ],
             "description": "# 6. Billing & Subscriptions\n\nMonetization, tier entitlements, and payment processing integration powered by Razorpay. Manages subscription plans (Free, Pro, Pro Plus, Enterprise), order creation, and payment verification.\n\n### Available Endpoints in this Folder:\n- **`POST /api/v1/payments/create-order`**: Generates a verified Razorpay order for subscription plan upgrade or renewal.\n- **`POST /api/v1/payments/verify`**: Validates cryptographic Razorpay HMAC-SHA256 payment signature and activates plan tier entitlements.\n- **`GET /api/v1/payments/history`**: Retrieves historical payment transactions, order IDs, payment amounts, currencies, and invoice statuses."
@@ -1325,6 +2434,11 @@
                             {
                                 "key": "X-Razorpay-Signature",
                                 "value": "<razorpay_webhook_signature>"
+                            },
+                            {
+                                "key": "X-Razorpay-Event-Id",
+                                "value": "evt_example_123456",
+                                "disabled": true
                             }
                         ],
                         "body": {
@@ -1526,6 +2640,89 @@
                             ]
                         },
                         "description": "WebSocket endpoint for real-time session invalidation across multiple browser tabs. Handshake authenticated via single-use ticket."
+                    }
+                },
+                {
+                    "name": "WebSocket Live STT",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Upgrade",
+                                "value": "websocket"
+                            },
+                            {
+                                "key": "Connection",
+                                "value": "Upgrade"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{wsUrl}}/ws/live-stt?ticket={{ticket}}&language_code=en-IN&mode=transcribe",
+                            "host": [
+                                "{{wsUrl}}"
+                            ],
+                            "path": [
+                                "ws",
+                                "live-stt"
+                            ],
+                            "query": [
+                                {
+                                    "key": "ticket",
+                                    "value": "{{ticket}}",
+                                    "description": "Single-use ticket obtained from POST /api/auth/ws-ticket"
+                                },
+                                {
+                                    "key": "language_code",
+                                    "value": "en-IN",
+                                    "description": "Optional BCP-47 language code (e.g. en-IN, hi-IN)"
+                                },
+                                {
+                                    "key": "mode",
+                                    "value": "transcribe",
+                                    "description": "transcribe | translate"
+                                }
+                            ]
+                        },
+                        "description": "Real-time speech-to-text WebSocket proxy authenticated via single-use ticket."
+                    }
+                },
+                {
+                    "name": "WebSocket Live TTS",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Upgrade",
+                                "value": "websocket"
+                            },
+                            {
+                                "key": "Connection",
+                                "value": "Upgrade"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{wsUrl}}/ws/live-tts?ticket={{ticket}}&voiceId=21m00Tcm4TlvDq8ikWAM",
+                            "host": [
+                                "{{wsUrl}}"
+                            ],
+                            "path": [
+                                "ws",
+                                "live-tts"
+                            ],
+                            "query": [
+                                {
+                                    "key": "ticket",
+                                    "value": "{{ticket}}",
+                                    "description": "Single-use ticket obtained from POST /api/auth/ws-ticket"
+                                },
+                                {
+                                    "key": "voiceId",
+                                    "value": "21m00Tcm4TlvDq8ikWAM",
+                                    "description": "Required ElevenLabs voiceId"
+                                }
+                            ]
+                        },
+                        "description": "Real-time ElevenLabs streaming TTS WebSocket bridge authenticated via single-use ticket and required `voiceId`."
                     }
                 }
             ],
