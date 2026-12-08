@@ -16,14 +16,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.io.Resource;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.web.PagedModel;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import java.io.ByteArrayInputStream;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -199,5 +203,55 @@ class HistoryControllerTest {
         verify(liveSessionTurnRepository).softDeleteAllByUserId(eq(userId), any());
         verify(speechToTextRequestRepository).softDeleteAllByUserId(eq(userId), any());
         verifyNoInteractions(audioStorageService);
+    }
+
+    @Test
+    void testGetHistoryAudio_setsPrivateCacheControlHeader() throws Exception {
+        TtsHistory history = TtsHistory.builder()
+                .id(15L)
+                .storageKey("translate-audio/u_42_tts.mp3")
+                .audioUrl("/uploads/translate-audio/u_42_tts.mp3")
+                .outputFormat("mp3")
+                .build();
+        when(ttsHistoryRepository.findByIdAndUserId(15L, userId)).thenReturn(Optional.of(history));
+        when(audioStorageService.buildPublicUrl("translate-audio/u_42_tts.mp3")).thenReturn(null);
+        when(audioStorageService.getAudioInputStream("translate-audio/u_42_tts.mp3", "/uploads/translate-audio/u_42_tts.mp3"))
+                .thenReturn(new ByteArrayInputStream("TTS_BYTES".getBytes()));
+
+        ResponseEntity<?> response = historyController.getHistoryAudio(httpRequest, 15L);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("private, max-age=31536000, immutable",
+                response.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL));
+    }
+
+    @Test
+    void testGetHistoryAudio_fallsBackToLocalSttAudioForOwner_andRejectsNonOwner() throws Exception {
+        SpeechToTextRequest sttRecord = SpeechToTextRequest.builder()
+                .id(99L)
+                .storageKey("transcribe-audio/u_42_memo.wav")
+                .audioUrl("/uploads/transcribe-audio/u_42_memo.wav")
+                .originalFilename("memo.wav")
+                .build();
+        when(ttsHistoryRepository.findByIdAndUserId(99L, userId)).thenReturn(Optional.empty());
+        when(speechToTextRequestRepository.findByIdAndUserId(99L, userId)).thenReturn(Optional.of(sttRecord));
+        when(audioStorageService.buildPublicUrl("transcribe-audio/u_42_memo.wav")).thenReturn(null);
+        when(audioStorageService.getAudioInputStream("transcribe-audio/u_42_memo.wav", "/uploads/transcribe-audio/u_42_memo.wav"))
+                .thenReturn(new ByteArrayInputStream("STT_WAV_BYTES".getBytes()));
+
+        ResponseEntity<?> ownerResp = historyController.getHistoryAudio(httpRequest, 99L);
+
+        assertEquals(HttpStatus.OK, ownerResp.getStatusCode());
+        assertEquals("private, max-age=31536000, immutable",
+                ownerResp.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL));
+        assertArrayEquals("STT_WAV_BYTES".getBytes(), ((Resource) ownerResp.getBody()).getContentAsByteArray());
+
+        HttpServletRequest otherRequest = mock(HttpServletRequest.class);
+        when(otherRequest.getAttribute("userId")).thenReturn(777L);
+        when(ttsHistoryRepository.findByIdAndUserId(99L, 777L)).thenReturn(Optional.empty());
+        when(speechToTextRequestRepository.findByIdAndUserId(99L, 777L)).thenReturn(Optional.empty());
+
+        ResponseEntity<?> nonOwnerResp = historyController.getHistoryAudio(otherRequest, 99L);
+        assertEquals(HttpStatus.NOT_FOUND, nonOwnerResp.getStatusCode());
     }
 }

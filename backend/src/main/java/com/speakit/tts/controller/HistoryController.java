@@ -223,14 +223,26 @@ public class HistoryController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        var historyOpt = ttsHistoryRepository.findByIdAndUserId(id, userId);
-        if (historyOpt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+        var ttsOpt = ttsHistoryRepository.findByIdAndUserId(id, userId);
+        com.speakit.tts.entity.TtsHistory ttsHistory = ttsOpt.orElse(null);
+        String storageKey;
+        String audioUrl;
+        String outputFormat;
 
-        var history = historyOpt.get();
-        String storageKey = history.getStorageKey();
-        String audioUrl = history.getAudioUrl();
+        if (ttsHistory != null) {
+            storageKey = ttsHistory.getStorageKey();
+            audioUrl = ttsHistory.getAudioUrl();
+            outputFormat = ttsHistory.getOutputFormat();
+        } else {
+            var sttOpt = speechToTextRequestRepository.findByIdAndUserId(id, userId);
+            if (sttOpt.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+            }
+            var stt = sttOpt.get();
+            storageKey = stt.getStorageKey();
+            audioUrl = stt.getAudioUrl();
+            outputFormat = inferAudioFormat(storageKey, audioUrl, stt.getOriginalFilename());
+        }
 
         // 1. If storageKey exists, always build and redirect to latest canonical Cloudflare R2 CDN URL
         if (storageKey != null) {
@@ -249,18 +261,18 @@ public class HistoryController {
         // 2. Stream audio from storage (R2 or local fallback disk)
         try {
             InputStream audioStream = audioStorageService.getAudioInputStream(storageKey, audioUrl);
-            if (audioStream == null) {
-                // Self-Healing On-Demand Synthesis Fallback for legacy history items without storage
-                audioStream = resynthesizeAudio(history);
+            if (audioStream == null && ttsHistory != null) {
+                // Self-Healing On-Demand Synthesis Fallback for legacy TTS history items without storage
+                audioStream = resynthesizeAudio(ttsHistory);
             }
             if (audioStream == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
             }
 
-            MediaType mediaType = getMediaType(history.getOutputFormat());
+            MediaType mediaType = getMediaType(outputFormat);
             return ResponseEntity.ok()
                     .contentType(mediaType)
-                    .header(HttpHeaders.CACHE_CONTROL, "public, max-age=31536000, immutable")
+                    .header(HttpHeaders.CACHE_CONTROL, "private, max-age=31536000, immutable")
                     .body(new InputStreamResource(audioStream));
         } catch (Exception e) {
             log.error("Failed to stream audio for history ID {} (user {}): {}", id, userId, e.getMessage());
@@ -368,12 +380,27 @@ public class HistoryController {
         return ResponseEntity.noContent().build();
     }
 
+    private String inferAudioFormat(@Nullable String storageKey, @Nullable String audioUrl, @Nullable String originalFilename) {
+        for (String candidate : new String[]{storageKey, audioUrl, originalFilename}) {
+            if (candidate != null && candidate.contains(".")) {
+                String clean = candidate.contains("?") ? candidate.substring(0, candidate.indexOf('?')) : candidate;
+                int dot = clean.lastIndexOf('.');
+                if (dot >= 0 && dot < clean.length() - 1) {
+                    return clean.substring(dot + 1);
+                }
+            }
+        }
+        return "mp3";
+    }
+
     private MediaType getMediaType(String format) {
         if (format == null) return MediaType.parseMediaType("audio/mpeg");
         return switch (format.toLowerCase()) {
             case "mp3" -> MediaType.parseMediaType("audio/mpeg");
             case "ogg", "ogg_vorbis" -> MediaType.parseMediaType("audio/ogg");
             case "pcm", "wav", "wave" -> MediaType.parseMediaType("audio/wav");
+            case "webm" -> MediaType.parseMediaType("audio/webm");
+            case "m4a" -> MediaType.parseMediaType("audio/mp4");
             default -> MediaType.APPLICATION_OCTET_STREAM;
         };
     }
