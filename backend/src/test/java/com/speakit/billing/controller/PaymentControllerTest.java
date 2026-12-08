@@ -274,4 +274,17 @@ class PaymentControllerTest {
         assertEquals(PlanType.PRO, testUser.getPlanType());
         assertNull(testUser.getPendingPlanType());
     }
+
+    @Test
+    void getPaymentHistory_doesNotTriggerGlobalStalePaymentCleanup() throws Exception {
+        when(httpRequest.getAttribute("userId")).thenReturn(100L);
+        when(paymentRepository.findByUserIdOrderByCreatedAtDesc(eq(100L), any()))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+        ResponseEntity<PagedModel<PaymentHistoryDto>> response = paymentController.getPaymentHistory(httpRequest, 0, 20);
+        Thread.sleep(50);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(paymentRepository, never()).markStalePendingPaymentsAsFailed(any());
+    }
 }

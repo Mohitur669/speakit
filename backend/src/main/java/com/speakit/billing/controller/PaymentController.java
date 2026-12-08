@@ -19,8 +19,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import java.time.LocalDateTime;
-import java.util.concurrent.CompletableFuture;
 import org.springframework.data.web.PagedModel;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -156,14 +154,6 @@ public class PaymentController {
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-
-        CompletableFuture.runAsync(() -> {
-            try {
-                paymentRepository.markStalePendingPaymentsAsFailed(LocalDateTime.now().minusMinutes(30));
-            } catch (Exception e) {
-                log.debug("Async sweep stale pending payments notice: {}", e.getMessage());
-            }
-        });
 
         Page<PaymentHistoryDto> historyPage = paymentRepository
                 .findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(page, size))

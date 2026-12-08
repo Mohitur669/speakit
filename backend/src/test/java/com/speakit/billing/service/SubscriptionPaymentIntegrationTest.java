@@ -234,4 +234,13 @@ class SubscriptionPaymentIntegrationTest {
         // Must reflect PRO_PLUS immediately (without waiting 60s TTL)
         assertEquals(PlanType.PRO_PLUS, userSessionCacheService.getUserSession("testcoder").orElseThrow().getPlanType());
     }
+
+    @Test
+    void scheduledCleanupStalePendingPayments_marksStalePaymentsAsFailed() {
+        when(paymentRepository.markStalePendingPaymentsAsFailed(any(LocalDateTime.class))).thenReturn(3);
+
+        razorpayService.cleanupStalePendingPayments();
+
+        verify(paymentRepository, times(1)).markStalePendingPaymentsAsFailed(any(LocalDateTime.class));
+    }
 }
