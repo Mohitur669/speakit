@@ -1,35 +1,59 @@
 package com.speakit.tts.service;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.Ticker;
 import com.speakit.billing.entity.PlanType;
 import com.speakit.billing.service.SubscriptionService;
 import com.speakit.tts.dto.DocumentAnalysisDto;
 import com.speakit.tts.validator.PdfDocumentValidator;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Duration;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Enterprise Service for PDF parsing, text extraction, plan validation,
  * reading duration estimation, and staged document token management.
  */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class PdfProcessingService {
 
+    private static final int MAX_STAGED_DOCUMENTS = 200;
+    private static final Duration STAGED_DOC_TTL = Duration.ofMinutes(30);
+
     private final PdfDocumentValidator pdfDocumentValidator;
     private final SubscriptionService subscriptionService;
+    private final Cache<String, StagedDocument> stagedCache;
+
+    @Autowired
+    public PdfProcessingService(PdfDocumentValidator pdfDocumentValidator, SubscriptionService subscriptionService) {
+        this(pdfDocumentValidator, subscriptionService, Ticker.systemTicker());
+    }
+
+    PdfProcessingService(
+            PdfDocumentValidator pdfDocumentValidator,
+            SubscriptionService subscriptionService,
+            Ticker ticker
+    ) {
+        this.pdfDocumentValidator = pdfDocumentValidator;
+        this.subscriptionService = subscriptionService;
+        this.stagedCache = Caffeine.newBuilder()
+                .ticker(ticker)
+                .expireAfterWrite(STAGED_DOC_TTL)
+                .maximumSize(MAX_STAGED_DOCUMENTS)
+                .build();
+    }
 
     public record StagedDocument(
             String token,
@@ -41,9 +65,6 @@ public class PdfProcessingService {
             int estimatedDurationSeconds,
             long createdAt
     ) {}
-
-    private final Map<String, StagedDocument> stagedCache = new ConcurrentHashMap<>();
-    private static final long STAGED_DOC_TTL_MS = 30 * 60 * 1000L; // 30 minutes
 
     /**
      * Validates and analyzes an uploaded PDF document, extracting text and computing metrics.
@@ -145,7 +166,7 @@ public class PdfProcessingService {
      */
     public StagedDocument claimStagedDocument(String token, Long userId) {
         if (token == null || token.isBlank()) return null;
-        StagedDocument doc = stagedCache.get(token);
+        StagedDocument doc = stagedCache.getIfPresent(token);
         if (doc != null && (userId == null || doc.userId().equals(userId))) {
             return doc;
         }
@@ -157,7 +178,7 @@ public class PdfProcessingService {
      */
     public void removeStagedDocument(String token) {
         if (token != null) {
-            stagedCache.remove(token);
+            stagedCache.invalidate(token);
         }
     }
 
@@ -187,14 +208,5 @@ public class PdfProcessingService {
         } else {
             return String.format("%dm", minutes);
         }
-    }
-
-    /**
-     * Evicts expired staged documents every 5 minutes.
-     */
-    @Scheduled(fixedRate = 300_000)
-    public void cleanupExpiredStagedDocuments() {
-        long now = System.currentTimeMillis();
-        stagedCache.entrySet().removeIf(entry -> (now - entry.getValue().createdAt()) > STAGED_DOC_TTL_MS);
     }
 }

@@ -174,4 +174,49 @@ class PdfProcessingServiceTest {
         );
         assertTrue(ex.getMessage().contains("exceeds the maximum permitted file size"));
     }
+
+    @Test
+    @DisplayName("stagedCache is a bounded Caffeine cache enforcing max size under concurrent staging")
+    void testStagedCache_RespectsMaxSizeUnderConcurrentStaging() throws Exception {
+        byte[] pdfBytes = createTestPdf(1, "Concurrent staging test content.");
+        int uploads = 250;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        java.util.List<java.util.concurrent.Future<DocumentAnalysisDto>> futures = new java.util.ArrayList<>();
+        for (int i = 0; i < uploads; i++) {
+            final long userId = i + 1L;
+            futures.add(pool.submit(() -> pdfProcessingService.analyzeAndStage(
+                    new MockMultipartFile("file", "doc.pdf", "application/pdf", pdfBytes),
+                    userId,
+                    PlanType.PRO)));
+        }
+        for (var f : futures) {
+            assertNotNull(f.get().getDocumentToken());
+        }
+        pool.shutdownNow();
+
+        Object rawCache = org.springframework.test.util.ReflectionTestUtils.getField(pdfProcessingService, "stagedCache");
+        assertTrue(rawCache instanceof com.github.benmanes.caffeine.cache.Cache<?, ?>,
+                "stagedCache must be a bounded expiring Caffeine Cache");
+        com.github.benmanes.caffeine.cache.Cache<?, ?> cache = (com.github.benmanes.caffeine.cache.Cache<?, ?>) rawCache;
+        cache.cleanUp();
+        assertTrue(cache.estimatedSize() <= 200, "stagedCache size must remain bounded <= 200");
+    }
+
+    @Test
+    @DisplayName("stagedCache evicts staged documents automatically after 30-minute TTL")
+    void testStagedCache_EvictsAfter30MinuteTtl() throws Exception {
+        java.util.concurrent.atomic.AtomicLong fakeNanos = new java.util.concurrent.atomic.AtomicLong(0L);
+        PdfProcessingService timedService = new PdfProcessingService(
+                pdfDocumentValidator, subscriptionService, fakeNanos::get);
+
+        byte[] pdfBytes = createTestPdf(1, "TTL expiration test document.");
+        DocumentAnalysisDto analysis = timedService.analyzeAndStage(
+                new MockMultipartFile("file", "ttl.pdf", "application/pdf", pdfBytes), 42L, PlanType.PRO);
+
+        assertNotNull(timedService.claimStagedDocument(analysis.getDocumentToken(), 42L));
+
+        fakeNanos.addAndGet(java.util.concurrent.TimeUnit.MINUTES.toNanos(30) + 1L);
+        assertNull(timedService.claimStagedDocument(analysis.getDocumentToken(), 42L),
+                "Staged document must be evicted automatically after 30-minute TTL");
+    }
 }
