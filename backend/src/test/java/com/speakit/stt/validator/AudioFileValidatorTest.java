@@ -90,4 +90,12 @@ class AudioFileValidatorTest {
         );
         assertThrows(SttException.class, () -> validator.validate(file));
     }
+
+    @Test
+    void validate_MultipleDotsInValidFilename_Success() {
+        MockMultipartFile file = new MockMultipartFile(
+            "file", "call.2026.mp3", "audio/mpeg", new byte[10]
+        );
+        assertDoesNotThrow(() -> validator.validate(file));
+    }
 }

@@ -140,7 +140,7 @@ class PdfProcessingServiceTest {
     }
 
     @Test
-    @DisplayName("Rejects file with double extension")
+    @DisplayName("Rejects file with disallowed trailing extension after multiple dots")
     void testValidation_DoubleExtension() {
         byte[] bytes = new byte[]{0x25, 0x50, 0x44, 0x46, 0x2D};
         MockMultipartFile file = new MockMultipartFile("file", "trojan.pdf.exe", "application/pdf", bytes);
@@ -148,7 +148,16 @@ class PdfProcessingServiceTest {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
                 pdfProcessingService.analyzeAndStage(file, 42L, PlanType.PRO)
         );
-        assertTrue(ex.getMessage().contains("Double extensions are forbidden"));
+        assertTrue(ex.getMessage().contains("Only PDF documents (.pdf) are supported"));
+    }
+
+    @Test
+    @DisplayName("Accepts valid PDF filenames containing multiple dots")
+    void testValidation_MultipleDotsInValidPdfFilename() throws Exception {
+        byte[] pdfBytes = createTestPdf(1, "Quarterly revenue summary.");
+        MockMultipartFile file = new MockMultipartFile("file", "q4.report.v2.pdf", "application/pdf", pdfBytes);
+
+        assertDoesNotThrow(() -> pdfDocumentValidator.validate(file, PlanType.PRO));
     }
 
     @Test

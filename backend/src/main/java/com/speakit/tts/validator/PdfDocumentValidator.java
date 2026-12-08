@@ -36,12 +36,7 @@ public class PdfDocumentValidator {
             throw new IllegalArgumentException("Path traversal or invalid characters detected in filename.");
         }
 
-        // 1. Single extension check
-        if (filename.split("\\.").length > 2) {
-            throw new IllegalArgumentException("Double extensions are forbidden for security reasons.");
-        }
-
-        // 2. Extension check
+        // 1. Extension check
         int dotIndex = filename.lastIndexOf('.');
         String ext = (dotIndex != -1) ? filename.substring(dotIndex + 1).toLowerCase() : "";
         if (!"pdf".equals(ext)) {
