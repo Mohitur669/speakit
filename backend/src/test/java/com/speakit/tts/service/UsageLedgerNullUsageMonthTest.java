@@ -213,6 +213,8 @@ class UsageLedgerNullUsageMonthTest {
         UsageLedgerProjection ledger = nullMonthLedger(99999L, 0L);
         when(userRepo.findUsageLedgerById(1L)).thenReturn(Optional.of(ledger));
 
+        when(userRepo.tryConsumeTtsChars(eq(1L), eq(11L), eq(10000L), any(LocalDate.class))).thenReturn(1);
+
         WebSocketSession session = mock(WebSocketSession.class);
         Map<String, Object> attrs = new HashMap<>();
         when(session.getAttributes()).thenReturn(attrs);
@@ -223,6 +225,6 @@ class UsageLedgerNullUsageMonthTest {
         verify(session, never()).close(any());
 
         assertDoesNotThrow(() -> handler.handleMessage(session, new TextMessage("{\"text\":\"Hello world\"}")));
-        verify(userRepo).incrementTtsCharsUsed(eq(1L), eq(11L), any(LocalDate.class));
+        verify(userRepo).tryConsumeTtsChars(eq(1L), eq(11L), eq(10000L), any(LocalDate.class));
     }
 }
