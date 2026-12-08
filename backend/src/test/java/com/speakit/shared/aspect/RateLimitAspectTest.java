@@ -96,4 +96,23 @@ class RateLimitAspectTest {
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(iosRequest("198.51.100.99")));
         assertThrows(RateLimitExceededException.class, () -> aspect.enforceRateLimit(authJoinPoint("targetuser")));
     }
+
+    @Test
+    void directAttackerRotatingForgedCfHeader_sharesSingleRateLimitBucket() throws Throwable {
+        for (int i = 0; i < 3; i++) {
+            final int attempt = i;
+            MockHttpServletRequest req = new MockHttpServletRequest();
+            req.setRemoteAddr("198.51.100.77");
+            req.addHeader("CF-Connecting-IP", "203.0.113." + (10 + attempt));
+            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(req));
+            assertDoesNotThrow(() -> aspect.enforceRateLimit(authJoinPoint("victim" + attempt)));
+        }
+
+        MockHttpServletRequest fourthAttempt = new MockHttpServletRequest();
+        fourthAttempt.setRemoteAddr("198.51.100.77");
+        fourthAttempt.addHeader("CF-Connecting-IP", "203.0.113.99");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(fourthAttempt));
+        assertThrows(RateLimitExceededException.class, () -> aspect.enforceRateLimit(authJoinPoint("victim99")),
+                "Rotating spoofed CF-Connecting-IP from an untrusted origin peer must hit the same rate-limit bucket");
+    }
 }
