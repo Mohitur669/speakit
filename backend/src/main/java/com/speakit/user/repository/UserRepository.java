@@ -62,11 +62,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("""
         UPDATE User u SET
             u.monthlyTtsCharsUsed = CASE
-                WHEN u.usageMonth < :currentMonth THEN :chars
+                WHEN u.usageMonth IS NULL OR u.usageMonth < :currentMonth THEN :chars
                 ELSE u.monthlyTtsCharsUsed + :chars
             END,
             u.monthlySttCharsUsed = CASE
-                WHEN u.usageMonth < :currentMonth THEN 0
+                WHEN u.usageMonth IS NULL OR u.usageMonth < :currentMonth THEN 0
                 ELSE u.monthlySttCharsUsed
             END,
             u.usageMonth = :currentMonth

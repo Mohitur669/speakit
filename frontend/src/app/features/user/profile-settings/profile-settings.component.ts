@@ -1,11 +1,10 @@
 import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Subject } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { NavbarComponent } from '../../../shared/components/navbar/navbar.component';
 import { Country } from '../../../shared/models/country.model';
-import { isPasswordValid, mapValidationErrors, buildFormFields } from '../../../shared';
+import { isPasswordValid, createAvailabilityState } from '../../../shared';
 import { ProfileFormComponent } from './components/profile-form/profile-form.component';
 import { PasswordFormComponent } from './components/password-form/password-form.component';
 import { PasswordPolicyModalComponent } from '../../../shared/components/password-policy-modal/password-policy-modal.component';
@@ -65,12 +64,12 @@ import { ToastService } from '../../../core/services/toast.service';
                   [(email)]="email"
                   [(phoneNumber)]="phoneNumber"
                   [(selectedCountry)]="selectedCountry"
-                  [usernameTaken]="usernameTaken()"
-                  [emailTaken]="emailTaken()"
-                  [phoneTaken]="phoneTaken()"
-                  [usernameSubject]="usernameSubject"
-                  [emailSubject]="emailSubject"
-                  [phoneSubject]="phoneSubject"
+                  [usernameTaken]="availability.usernameTaken()"
+                  [emailTaken]="availability.emailTaken()"
+                  [phoneTaken]="availability.phoneTaken()"
+                  [usernameSubject]="availability.usernameSubject"
+                  [emailSubject]="availability.emailSubject"
+                  [phoneSubject]="availability.phoneSubject"
                 >
                 </app-profile-form>
               </div>
@@ -99,9 +98,9 @@ import { ToastService } from '../../../core/services/toast.service';
                     loading() ||
                     !username ||
                     !email ||
-                    usernameTaken() ||
-                    emailTaken() ||
-                    (phoneNumber && phoneTaken()) ||
+                    availability.usernameTaken() ||
+                    availability.emailTaken() ||
+                    (phoneNumber && availability.phoneTaken()) ||
                     !hasChanges()
                   "
                   class="min-h-[44px] px-8 py-3 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold shadow-sm transition-colors active:scale-95"
@@ -135,18 +134,9 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
   error = signal('');
   showPolicyModal = signal(false);
 
-  usernameTaken = signal(false);
-  emailTaken = signal(false);
-  phoneTaken = signal(false);
-
-  private destroy$ = new Subject<void>();
-  usernameSubject = new Subject<string>();
-  emailSubject = new Subject<string>();
-  phoneSubject = new Subject<string>();
-
-  private formSetup = buildFormFields();
+  protected readonly availability = createAvailabilityState();
   selectedCountry!: Country;
-  countries = this.formSetup.countries;
+  countries = this.availability.countries;
 
   authService = inject(AuthService);
   private toastService = inject(ToastService);
@@ -188,25 +178,15 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
       this.phoneNumber = rawPhone;
     }
 
-    mapValidationErrors({
-      usernameSubject: this.usernameSubject,
-      emailSubject: this.emailSubject,
-      phoneSubject: this.phoneSubject,
-      usernameTaken: this.usernameTaken,
-      emailTaken: this.emailTaken,
-      phoneTaken: this.phoneTaken,
-      destroy$: this.destroy$,
-      authService: this.authService,
-      selectedCountryCode: () => this.selectedCountry.code,
-      currentUsername: this.username,
-      currentEmail: this.email,
-      currentPhone: rawPhone,
+    this.availability.connect(this.authService, () => this.selectedCountry.code, {
+      username: this.username,
+      email: this.email,
+      phone: rawPhone,
     });
   }
 
   ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
+    this.availability.destroy();
   }
 
   onSubmit(): void {

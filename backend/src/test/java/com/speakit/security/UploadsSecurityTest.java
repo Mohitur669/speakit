@@ -9,9 +9,6 @@ import com.speakit.tts.controller.HistoryController;
 import com.speakit.tts.entity.TtsHistory;
 import com.speakit.tts.repository.TtsHistoryRepository;
 import com.speakit.tts.service.AudioStorageService;
-import com.speakit.tts.service.ElevenLabsService;
-import com.speakit.tts.service.PollyService;
-import com.speakit.tts.service.SarvamService;
 import com.speakit.user.repository.UserRepository;
 import com.speakit.user.repository.UserSessionProjection;
 import com.speakit.user.service.UserSessionCacheService;
@@ -78,9 +75,6 @@ class UploadsSecurityTest {
     @MockitoBean private SpeechToTextRequestRepository speechToTextRequestRepository;
     @MockitoBean private LiveSessionTurnRepository liveSessionTurnRepository;
     @MockitoBean private AudioStorageService audioStorageService;
-    @MockitoBean private PollyService pollyService;
-    @MockitoBean private ElevenLabsService elevenLabsService;
-    @MockitoBean private SarvamService sarvamService;
 
     private final List<Path> createdFiles = List.of(
             Paths.get("uploads", "translate-audio", "test_secret_tts.mp3"),
@@ -146,7 +140,6 @@ class UploadsSecurityTest {
                 .outputFormat("mp3")
                 .build();
         when(ttsHistoryRepository.findByIdAndUserId(10L, 42L)).thenReturn(Optional.of(history));
-        when(audioStorageService.buildPublicUrl("translate-audio/u_42_sample.mp3")).thenReturn(null);
         when(audioStorageService.getAudioInputStream("translate-audio/u_42_sample.mp3", "/uploads/translate-audio/u_42_sample.mp3"))
                 .thenReturn(new ByteArrayInputStream("OWNER_AUDIO_BYTES".getBytes()));
 

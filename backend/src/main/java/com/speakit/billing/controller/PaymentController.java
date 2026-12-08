@@ -19,6 +19,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.web.PagedModel;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -47,13 +48,18 @@ public class PaymentController {
         this.sandboxModeEnabled = sandboxModeEnabled;
     }
 
+    private @Nullable Long requireUserId(HttpServletRequest request) {
+        Object userId = request.getAttribute("userId");
+        return userId instanceof Long id ? id : null;
+    }
+
     @GetMapping("/proration-quote")
     public ResponseEntity<ProrationQuoteResponse> getProrationQuote(
             @RequestParam String targetPlan,
             @RequestParam(required = false, defaultValue = "INR") String currency,
             HttpServletRequest httpRequest) {
 
-        Long userId = (Long) httpRequest.getAttribute("userId");
+        Long userId = requireUserId(httpRequest);
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -67,8 +73,11 @@ public class PaymentController {
     public ResponseEntity<PaymentOrderResponse> createOrder(
             @RequestBody PaymentOrderRequest request,
             HttpServletRequest httpRequest) throws RazorpayException {
-        
-        Long userId = (Long) httpRequest.getAttribute("userId");
+
+        Long userId = requireUserId(httpRequest);
+        if (userId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
         User user = userService.getUserById(userId);
 
         PaymentOrderResponse response = razorpayService.createOrder(request, user);
@@ -80,7 +89,10 @@ public class PaymentController {
             @RequestBody PaymentVerificationRequest request,
             HttpServletRequest httpRequest) {
 
-        Long userId = (Long) httpRequest.getAttribute("userId");
+        Long userId = requireUserId(httpRequest);
+        if (userId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
         User user = userService.getUserById(userId);
 
         boolean isValid = razorpayService.verifyPayment(request, user);
@@ -93,7 +105,7 @@ public class PaymentController {
 
     @PostMapping("/downgrade-free")
     public ResponseEntity<String> downgradeToFree(HttpServletRequest httpRequest) {
-        Long userId = (Long) httpRequest.getAttribute("userId");
+        Long userId = requireUserId(httpRequest);
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -109,7 +121,7 @@ public class PaymentController {
             @RequestParam(required = false) PlanType targetPlan,
             @RequestBody(required = false) PlanDowngradeRequest body,
             HttpServletRequest httpRequest) {
-        Long userId = (Long) httpRequest.getAttribute("userId");
+        Long userId = requireUserId(httpRequest);
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -134,7 +146,7 @@ public class PaymentController {
 
     @PostMapping("/cancel")
     public ResponseEntity<String> cancelSubscription(HttpServletRequest httpRequest) {
-        Long userId = (Long) httpRequest.getAttribute("userId");
+        Long userId = requireUserId(httpRequest);
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -150,7 +162,7 @@ public class PaymentController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        Long userId = (Long) request.getAttribute("userId");
+        Long userId = requireUserId(request);
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -216,7 +228,7 @@ public class PaymentController {
             @Valid @RequestBody AppleVerificationRequest request,
             HttpServletRequest httpRequest) {
 
-        Long userId = (Long) httpRequest.getAttribute("userId");
+        Long userId = requireUserId(httpRequest);
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }

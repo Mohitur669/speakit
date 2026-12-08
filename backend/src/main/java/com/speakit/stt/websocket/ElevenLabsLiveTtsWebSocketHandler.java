@@ -185,17 +185,25 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
                     PlanType plan = (PlanType) clientSession.getAttributes().get("planType");
                     SubscriptionStatus status = (SubscriptionStatus) clientSession.getAttributes().get("subscriptionStatus");
                     LocalDateTime expiry = (LocalDateTime) clientSession.getAttributes().get("planExpiry");
-                    long usedChars = UserRepository.getCurrentMonthUsageChars(userRepository, userId);
-                    try {
-                        subscriptionService.validateMonthlyCharacterQuota(usedChars, charsToBill, plan, status, expiry);
-                    } catch (IllegalStateException ex) {
+                    PlanType effectivePlan = subscriptionService.getEffectivePlan(plan, status, expiry);
+                    if (effectivePlan.getRank() < PlanType.PRO_PLUS.getRank()) {
+                        log.info("Live TTS WS: Active Pro Plus subscription required for userId={}", userId);
+                        clientSession.close(new CloseStatus(4003, "Active Pro Plus subscription required"));
+                        closeUpstream(clientSession.getId());
+                        return;
+                    }
+                    int monthlyLimit = subscriptionService.getMonthlyCharacterLimit(effectivePlan);
+                    int updated = userRepository.tryConsumeTtsChars(
+                            userId, charsToBill, monthlyLimit, LocalDate.now().withDayOfMonth(1));
+                    if (updated == 0) {
                         log.info("Live TTS WS: Monthly character quota exhausted during session for userId={}", userId);
                         clientSession.close(new CloseStatus(4003, "Monthly character quota exceeded"));
                         closeUpstream(clientSession.getId());
                         return;
                     }
+                } else {
+                    userRepository.incrementTtsCharsUsed(userId, charsToBill, LocalDate.now().withDayOfMonth(1));
                 }
-                userRepository.incrementTtsCharsUsed(userId, charsToBill, LocalDate.now().withDayOfMonth(1));
             }
         }
 

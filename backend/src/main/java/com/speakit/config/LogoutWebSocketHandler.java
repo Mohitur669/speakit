@@ -19,6 +19,7 @@ import java.util.concurrent.CopyOnWriteArraySet;
 public class LogoutWebSocketHandler extends TextWebSocketHandler {
 
     private final WebSocketAuthHelper webSocketAuthHelper;
+    // shortcut: single-node Coolify deployment (1 backend replica), fan out force-logout events via Redis Pub/Sub when scaling past 1 replica
     private final Map<String, Set<WebSocketSession>> userSessions = new ConcurrentHashMap<>();
 
     public LogoutWebSocketHandler(WebSocketAuthHelper webSocketAuthHelper) {

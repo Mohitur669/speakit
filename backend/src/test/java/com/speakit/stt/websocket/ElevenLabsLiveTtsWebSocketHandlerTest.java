@@ -223,30 +223,97 @@ class ElevenLabsLiveTtsWebSocketHandlerTest {
                 org.springframework.test.util.ReflectionTestUtils.getField(liveHandler, "upstreamSessions");
         upstreams.put("test-session-live-tts", upstream);
 
-        com.speakit.user.repository.UsageLedgerProjection ledger1 = mock(com.speakit.user.repository.UsageLedgerProjection.class);
-        when(ledger1.getUsageMonth()).thenReturn(java.time.LocalDate.now().withDayOfMonth(1));
-        when(ledger1.getTtsChars()).thenReturn(0L);
-        when(ledger1.getSttChars()).thenReturn(0L);
+        when(userRepository.tryConsumeTtsChars(eq(3L), eq(11L), eq(15L), any(java.time.LocalDate.class)))
+                .thenReturn(1);
+        when(userRepository.tryConsumeTtsChars(eq(3L), eq(8L), eq(15L), any(java.time.LocalDate.class)))
+                .thenReturn(0);
 
-        com.speakit.user.repository.UsageLedgerProjection ledger2 = mock(com.speakit.user.repository.UsageLedgerProjection.class);
-        when(ledger2.getUsageMonth()).thenReturn(java.time.LocalDate.now().withDayOfMonth(1));
-        when(ledger2.getTtsChars()).thenReturn(11L);
-        when(ledger2.getSttChars()).thenReturn(0L);
-
-        when(userRepository.findUsageLedgerById(3L))
-                .thenReturn(Optional.of(ledger1))
-                .thenReturn(Optional.of(ledger2));
-
-        // 1. First frame ("Hello world" = 11 chars) fits in 15-char limit -> billed & forwarded
+        // 1. First frame ("Hello world" = 11 chars) fits in 15-char limit -> billed atomically & forwarded
         liveHandler.handleTextMessage(session, new TextMessage("{\"text\":\"Hello world\",\"try_trigger_generation\":true}"));
-        verify(userRepository).incrementTtsCharsUsed(eq(3L), eq(11L), any(java.time.LocalDate.class));
+        verify(userRepository).tryConsumeTtsChars(eq(3L), eq(11L), eq(15L), any(java.time.LocalDate.class));
+        verify(userRepository, never()).incrementTtsCharsUsed(any(), anyLong(), any());
         verify(upstream, times(1)).sendMessage(any(TextMessage.class));
 
-        // 2. Second frame ("Too much" = 8 chars; 11+8=19 > 15) -> rejected & NOT forwarded
+        // 2. Second frame ("Too much" = 8 chars; 11+8=19 > 15) -> rejected atomically & NOT forwarded
         liveHandler.handleTextMessage(session, new TextMessage("{\"text\":\"Too much\",\"try_trigger_generation\":true}"));
         verify(upstream, never()).sendMessage(argThat(msg -> ((TextMessage) msg).getPayload().contains("Too much")));
-        verify(userRepository, times(1)).incrementTtsCharsUsed(any(), anyLong(), any());
         verify(session).close(argThat(cs -> cs.getCode() == 4003));
+    }
+
+    @Test
+    void incrementTtsCharsUsedQuery_guardsNullUsageMonth() throws Exception {
+        java.lang.reflect.Method method = UserRepository.class.getMethod(
+                "incrementTtsCharsUsed", Long.class, long.class, java.time.LocalDate.class);
+        org.springframework.data.jpa.repository.Query query =
+                method.getAnnotation(org.springframework.data.jpa.repository.Query.class);
+        org.junit.jupiter.api.Assertions.assertNotNull(query);
+        String sql = query.value();
+        int first = sql.indexOf("u.usageMonth IS NULL OR u.usageMonth < :currentMonth");
+        int second = first >= 0 ? sql.indexOf("u.usageMonth IS NULL OR u.usageMonth < :currentMonth", first + 1) : -1;
+        org.junit.jupiter.api.Assertions.assertTrue(first >= 0 && second > first,
+                "Both CASE blocks in incrementTtsCharsUsed must guard u.usageMonth IS NULL OR u.usageMonth < :currentMonth");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void handleTextMessage_concurrentSocketsShareAtomicQuota_rejectsOverspend() throws Exception {
+        ObjectMapper realMapper = new ObjectMapper();
+        ElevenLabsLiveTtsWebSocketHandler liveHandler = new ElevenLabsLiveTtsWebSocketHandler(
+                jwtService, userRepository, realMapper, systemParameterService);
+
+        com.speakit.parameter.service.SystemParameterService paramSvc = mock(com.speakit.parameter.service.SystemParameterService.class);
+        when(paramSvc.getPlanFeatureParameter("MONTHLY_PRO_PLUS_CHARACTERS", "10000")).thenReturn("15");
+        com.speakit.billing.service.SubscriptionService subSvc = new com.speakit.billing.service.SubscriptionService(
+                paramSvc, mock(com.speakit.tts.repository.TtsHistoryRepository.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(liveHandler, "subscriptionService", subSvc);
+
+        WebSocketSession sessionA = mock(WebSocketSession.class);
+        WebSocketSession sessionB = mock(WebSocketSession.class);
+        WebSocketSession upstreamA = mock(WebSocketSession.class);
+        WebSocketSession upstreamB = mock(WebSocketSession.class);
+        when(upstreamA.isOpen()).thenReturn(true);
+        when(upstreamB.isOpen()).thenReturn(true);
+
+        Map<String, Object> attrs = new HashMap<>();
+        attrs.put("userId", 3L);
+        attrs.put("username", "ppuser");
+        attrs.put("voiceId", "abc123");
+        attrs.put("planType", PlanType.PRO_PLUS);
+        attrs.put("subscriptionStatus", com.speakit.billing.entity.SubscriptionStatus.ACTIVE);
+        when(sessionA.getId()).thenReturn("s-a");
+        when(sessionB.getId()).thenReturn("s-b");
+        when(sessionA.getAttributes()).thenReturn(attrs);
+        when(sessionB.getAttributes()).thenReturn(attrs);
+        when(sessionA.isOpen()).thenReturn(true);
+        when(sessionB.isOpen()).thenReturn(true);
+
+        Map<String, WebSocketSession> upstreams = (Map<String, WebSocketSession>)
+                org.springframework.test.util.ReflectionTestUtils.getField(liveHandler, "upstreamSessions");
+        upstreams.put("s-a", upstreamA);
+        upstreams.put("s-b", upstreamB);
+
+        java.util.concurrent.atomic.AtomicLong dbUsed = new java.util.concurrent.atomic.AtomicLong(0);
+        when(userRepository.tryConsumeTtsChars(eq(3L), anyLong(), eq(15L), any(java.time.LocalDate.class)))
+                .thenAnswer(inv -> {
+                    long req = inv.getArgument(1);
+                    while (true) {
+                        long cur = dbUsed.get();
+                        if (cur + req > 15L) {
+                            return 0;
+                        }
+                        if (dbUsed.compareAndSet(cur, cur + req)) {
+                            return 1;
+                        }
+                    }
+                });
+
+        liveHandler.handleTextMessage(sessionA, new TextMessage("{\"text\":\"Ten chars!\"}"));
+        liveHandler.handleTextMessage(sessionB, new TextMessage("{\"text\":\"Ten chars!\"}"));
+
+        org.junit.jupiter.api.Assertions.assertEquals(10L, dbUsed.get());
+        verify(upstreamA, times(1)).sendMessage(any(TextMessage.class));
+        verify(upstreamB, never()).sendMessage(argThat(msg -> ((TextMessage) msg).getPayload().contains("Ten chars!")));
+        verify(sessionB).close(argThat(cs -> cs.getCode() == 4003));
     }
 
     @Test

@@ -66,6 +66,7 @@ public class RateLimitConfig {
      */
     @Bean
     public Cache<String, Bucket> rateLimitBuckets() {
+        // shortcut: single-node Coolify deployment (1 backend replica), switch rate-limit buckets to Bucket4j-Redis when scaling past 1 replica
         return Caffeine.newBuilder()
                 .expireAfterAccess(Duration.ofMinutes(30))
                 .maximumSize(100_000)

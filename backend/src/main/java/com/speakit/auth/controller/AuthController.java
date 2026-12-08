@@ -11,11 +11,14 @@ import com.speakit.shared.aspect.RateLimited;
 import com.speakit.auth.service.AuthService;
 import com.speakit.user.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.groups.Default;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -46,7 +49,8 @@ public class AuthController {
      */
     @RateLimited(action = RateLimitAction.AUTH)
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@RequestBody AuthRequest request) {
+    public ResponseEntity<AuthResponse> register(
+            @Validated({Default.class, AuthRequest.OnRegister.class}) @RequestBody AuthRequest request) {
         return ResponseEntity.ok(authService.register(request));
     }
 
@@ -56,33 +60,33 @@ public class AuthController {
      */
     @RateLimited(action = RateLimitAction.AUTH)
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@RequestBody AuthRequest request, HttpServletRequest httpRequest) {
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody AuthRequest request, HttpServletRequest httpRequest) {
         return JwtAuthenticationFilter.okWithAuthCookie(authService.login(request), httpRequest);
     }
 
     @RateLimited(action = RateLimitAction.OTP_VERIFY)
     @PostMapping("/verify-email")
-    public ResponseEntity<AuthResponse> verifyEmail(@RequestBody VerifyEmailRequest request, HttpServletRequest httpRequest) {
+    public ResponseEntity<AuthResponse> verifyEmail(@Valid @RequestBody VerifyEmailRequest request, HttpServletRequest httpRequest) {
         return JwtAuthenticationFilter.okWithAuthCookie(authService.verifyEmail(request), httpRequest);
     }
 
     @RateLimited(action = RateLimitAction.OTP_RESEND)
     @PostMapping("/resend-otp")
-    public ResponseEntity<Void> resendOtp(@RequestBody ResendOtpRequest request) {
+    public ResponseEntity<Void> resendOtp(@Valid @RequestBody ResendOtpRequest request) {
         authService.resendOtp(request);
         return ResponseEntity.ok().build();
     }
 
     @RateLimited(action = RateLimitAction.PASSWORD_RESET)
     @PostMapping("/forgot-password")
-    public ResponseEntity<Void> forgotPassword(@RequestBody ForgotPasswordRequest request) {
+    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         authService.forgotPassword(request);
         return ResponseEntity.ok().build();
     }
 
     @RateLimited(action = RateLimitAction.PASSWORD_RESET)
     @PostMapping("/reset-password")
-    public ResponseEntity<Void> resetPassword(@RequestBody ResetPasswordRequest request) {
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         authService.resetPassword(request);
         return ResponseEntity.ok().build();
     }

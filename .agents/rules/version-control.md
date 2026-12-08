@@ -31,6 +31,11 @@
   commits against target branches) to verify the change isn't already
   covered. Never open a duplicate PR for changes already covered by an open
   or merged PR — link the user to the existing PR, or update it instead.
+- The same duplicate-check discipline applies to Issues: before opening one,
+  check via `gh issue list --state all --search "<title or keywords>"`.
+  Never open a duplicate Issue for something already tracked — reference the
+  existing one instead. See `../workflows/security-audit.md` for how this
+  applies specifically to issues filed from a `ponytail-audit` pass.
 
 ## Staying in sync
 - Whenever the user confirms or notifies that a PR has been merged into

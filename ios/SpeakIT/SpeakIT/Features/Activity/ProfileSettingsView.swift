@@ -43,6 +43,7 @@ struct ProfileSettingsView: View {
     @State private var activeSheet: ActiveSheet? = nil
     @State private var showSignOutAlert: Bool = false
     @State private var showDeleteConfirmation: Bool = false
+    @State private var deletePassword: String = ""
     
     // Status & Feedback
     @State private var successMessage: String? = nil
@@ -118,12 +119,15 @@ struct ProfileSettingsView: View {
             Text("Are you sure you want to sign out of SpeakIT?")
         }
         .alert("Permanently Delete Account?", isPresented: $showDeleteConfirmation) {
-            Button("Cancel", role: .cancel) {}
+            SecureField("Current Password", text: $deletePassword)
+            Button("Cancel", role: .cancel) {
+                deletePassword = ""
+            }
             Button("Delete Forever", role: .destructive) {
                 executeAccountDeletion()
             }
         } message: {
-            Text("This action cannot be undone. All your synthesis history and usage quotas will be permanently deleted.")
+            Text("This action cannot be undone. Enter your current password to permanently delete your account, synthesis history, and usage quotas.")
         }
         .speakITToast(successMessage: $successMessage, errorMessage: $errorMessage, bottomPadding: 16)
     }
@@ -564,6 +568,7 @@ struct ProfileSettingsView: View {
                 
                 Button(action: {
                     HapticManager.shared.warning()
+                    deletePassword = ""
                     showDeleteConfirmation = true
                 }) {
                     HStack(spacing: 12) {
@@ -654,13 +659,29 @@ struct ProfileSettingsView: View {
             .padding(.leading, 50)
     }
     
+    private struct DeleteAccountPayload: Encodable {
+        let password: String
+    }
+
+    static func encodeDeleteAccountBody(password: String) -> Data? {
+        guard !password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return nil
+        }
+        return try? JSONEncoder().encode(DeleteAccountPayload(password: password))
+    }
+
     private func executeAccountDeletion() {
+        guard let body = Self.encodeDeleteAccountBody(password: deletePassword) else {
+            errorMessage = "Please enter your current password to confirm account deletion."
+            return
+        }
         isDeletingAccount = true
         errorMessage = nil
+        deletePassword = ""
         
         Task {
             do {
-                let _: EmptyResponse = try await HTTPClient.shared.request(.deleteAccount, method: "DELETE")
+                let _: EmptyResponse = try await HTTPClient.shared.request(.deleteAccount, method: "DELETE", body: body)
                 await MainActor.run {
                     self.isDeletingAccount = false
                     self.appState.logout()

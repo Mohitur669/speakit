@@ -302,4 +302,27 @@ class SubscriptionPaymentIntegrationTest {
         assertNull(testUser.getPlanExpiry());
         assertNull(testUser.getPendingPlanType());
     }
+
+    @Test
+    void scheduledApplyPendingDowngrades_hasScheduledTriggerAndProcessesDueUsers() throws NoSuchMethodException {
+        org.springframework.scheduling.annotation.Scheduled scheduled =
+                SubscriptionManagementService.class.getMethod("applyPendingDowngrades")
+                        .getAnnotation(org.springframework.scheduling.annotation.Scheduled.class);
+        assertNotNull(scheduled, "applyPendingDowngrades() must stay annotated with @Scheduled");
+        assertTrue(scheduled.fixedRate() > 0 || !scheduled.cron().isBlank());
+
+        testUser.setPlanType(PlanType.PRO_PLUS);
+        testUser.setPendingPlanType(PlanType.FREE);
+        testUser.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
+        when(userRepository.findUsersWithDuePendingDowngrade(any(LocalDateTime.class)))
+                .thenReturn(java.util.List.of(testUser));
+        when(subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(testUser, SubscriptionStatus.ACTIVE))
+                .thenReturn(java.util.Optional.empty());
+
+        subscriptionManagementService.applyPendingDowngrades();
+
+        verify(userRepository, times(1)).findUsersWithDuePendingDowngrade(any(LocalDateTime.class));
+        assertEquals(PlanType.FREE, testUser.getPlanType());
+        assertNull(testUser.getPendingPlanType());
+    }
 }

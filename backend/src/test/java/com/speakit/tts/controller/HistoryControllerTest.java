@@ -7,9 +7,6 @@ import com.speakit.tts.dto.TtsHistoryDto;
 import com.speakit.tts.entity.TtsHistory;
 import com.speakit.tts.repository.TtsHistoryRepository;
 import com.speakit.tts.service.AudioStorageService;
-import com.speakit.tts.service.ElevenLabsService;
-import com.speakit.tts.service.PollyService;
-import com.speakit.tts.service.SarvamService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,15 +46,6 @@ class HistoryControllerTest {
     private AudioStorageService audioStorageService;
 
     @Mock
-    private PollyService pollyService;
-
-    @Mock
-    private ElevenLabsService elevenLabsService;
-
-    @Mock
-    private SarvamService sarvamService;
-
-    @Mock
     private HttpServletRequest httpRequest;
 
     private HistoryController historyController;
@@ -70,10 +58,7 @@ class HistoryControllerTest {
                 ttsHistoryRepository,
                 speechToTextRequestRepository,
                 liveSessionTurnRepository,
-                audioStorageService,
-                pollyService,
-                elevenLabsService,
-                sarvamService
+                audioStorageService
         );
         when(httpRequest.getAttribute("userId")).thenReturn(userId);
     }
@@ -214,7 +199,6 @@ class HistoryControllerTest {
                 .outputFormat("mp3")
                 .build();
         when(ttsHistoryRepository.findByIdAndUserId(15L, userId)).thenReturn(Optional.of(history));
-        when(audioStorageService.buildPublicUrl("translate-audio/u_42_tts.mp3")).thenReturn(null);
         when(audioStorageService.getAudioInputStream("translate-audio/u_42_tts.mp3", "/uploads/translate-audio/u_42_tts.mp3"))
                 .thenReturn(new ByteArrayInputStream("TTS_BYTES".getBytes()));
 
@@ -235,7 +219,6 @@ class HistoryControllerTest {
                 .build();
         when(ttsHistoryRepository.findByIdAndUserId(99L, userId)).thenReturn(Optional.empty());
         when(speechToTextRequestRepository.findByIdAndUserId(99L, userId)).thenReturn(Optional.of(sttRecord));
-        when(audioStorageService.buildPublicUrl("transcribe-audio/u_42_memo.wav")).thenReturn(null);
         when(audioStorageService.getAudioInputStream("transcribe-audio/u_42_memo.wav", "/uploads/transcribe-audio/u_42_memo.wav"))
                 .thenReturn(new ByteArrayInputStream("STT_WAV_BYTES".getBytes()));
 
@@ -253,5 +236,47 @@ class HistoryControllerTest {
 
         ResponseEntity<?> nonOwnerResp = historyController.getHistoryAudio(otherRequest, 99L);
         assertEquals(HttpStatus.NOT_FOUND, nonOwnerResp.getStatusCode());
+    }
+
+    @Test
+    void testGetHistoryAudio_streamsAuthenticatedBytesEvenWhenPublicUrlExists_neverRedirects() throws Exception {
+        TtsHistory history = TtsHistory.builder()
+                .id(16L)
+                .storageKey("translate-audio/u_42_private.mp3")
+                .audioUrl("https://pub-r2.example.com/translate-audio/u_42_private.mp3")
+                .outputFormat("mp3")
+                .build();
+        when(ttsHistoryRepository.findByIdAndUserId(16L, userId)).thenReturn(Optional.of(history));
+        lenient().when(audioStorageService.buildPublicUrl("translate-audio/u_42_private.mp3"))
+                .thenReturn("https://pub-r2.example.com/translate-audio/u_42_private.mp3");
+        when(audioStorageService.getAudioInputStream("translate-audio/u_42_private.mp3",
+                "https://pub-r2.example.com/translate-audio/u_42_private.mp3"))
+                .thenReturn(new ByteArrayInputStream("PRIVATE_BYTES".getBytes()));
+
+        ResponseEntity<?> response = historyController.getHistoryAudio(httpRequest, 16L);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNull(response.getHeaders().getLocation(), "Must not redirect to unsigned CDN URL");
+        assertEquals("private, max-age=31536000, immutable",
+                response.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL));
+        assertArrayEquals("PRIVATE_BYTES".getBytes(), ((Resource) response.getBody()).getContentAsByteArray());
+    }
+
+    @Test
+    void testGetHistoryAudio_whenStoredAudioMissing_returnsNotFoundWithoutResynthesis() throws Exception {
+        TtsHistory history = TtsHistory.builder()
+                .id(17L)
+                .voiceType("NATURAL")
+                .voiceId("el-voice")
+                .fullText("Expensive legacy text")
+                .outputFormat("mp3")
+                .build();
+        when(ttsHistoryRepository.findByIdAndUserId(17L, userId)).thenReturn(Optional.of(history));
+        when(audioStorageService.getAudioInputStream(null, null)).thenReturn(null);
+
+        ResponseEntity<?> response = historyController.getHistoryAudio(httpRequest, 17L);
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        verify(ttsHistoryRepository, never()).save(any());
     }
 }

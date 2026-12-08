@@ -22,6 +22,7 @@ public class WSTicketService {
     private static final long TICKET_TTL_MS = 30_000L;
     private static final long MAX_TICKETS = 50_000L;
 
+    // shortcut: single-node Coolify deployment (1 backend replica), move WS ticket store to Redis when scaling past 1 replica
     private final Cache<String, String> tickets;
 
     public WSTicketService() {
