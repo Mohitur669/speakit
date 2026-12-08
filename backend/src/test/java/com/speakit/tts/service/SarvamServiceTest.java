@@ -85,4 +85,20 @@ class SarvamServiceTest {
         assertEquals("hi-IN", sarvamService.normalizeLanguageCode(null));
         assertEquals("hi-IN", sarvamService.normalizeLanguageCode(""));
     }
+
+    @Test
+    void restTemplate_hasExplicitConnectAndReadTimeouts() {
+        org.springframework.web.client.RestTemplate restTemplate =
+                (org.springframework.web.client.RestTemplate) ReflectionTestUtils.getField(sarvamService, "restTemplate");
+        assertNotNull(restTemplate);
+        assertInstanceOf(org.springframework.http.client.JdkClientHttpRequestFactory.class, restTemplate.getRequestFactory());
+        java.net.http.HttpClient client = (java.net.http.HttpClient) ReflectionTestUtils.getField(
+                restTemplate.getRequestFactory(), "httpClient");
+        assertNotNull(client);
+        assertTrue(client.connectTimeout().isPresent() && client.connectTimeout().get().toMillis() > 0);
+        java.time.Duration readTimeout = (java.time.Duration) ReflectionTestUtils.getField(
+                restTemplate.getRequestFactory(), "readTimeout");
+        assertNotNull(readTimeout);
+        assertTrue(readTimeout.toMillis() > 0);
+    }
 }

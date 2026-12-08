@@ -144,7 +144,8 @@ struct LiveVoiceBridgeView: View {
 
             Spacer()
 
-            if let remaining = appState.currentUser?.remainingCharacters {
+            if let user = appState.currentUser {
+                let remaining = appState.effectiveRemainingCharacters(for: user)
                 SpeakITQuotaBadge(text: "\(remaining.formatted()) left")
                     .contentTransition(.numericText())
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: remaining)

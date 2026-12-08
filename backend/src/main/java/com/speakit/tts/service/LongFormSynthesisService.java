@@ -1,5 +1,8 @@
 package com.speakit.tts.service;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.Ticker;
 import com.speakit.billing.entity.PlanType;
 import com.speakit.shared.util.Sanitizer;
 import com.speakit.tts.dto.LongFormJobStatusDto;
@@ -12,11 +15,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import software.amazon.awssdk.services.polly.model.Engine;
 
 /**
@@ -36,8 +41,9 @@ public class LongFormSynthesisService {
     private final ElevenLabsService elevenLabsService;
     private final SarvamService sarvamService;
 
-    private final Map<String, LongFormJobStatusDto> jobRegistry = new ConcurrentHashMap<>();
+    private final Cache<String, LongFormJobStatusDto> jobRegistry;
 
+    @Autowired
     public LongFormSynthesisService(
             PollyService pollyService,
             AudioStorageService audioStorageService,
@@ -47,6 +53,20 @@ public class LongFormSynthesisService {
             @Autowired(required = false) ElevenLabsService elevenLabsService,
             @Autowired(required = false) SarvamService sarvamService
     ) {
+        this(pollyService, audioStorageService, ttsHistoryRepository, userRepository,
+                pdfProcessingService, elevenLabsService, sarvamService, Ticker.systemTicker());
+    }
+
+    LongFormSynthesisService(
+            PollyService pollyService,
+            AudioStorageService audioStorageService,
+            TtsHistoryRepository ttsHistoryRepository,
+            UserRepository userRepository,
+            PdfProcessingService pdfProcessingService,
+            ElevenLabsService elevenLabsService,
+            SarvamService sarvamService,
+            Ticker ticker
+    ) {
         this.pollyService = pollyService;
         this.audioStorageService = audioStorageService;
         this.ttsHistoryRepository = ttsHistoryRepository;
@@ -54,6 +74,11 @@ public class LongFormSynthesisService {
         this.pdfProcessingService = pdfProcessingService;
         this.elevenLabsService = elevenLabsService;
         this.sarvamService = sarvamService;
+        this.jobRegistry = Caffeine.newBuilder()
+                .ticker(ticker)
+                .expireAfterWrite(1, TimeUnit.HOURS)
+                .maximumSize(5_000)
+                .build();
     }
 
     public LongFormJobStatusDto submitJob(Long userId, PlanType planType, TtsRequest request) {
@@ -120,7 +145,7 @@ public class LongFormSynthesisService {
     }
 
     public LongFormJobStatusDto getJobStatus(String jobId, Long userId) {
-        LongFormJobStatusDto job = jobRegistry.get(jobId);
+        LongFormJobStatusDto job = jobRegistry.getIfPresent(jobId);
         if (job != null && (userId == null || job.getUserId().equals(userId))) {
             return job;
         }
@@ -140,26 +165,30 @@ public class LongFormSynthesisService {
             String sourceFileName,
             String title
     ) {
-        LongFormJobStatusDto job = jobRegistry.get(jobId);
+        LongFormJobStatusDto job = jobRegistry.getIfPresent(jobId);
         if (job == null) return;
 
+        Path tempAudioFile = null;
         try {
-            ByteArrayOutputStream combinedAudio = new ByteArrayOutputStream();
+            String safeExt = (format != null && format.matches("[a-zA-Z0-9_]+")) ? format : "mp3";
+            tempAudioFile = Files.createTempFile("speakit-longform-", "." + safeExt);
             int completed = 0;
 
-            for (String chunk : chunks) {
-                InputStream chunkStream = synthesizeChunk(chunk, voiceId, format, request, planType);
-                if (chunkStream != null) {
-                    chunkStream.transferTo(combinedAudio);
+            try (OutputStream out = Files.newOutputStream(tempAudioFile)) {
+                for (String chunk : chunks) {
+                    try (InputStream chunkStream = synthesizeChunk(chunk, voiceId, format, request, planType)) {
+                        if (chunkStream != null) {
+                            chunkStream.transferTo(out);
+                        }
+                    }
+                    completed++;
+                    int progress = (int) (((double) completed / chunks.size()) * 100);
+                    job.setCompletedChunks(completed);
+                    job.setProgressPercent(progress);
                 }
-                completed++;
-                int progress = (int) (((double) completed / chunks.size()) * 100);
-                job.setCompletedChunks(completed);
-                job.setProgressPercent(progress);
             }
 
-            byte[] finalBytes = combinedAudio.toByteArray();
-            var storedAudio = audioStorageService.storePdfAudio(userId, finalBytes, format);
+            var storedAudio = audioStorageService.storePdfAudioFile(userId, tempAudioFile, format);
 
             job.setStatus("COMPLETED");
             job.setProgressPercent(100);
@@ -187,11 +216,6 @@ public class LongFormSynthesisService {
                             .build();
                     ttsHistoryRepository.save(history);
                 });
-
-                // Atomically increment user's monthly TTS character usage ledger
-                if (fullText != null && !fullText.isBlank()) {
-                    userRepository.incrementTtsCharsUsed(userId, fullText.length(), java.time.LocalDate.now().withDayOfMonth(1));
-                }
             }
 
             log.info("Completed long-form synthesis job: id={}, audioUrl={}", jobId, storedAudio.url());
@@ -199,6 +223,14 @@ public class LongFormSynthesisService {
             log.error("Failed processing long-form synthesis job: id={}", jobId, e);
             job.setStatus("FAILED");
             job.setErrorMessage(e.getMessage());
+        } finally {
+            if (tempAudioFile != null) {
+                try {
+                    Files.deleteIfExists(tempAudioFile);
+                } catch (Exception ex) {
+                    log.warn("Failed to clean up temp audio file {}: {}", tempAudioFile, ex.getMessage());
+                }
+            }
         }
     }
 

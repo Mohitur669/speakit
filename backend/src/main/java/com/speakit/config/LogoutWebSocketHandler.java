@@ -1,7 +1,6 @@
 package com.speakit.config;
 
-import com.speakit.security.JwtService;
-import com.speakit.tts.service.WSTicketService;
+import com.speakit.security.WebSocketAuthHelper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
@@ -19,13 +18,11 @@ import java.util.concurrent.CopyOnWriteArraySet;
 @Slf4j
 public class LogoutWebSocketHandler extends TextWebSocketHandler {
 
-    private final WSTicketService wsTicketService;
-    private final JwtService jwtService;
+    private final WebSocketAuthHelper webSocketAuthHelper;
     private final Map<String, Set<WebSocketSession>> userSessions = new ConcurrentHashMap<>();
 
-    public LogoutWebSocketHandler(WSTicketService wsTicketService, JwtService jwtService) {
-        this.wsTicketService = wsTicketService;
-        this.jwtService = jwtService;
+    public LogoutWebSocketHandler(WebSocketAuthHelper webSocketAuthHelper) {
+        this.webSocketAuthHelper = webSocketAuthHelper;
     }
 
     public void notifyLogout(String username) {
@@ -50,43 +47,27 @@ public class LogoutWebSocketHandler extends TextWebSocketHandler {
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws IOException {
         String query = session.getUri() != null ? session.getUri().getQuery() : null;
-        String username = resolveUsername(query);
+        WebSocketAuthHelper.AuthResult auth = webSocketAuthHelper.authenticate(query);
 
-        if (username != null) {
+        if (auth.isAuthenticated()) {
+            String username = auth.user().getUsername();
             userSessions.computeIfAbsent(username, k -> new CopyOnWriteArraySet<>()).add(session);
             log.info("WS Connected: {} (Total sessions: {})", username, userSessions.get(username).size());
         } else {
-            log.warn("Unauthorized Logout WebSocket handshake attempt from IP {}", session.getRemoteAddress());
-            session.close(CloseStatus.POLICY_VIOLATION.withReason("Authentication required (valid ticket)"));
+            log.warn("Unauthorized Logout WebSocket handshake attempt ({}) from IP {}", auth.status(), session.getRemoteAddress());
+            session.close(CloseStatus.POLICY_VIOLATION.withReason("Authentication required (valid ticket or active token)"));
         }
-    }
-
-    private String resolveUsername(String query) {
-        if (query == null) return null;
-        for (String param : query.split("&")) {
-            if (param.startsWith("ticket=")) {
-                String ticket = param.substring(7);
-                try {
-                    return wsTicketService.consumeTicket(ticket);
-                } catch (Exception e) {
-                    log.error("Error validating WebSocket ticket: {}", e.getMessage());
-                }
-            } else if (param.startsWith("token=")) {
-                String token = param.substring(6);
-                try {
-                    return jwtService.extractUsername(token);
-                } catch (Exception ignored) {}
-            }
-        }
-        return null;
     }
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        userSessions.forEach((username, sessions) -> {
-            if (sessions.remove(session)) {
-                log.info("WS Disconnected: {}", username);
-            }
-        });
+        userSessions.keySet().forEach(username ->
+                userSessions.computeIfPresent(username, (u, set) -> {
+                    if (set.remove(session)) {
+                        log.info("WS Disconnected: {}", u);
+                    }
+                    return set.isEmpty() ? null : set;
+                })
+        );
     }
 }

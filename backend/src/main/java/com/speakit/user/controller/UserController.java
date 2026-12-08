@@ -15,9 +15,13 @@ import com.speakit.user.dto.UserProfileUpdateRequest;
 import com.speakit.shared.aspect.RateLimitAction;
 import com.speakit.shared.aspect.RateLimited;
 import com.speakit.auth.service.AuthService;
+import com.speakit.security.JwtAuthenticationFilter;
+import com.speakit.user.service.AccountMaintenanceService;
+import com.speakit.user.service.UserService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -28,23 +32,36 @@ import java.security.Principal;
 
 @RestController
 @RequestMapping("/api/v1/users")
-@RequiredArgsConstructor
 @Slf4j
 public class UserController {
 
+    private final UserService userService;
+    private final AccountMaintenanceService accountMaintenanceService;
     private final AuthService authService;
+
+    @Autowired
+    public UserController(
+            UserService userService,
+            AccountMaintenanceService accountMaintenanceService,
+            AuthService authService
+    ) {
+        this.userService = userService;
+        this.accountMaintenanceService = accountMaintenanceService;
+        this.authService = authService;
+    }
 
     // MARK: - Legacy / Combined Profile Update (Backward Compatibility)
     @PutMapping("/profile")
     public ResponseEntity<AuthResponse> updateProfile(
             @RequestBody UserProfileUpdateRequest request,
-            Principal principal) {
+            Principal principal,
+            HttpServletRequest httpRequest) {
         
         String username = principal.getName();
         log.info("Profile update request for user: {}", username);
         
-        AuthResponse response = authService.updateProfile(username, request);
-        return ResponseEntity.ok(response);
+        AuthResponse response = userService.updateProfile(username, request);
+        return JwtAuthenticationFilter.okWithAuthCookie(response, httpRequest);
     }
 
     // MARK: - Separated Full Name Update
@@ -54,7 +71,7 @@ public class UserController {
             Principal principal) {
         String username = principal.getName();
         log.info("Updating full name for user: {}", username);
-        AuthResponse response = authService.updateFullName(username, request);
+        AuthResponse response = userService.updateFullName(username, request);
         return ResponseEntity.ok(response);
     }
 
@@ -62,11 +79,12 @@ public class UserController {
     @PutMapping("/username")
     public ResponseEntity<AuthResponse> updateUsername(
             @Valid @RequestBody UpdateUsernameRequest request,
-            Principal principal) {
+            Principal principal,
+            HttpServletRequest httpRequest) {
         String username = principal.getName();
         log.info("Updating username for user: {}", username);
-        AuthResponse response = authService.updateUsername(username, request);
-        return ResponseEntity.ok(response);
+        AuthResponse response = userService.updateUsername(username, request);
+        return JwtAuthenticationFilter.okWithAuthCookie(response, httpRequest);
     }
 
     // MARK: - Separated Phone Number Update
@@ -76,7 +94,7 @@ public class UserController {
             Principal principal) {
         String username = principal.getName();
         log.info("Updating phone number for user: {}", username);
-        AuthResponse response = authService.updatePhoneNumber(username, request);
+        AuthResponse response = userService.updatePhoneNumber(username, request);
         return ResponseEntity.ok(response);
     }
 
@@ -88,7 +106,7 @@ public class UserController {
             Principal principal) {
         String username = principal.getName();
         log.info("Requesting email change OTP for user: {}", username);
-        authService.requestEmailChangeOtp(username, request.getCurrentPassword());
+        userService.requestEmailChangeOtp(username, request.getCurrentPassword());
         return ResponseEntity.ok().build();
     }
 
@@ -96,23 +114,25 @@ public class UserController {
     @PutMapping("/email")
     public ResponseEntity<AuthResponse> updateEmail(
             @Valid @RequestBody UpdateEmailRequest request,
-            Principal principal) {
+            Principal principal,
+            HttpServletRequest httpRequest) {
         String username = principal.getName();
         log.info("Updating email for user: {}", username);
-        AuthResponse response = authService.updateEmail(username, request);
-        return ResponseEntity.ok(response);
+        AuthResponse response = userService.updateEmail(username, request);
+        return JwtAuthenticationFilter.okWithAuthCookie(response, httpRequest);
     }
 
     @RateLimited(action = RateLimitAction.OTP_VERIFY)
     @PostMapping("/me/verify-email-change")
     public ResponseEntity<AuthResponse> verifyEmailChange(
             @RequestBody VerifyEmailChangeRequest request,
-            Principal principal) {
+            Principal principal,
+            HttpServletRequest httpRequest) {
         
         String username = principal.getName();
         log.info("Verifying email change request for user: {}", username);
-        AuthResponse response = authService.verifyEmailChange(username, request);
-        return ResponseEntity.ok(response);
+        AuthResponse response = userService.verifyEmailChange(username, request);
+        return JwtAuthenticationFilter.okWithAuthCookie(response, httpRequest);
     }
 
     @RateLimited(action = RateLimitAction.PUBLIC)
@@ -123,14 +143,14 @@ public class UserController {
         String username = principal.getName();
         log.info("Requesting profile update OTP for user: {}", username);
         String currentPassword = (request != null) ? request.getCurrentPassword() : null;
-        authService.requestProfileUpdate(username, currentPassword);
+        userService.requestProfileUpdate(username, currentPassword);
         return ResponseEntity.ok().build();
     }
 
     @GetMapping("/me")
     public ResponseEntity<AuthResponse> getCurrentUser(Principal principal) {
         String username = principal.getName();
-        AuthResponse response = authService.getUserProfile(username);
+        AuthResponse response = userService.getUserProfile(username);
         return ResponseEntity.ok(response);
     }
 
@@ -159,11 +179,13 @@ public class UserController {
 
     @RateLimited(action = RateLimitAction.PUBLIC)
     @PostMapping("/me/cancel-profile-changes")
-    public ResponseEntity<AuthResponse> cancelProfileChanges(Principal principal) {
+    public ResponseEntity<AuthResponse> cancelProfileChanges(
+            Principal principal,
+            HttpServletRequest httpRequest) {
         String username = principal.getName();
         log.info("Cancelling profile changes request for user: {}", username);
-        AuthResponse response = authService.cancelProfileChanges(username);
-        return ResponseEntity.ok(response);
+        AuthResponse response = userService.cancelProfileChanges(username);
+        return JwtAuthenticationFilter.okWithAuthCookie(response, httpRequest);
     }
 
     @RateLimited(action = RateLimitAction.OTP_RESEND)
@@ -171,7 +193,7 @@ public class UserController {
     public ResponseEntity<Void> resendProfileOtp(Principal principal) {
         String username = principal.getName();
         log.info("Resending profile update OTP for user: {}", username);
-        authService.resendProfileOtp(username);
+        userService.resendProfileOtp(username);
         return ResponseEntity.ok().build();
     }
 
@@ -183,7 +205,7 @@ public class UserController {
             Principal principal) throws IOException {
         String username = principal.getName();
         log.info("Uploading avatar for user: {}", username);
-        AvatarResponse response = authService.updateAvatar(username, file);
+        AvatarResponse response = userService.updateAvatar(username, file);
         return ResponseEntity.ok(response);
     }
 
@@ -192,7 +214,7 @@ public class UserController {
     public ResponseEntity<AvatarResponse> deleteAvatar(Principal principal) {
         String username = principal.getName();
         log.info("Deleting avatar for user: {}", username);
-        AvatarResponse response = authService.deleteAvatar(username);
+        AvatarResponse response = userService.deleteAvatar(username);
         return ResponseEntity.ok(response);
     }
 
@@ -207,7 +229,6 @@ public class UserController {
         }
         String username = principal.getName();
         log.info("Account deletion initiated by user: {}", username);
-        java.util.Map<String, String> result = authService.deleteAccount(username, request);
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(accountMaintenanceService.deleteAccount(username, request));
     }
 }

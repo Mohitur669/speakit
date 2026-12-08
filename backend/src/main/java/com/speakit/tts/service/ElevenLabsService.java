@@ -1,5 +1,7 @@
 package com.speakit.tts.service;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.speakit.tts.exception.SpeechConversionException;
 import org.jspecify.annotations.Nullable;
 import lombok.extern.slf4j.Slf4j;
@@ -7,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -14,10 +17,13 @@ import org.springframework.web.client.RestTemplate;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Service for ElevenLabs TTS integration.
@@ -30,12 +36,22 @@ public class ElevenLabsService {
     @Value("${elevenlabs.apiKey:}")
     private String apiKey;
 
-    private final RestTemplate restTemplate = new RestTemplate();
-    private List<Map<String, Object>> cachedVoices;
-    private long lastCacheUpdate = 0;
+    private final RestTemplate restTemplate = createTimeoutRestTemplate(Duration.ofSeconds(10), Duration.ofSeconds(30));
 
-    // Cache duration: 24 hours
-    private static final long CACHE_DURATION = 24 * 60 * 60 * 1000;
+    static RestTemplate createTimeoutRestTemplate(Duration connectTimeout, Duration readTimeout) {
+        HttpClient httpClient = HttpClient.newBuilder()
+                .connectTimeout(connectTimeout)
+                .build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(readTimeout);
+        return new RestTemplate(requestFactory);
+    }
+    private static final String VOICES_CACHE_KEY = "voices";
+    private final Cache<String, List<Map<String, Object>>> voiceCache = Caffeine.newBuilder()
+            .expireAfterWrite(24, TimeUnit.HOURS)
+            .maximumSize(1)
+            .build();
+    private volatile List<Map<String, Object>> lastKnownVoices = List.of();
 
     public InputStream synthesizeSpeech(String text, String voiceId) {
         return synthesizeSpeech(text, voiceId, null);
@@ -95,10 +111,11 @@ public class ElevenLabsService {
             return List.of();
         }
 
-        if (cachedVoices != null && (System.currentTimeMillis() - lastCacheUpdate < CACHE_DURATION)) {
-            return cachedVoices;
-        }
+        List<Map<String, Object>> cached = voiceCache.get(VOICES_CACHE_KEY, key -> fetchVoicesFromUpstream());
+        return cached != null ? cached : lastKnownVoices;
+    }
 
+    private List<Map<String, Object>> fetchVoicesFromUpstream() {
         String url = "https://api.elevenlabs.io/v1/voices";
 
         HttpHeaders headers = new HttpHeaders();
@@ -116,16 +133,11 @@ public class ElevenLabsService {
 
             if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
                 Object voicesObj = response.getBody().get("voices");
-                if (voicesObj instanceof List<?>) {
-                    List<?> voicesList = (List<?>) voicesObj;
+                if (voicesObj instanceof List<?> voicesList) {
                     List<Map<String, Object>> result = new ArrayList<>();
                     for (Object vObj : voicesList) {
-                        if (vObj instanceof Map<?, ?>) {
-                            Map<?, ?> v = (Map<?, ?>) vObj;
+                        if (vObj instanceof Map<?, ?> v) {
                             String category = String.valueOf(v.get("category"));
-                            
-                            // ElevenLabs "library" or community voices often return 402 for non-paid ElevenLabs accounts
-                            // We will only include 'premade' voices to ensure high reliability.
                             if (!"premade".equalsIgnoreCase(category)) {
                                 continue;
                             }
@@ -133,11 +145,11 @@ public class ElevenLabsService {
                             Map<String, Object> map = new HashMap<>();
                             map.put("id", v.get("voice_id"));
                             map.put("name", v.get("name"));
-                            
+
                             String gender = "neutral";
                             String langCode = "en-US";
                             String langName = "International English";
-                            
+
                             Object labelsObj = v.get("labels");
                             if (labelsObj instanceof Map<?, ?> labelsMap) {
                                 if (labelsMap.get("gender") != null) {
@@ -152,7 +164,7 @@ public class ElevenLabsService {
                                     langName = capitalize(String.valueOf(labelsMap.get("accent"))) + " English";
                                 }
                             }
-                            
+
                             map.put("gender", gender);
                             map.put("languageCode", langCode);
                             map.put("languageName", langName);
@@ -164,17 +176,16 @@ public class ElevenLabsService {
                             result.add(map);
                         }
                     }
-                    cachedVoices = result;
-                    lastCacheUpdate = System.currentTimeMillis();
-                    log.info("ElevenLabs voices cache updated. Found {} voices.", cachedVoices.size());
-                    return cachedVoices;
+                    List<Map<String, Object>> immutable = List.copyOf(result);
+                    lastKnownVoices = immutable;
+                    log.info("ElevenLabs voices cache updated. Found {} voices.", immutable.size());
+                    return immutable;
                 }
             }
         } catch (Exception e) {
             log.warn("ElevenLabs: API Key restricted or invalid. Voices disabled. Message: {}", e.getMessage());
-            return cachedVoices != null ? cachedVoices : List.of();
         }
-        return List.of();
+        return null;
     }
 
     private String capitalize(String str) {

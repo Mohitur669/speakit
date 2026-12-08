@@ -29,6 +29,9 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * REST controller for retrieving user-specific analytics, audio streaming, and history management.
@@ -69,60 +72,53 @@ public class HistoryController {
         }
 
         if ("LIVE".equals(filterType) || "LIVE_CHAT".equals(filterType)) {
-            int fetchLimit = (page + 1) * size * 2;
-            Page<SpeechToTextRequest> sttRecent = speechToTextRequestRepository
-                    .findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(0, Math.max(fetchLimit, 50)));
-            List<TtsHistoryDto> liveList = sttRecent.getContent().stream()
-                    .filter(this::isLiveSession)
-                    .map(this::mapSttToDto)
-                    .toList();
-            int start = Math.min(page * size, liveList.size());
-            int end = Math.min(start + size, liveList.size());
-            List<TtsHistoryDto> pagedItems = (start < end) ? liveList.subList(start, end) : Collections.emptyList();
-            Page<TtsHistoryDto> livePage = new PageImpl<>(pagedItems, PageRequest.of(page, size), liveList.size());
+            Page<TtsHistoryDto> livePage = speechToTextRequestRepository
+                    .findLiveHistoryByUserId(userId, PageRequest.of(page, size))
+                    .map(this::mapSttToDto);
             return ResponseEntity.ok(new PagedModel<>(livePage));
         }
 
         if ("STT".equals(filterType) || "TRANSCRIBE".equals(filterType)) {
-            int fetchLimit = (page + 1) * size * 2;
-            Page<SpeechToTextRequest> sttRecent = speechToTextRequestRepository
-                    .findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(0, Math.max(fetchLimit, 50)));
-            List<TtsHistoryDto> sttList = sttRecent.getContent().stream()
-                    .filter(s -> !isLiveSession(s))
-                    .map(this::mapSttToDto)
-                    .toList();
-            int start = Math.min(page * size, sttList.size());
-            int end = Math.min(start + size, sttList.size());
-            List<TtsHistoryDto> pagedItems = (start < end) ? sttList.subList(start, end) : Collections.emptyList();
-            Page<TtsHistoryDto> sttPage = new PageImpl<>(pagedItems, PageRequest.of(page, size), sttList.size());
+            Page<TtsHistoryDto> sttPage = speechToTextRequestRepository
+                    .findSttOnlyHistoryByUserId(userId, PageRequest.of(page, size))
+                    .map(this::mapSttToDto);
             return ResponseEntity.ok(new PagedModel<>(sttPage));
         }
 
-        // "ALL": Merge both TTS and STT records sorted by createdAt DESC
-        int fetchLimit = Math.max((page + 1) * size * 2, 50);
-        Page<com.speakit.tts.entity.TtsHistory> ttsRecent = ttsHistoryRepository
-                .findRecentHistoryByUserId(userId, PageRequest.of(0, fetchLimit));
-        Page<SpeechToTextRequest> sttRecent = speechToTextRequestRepository
-                .findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(0, fetchLimit));
+        // "ALL": Paginate combined TTS and STT records via SQL UNION ALL before hydrating DTOs
+        Page<TtsHistoryRepository.UnifiedHistoryEntryProjection> keysPage = ttsHistoryRepository
+                .findUnifiedHistoryByUserId(userId, PageRequest.of(page, size));
 
-        List<TtsHistoryDto> combined = new ArrayList<>();
-        ttsRecent.forEach(history -> combined.add(mapTtsToDto(history)));
-        sttRecent.forEach(stt -> combined.add(mapSttToDto(stt)));
+        List<Long> ttsIds = keysPage.getContent().stream()
+                .filter(entry -> "TTS".equals(entry.getSourceType()))
+                .map(TtsHistoryRepository.UnifiedHistoryEntryProjection::getRecordId)
+                .toList();
+        List<Long> sttIds = keysPage.getContent().stream()
+                .filter(entry -> "STT".equals(entry.getSourceType()))
+                .map(TtsHistoryRepository.UnifiedHistoryEntryProjection::getRecordId)
+                .toList();
 
-        combined.sort((a, b) -> {
-            if (a.getCreatedAt() == null && b.getCreatedAt() == null) return 0;
-            if (a.getCreatedAt() == null) return 1;
-            if (b.getCreatedAt() == null) return -1;
-            return b.getCreatedAt().compareTo(a.getCreatedAt());
-        });
+        Map<Long, com.speakit.tts.entity.TtsHistory> ttsById = ttsIds.isEmpty()
+                ? Collections.emptyMap()
+                : ttsHistoryRepository.findAllByIdInAndUserId(ttsIds, userId).stream()
+                        .collect(Collectors.toMap(com.speakit.tts.entity.TtsHistory::getId, Function.identity()));
+        Map<Long, SpeechToTextRequest> sttById = sttIds.isEmpty()
+                ? Collections.emptyMap()
+                : speechToTextRequestRepository.findAllByIdInAndUserId(sttIds, userId).stream()
+                        .collect(Collectors.toMap(SpeechToTextRequest::getId, Function.identity()));
 
-        int start = Math.min(page * size, combined.size());
-        int end = Math.min(start + size, combined.size());
-        List<TtsHistoryDto> pagedItems = (start < end) ? combined.subList(start, end) : Collections.emptyList();
+        List<TtsHistoryDto> pagedItems = new ArrayList<>(keysPage.getNumberOfElements());
+        for (var entry : keysPage.getContent()) {
+            if ("TTS".equals(entry.getSourceType())) {
+                var tts = ttsById.get(entry.getRecordId());
+                if (tts != null) pagedItems.add(mapTtsToDto(tts));
+            } else {
+                var stt = sttById.get(entry.getRecordId());
+                if (stt != null) pagedItems.add(mapSttToDto(stt));
+            }
+        }
 
-        long totalElements = ttsRecent.getTotalElements() + sttRecent.getTotalElements();
-        Page<TtsHistoryDto> unifiedPage = new PageImpl<>(pagedItems, PageRequest.of(page, size), totalElements);
-
+        Page<TtsHistoryDto> unifiedPage = new PageImpl<>(pagedItems, PageRequest.of(page, size), keysPage.getTotalElements());
         return ResponseEntity.ok(new PagedModel<>(unifiedPage));
     }
 
@@ -227,14 +223,26 @@ public class HistoryController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        var historyOpt = ttsHistoryRepository.findByIdAndUserId(id, userId);
-        if (historyOpt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+        var ttsOpt = ttsHistoryRepository.findByIdAndUserId(id, userId);
+        com.speakit.tts.entity.TtsHistory ttsHistory = ttsOpt.orElse(null);
+        String storageKey;
+        String audioUrl;
+        String outputFormat;
 
-        var history = historyOpt.get();
-        String storageKey = history.getStorageKey();
-        String audioUrl = history.getAudioUrl();
+        if (ttsHistory != null) {
+            storageKey = ttsHistory.getStorageKey();
+            audioUrl = ttsHistory.getAudioUrl();
+            outputFormat = ttsHistory.getOutputFormat();
+        } else {
+            var sttOpt = speechToTextRequestRepository.findByIdAndUserId(id, userId);
+            if (sttOpt.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+            }
+            var stt = sttOpt.get();
+            storageKey = stt.getStorageKey();
+            audioUrl = stt.getAudioUrl();
+            outputFormat = inferAudioFormat(storageKey, audioUrl, stt.getOriginalFilename());
+        }
 
         // 1. If storageKey exists, always build and redirect to latest canonical Cloudflare R2 CDN URL
         if (storageKey != null) {
@@ -253,18 +261,18 @@ public class HistoryController {
         // 2. Stream audio from storage (R2 or local fallback disk)
         try {
             InputStream audioStream = audioStorageService.getAudioInputStream(storageKey, audioUrl);
-            if (audioStream == null) {
-                // Self-Healing On-Demand Synthesis Fallback for legacy history items without storage
-                audioStream = resynthesizeAudio(history);
+            if (audioStream == null && ttsHistory != null) {
+                // Self-Healing On-Demand Synthesis Fallback for legacy TTS history items without storage
+                audioStream = resynthesizeAudio(ttsHistory);
             }
             if (audioStream == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
             }
 
-            MediaType mediaType = getMediaType(history.getOutputFormat());
+            MediaType mediaType = getMediaType(outputFormat);
             return ResponseEntity.ok()
                     .contentType(mediaType)
-                    .header(HttpHeaders.CACHE_CONTROL, "public, max-age=31536000, immutable")
+                    .header(HttpHeaders.CACHE_CONTROL, "private, max-age=31536000, immutable")
                     .body(new InputStreamResource(audioStream));
         } catch (Exception e) {
             log.error("Failed to stream audio for history ID {} (user {}): {}", id, userId, e.getMessage());
@@ -372,12 +380,27 @@ public class HistoryController {
         return ResponseEntity.noContent().build();
     }
 
+    private String inferAudioFormat(@Nullable String storageKey, @Nullable String audioUrl, @Nullable String originalFilename) {
+        for (String candidate : new String[]{storageKey, audioUrl, originalFilename}) {
+            if (candidate != null && candidate.contains(".")) {
+                String clean = candidate.contains("?") ? candidate.substring(0, candidate.indexOf('?')) : candidate;
+                int dot = clean.lastIndexOf('.');
+                if (dot >= 0 && dot < clean.length() - 1) {
+                    return clean.substring(dot + 1);
+                }
+            }
+        }
+        return "mp3";
+    }
+
     private MediaType getMediaType(String format) {
         if (format == null) return MediaType.parseMediaType("audio/mpeg");
         return switch (format.toLowerCase()) {
             case "mp3" -> MediaType.parseMediaType("audio/mpeg");
             case "ogg", "ogg_vorbis" -> MediaType.parseMediaType("audio/ogg");
             case "pcm", "wav", "wave" -> MediaType.parseMediaType("audio/wav");
+            case "webm" -> MediaType.parseMediaType("audio/webm");
+            case "m4a" -> MediaType.parseMediaType("audio/mp4");
             default -> MediaType.APPLICATION_OCTET_STREAM;
         };
     }

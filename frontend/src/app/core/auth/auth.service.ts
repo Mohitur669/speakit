@@ -9,7 +9,7 @@ import { Observable, tap } from 'rxjs';
 import { TtsService } from '../services/tts.service';
 import { ToastService } from '../services/toast.service';
 import { LoggerService } from '../services/logger.service';
-import { AuthResponse, LoginCredentials, RegisterCredentials, ResetPasswordCredentials } from './models';
+import { AuthResponse, LoginCredentials, RegisterCredentials, ResetPasswordCredentials, resolveEffectivePlanType } from './models';
 import { environment } from '../../../environments/environment';
 
 const DEFAULT_SESSION_DURATION = 2 * 60 * 60 * 1000; // 2 hours
@@ -32,13 +32,21 @@ export class AuthService implements OnDestroy {
   // Sensitive PII (phone number) is held strictly in-memory to prevent clear-text storage risks
   currentUserPhone = signal<string | null>(null);
   currentUserPendingEmail = signal<string | null>(localStorage.getItem('pendingEmail'));
-  token = signal<string | null>(localStorage.getItem('token'));
-  
-  // Robust plan type tracking using internal signal + computed fallback
+
+  // Robust plan type tracking using internal signals + computed expiry-aware fallback
   private planTypeSignal = signal<string | null>(localStorage.getItem('planType'));
+  private subscriptionStatusSignal = signal<string | null>(localStorage.getItem('subscriptionStatus'));
+  private planExpirySignal = signal<string | null>(localStorage.getItem('planExpiry'));
   currentPlanType = computed(() => {
-    const type = this.planTypeSignal();
-    return type || 'FREE';
+    return resolveEffectivePlanType(
+      this.planTypeSignal(),
+      this.subscriptionStatusSignal(),
+      this.planExpirySignal()
+    );
+  });
+  isPlanExpired = computed(() => {
+    const raw = (this.planTypeSignal() || 'FREE').trim().toUpperCase();
+    return raw !== 'FREE' && this.currentPlanType() === 'FREE';
   });
 
   currentSessionVersion = signal<number>(Number.parseInt(localStorage.getItem('sessionVersion') || '0', 10));
@@ -52,7 +60,8 @@ export class AuthService implements OnDestroy {
   private router = inject(Router);
 
   constructor(private http: HttpClient) {
-    // Purge legacy clear-text and temporary storage keys
+    // Purge legacy clear-text and JWT storage keys from localStorage
+    localStorage.removeItem('token');
     localStorage.removeItem('phoneNumber');
     localStorage.removeItem('user_phone_enc');
 
@@ -78,12 +87,11 @@ export class AuthService implements OnDestroy {
       this.ws.close();
       this.ws = undefined;
     }
-    const token = this.token();
-    if (!token) return;
+    if (!this.isLoggedIn()) return;
 
     this.http.post<{ ticket: string }>(`${this.apiUrl}/ws-ticket`, {}).subscribe({
       next: (res) => {
-        if (!res?.ticket || !this.token()) return;
+        if (!res?.ticket || !this.isLoggedIn()) return;
         let wsUrl = environment.apiUrl.startsWith('http')
           ? environment.apiUrl.replace(/^http/, 'ws')
           : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}${environment.apiUrl}`;
@@ -173,6 +181,13 @@ export class AuthService implements OnDestroy {
     });
   }
 
+  /** Clears local auth state immediately without hitting /api/auth/logout (e.g. after 401). */
+  clearLocalSession(reason?: string): void {
+    if (this.isLoggingOut) return;
+    this.isLoggingOut = true;
+    this.clearSessionAfterLogout(reason);
+  }
+
   private clearSessionAfterLogout(reason?: string, isExternal = false): void {
     this.clearSession();
     this.isLoggingOut = false;
@@ -201,12 +216,13 @@ export class AuthService implements OnDestroy {
 
     // 2. Clear Application State
     this.ttsService.clearCache();
-    this.token.set(null);
     this.currentUser.set(null);
     this.currentUserEmail.set(null);
     this.currentUserPhone.set(null);
     
     this.planTypeSignal.set(null);
+    this.subscriptionStatusSignal.set(null);
+    this.planExpirySignal.set(null);
     this.currentSessionVersion.set(0);
 
     // 3. Clear Browser Cache (Best effort via Service Worker if present, or simply reload)
@@ -231,22 +247,19 @@ export class AuthService implements OnDestroy {
     */
 
     this.ttsService.clearCache();
-    localStorage.setItem('token', res.token);
+    // Auth JWT is delivered strictly via HttpOnly cookie; store only non-secret display metadata.
+    localStorage.removeItem('token');
     localStorage.setItem('username', res.username);
     localStorage.setItem('email', res.email || '');
-    localStorage.setItem('planType', res.planType || 'FREE');
+    this.applyPlanState(res);
     localStorage.setItem('loginTimestamp', Date.now().toString());
     localStorage.setItem('sessionVersion', String(res.sessionVersion));
     localStorage.setItem('sessionDurationMs', String(res.sessionDurationMs));
     localStorage.setItem('idleTimeoutMs', String(res.idleTimeoutMs));
 
-    this.token.set(res.token);
     this.currentUser.set(res.username);
     this.currentUserEmail.set(res.email || '');
     this.currentUserPhone.set(res.phoneNumber || '');
-    
-    
-    this.planTypeSignal.set(res.planType || 'FREE');
     this.currentSessionVersion.set(res.sessionVersion);
     this.sessionDuration = res.sessionDurationMs;
     this.idleTimeout = res.idleTimeoutMs;
@@ -298,7 +311,7 @@ export class AuthService implements OnDestroy {
     this.timeoutId = setTimeout(() => this.logout('Session timeout'), duration);
   }
 
-  isLoggedIn(): boolean { return !!this.token(); }
+  isLoggedIn(): boolean { return !!this.currentUser(); }
 
   updateProfile(data: any): Observable<AuthResponse> {
     return this.http.put<AuthResponse>(`${environment.apiUrl}/api/v1/users/profile`, data).pipe(
@@ -322,23 +335,51 @@ export class AuthService implements OnDestroy {
   refreshStatus(): Observable<AuthResponse> {
     return this.http.get<AuthResponse>(`${this.apiUrl}/me`).pipe(
       tap((res) => {
-        const oldPlan = this.planTypeSignal();
+        const oldEffectivePlan = this.currentPlanType();
         this.currentUserEmail.set(res.email || '');
         this.currentUserPhone.set(res.phoneNumber || '');
-        
-        this.planTypeSignal.set(res.planType || 'FREE');
         localStorage.setItem('email', this.currentUserEmail() || '');
-        localStorage.setItem('planType', this.currentPlanType());
-        
+        this.applyPlanState(res);
 
-        // CRITICAL: If plan has changed (e.g. after upgrade), clear the voice cache
-        // to ensure the next fetch retrieves the newly unlocked voices.
-        if (oldPlan !== res.planType) {
-          this.logger.info(`Plan upgraded from ${oldPlan} to ${res.planType}. Clearing voice cache.`);
+        const newEffectivePlan = this.currentPlanType();
+        // CRITICAL: If effective plan has changed (upgrade, downgrade, or expiry), clear the voice cache
+        // so the next fetch retrieves only the authorized voices.
+        if (oldEffectivePlan !== newEffectivePlan) {
+          this.logger.info(`Effective plan changed from ${oldEffectivePlan} to ${newEffectivePlan}. Clearing voice cache.`);
           this.ttsService.clearCache();
         }
       })
     );
+  }
+
+  private applyPlanState(res: AuthResponse): void {
+    const planType = res.planType || 'FREE';
+    const subscriptionStatus = res.subscriptionStatus || 'ACTIVE';
+    const serializedExpiry = this.serializePlanExpiry(res.planExpiry);
+
+    this.planTypeSignal.set(planType);
+    this.subscriptionStatusSignal.set(subscriptionStatus);
+    this.planExpirySignal.set(serializedExpiry);
+
+    localStorage.setItem('planType', planType);
+    localStorage.setItem('subscriptionStatus', subscriptionStatus);
+    if (serializedExpiry) {
+      localStorage.setItem('planExpiry', serializedExpiry);
+    } else {
+      localStorage.removeItem('planExpiry');
+    }
+  }
+
+  private serializePlanExpiry(planExpiry: AuthResponse['planExpiry']): string | null {
+    if (planExpiry == null) return null;
+    if (Array.isArray(planExpiry) && planExpiry.length >= 3) {
+      const [y, m, d, hh = 0, mm = 0, ss = 0] = planExpiry;
+      return new Date(y, m - 1, d, hh, mm, ss).toISOString();
+    }
+    if (typeof planExpiry === 'string' && planExpiry.trim() !== '') {
+      return planExpiry.trim();
+    }
+    return null;
   }
 
 

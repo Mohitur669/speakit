@@ -47,4 +47,24 @@ class IpUtilTest {
         String ip = IpUtil.getClientIp(null);
         assertEquals("0.0.0.0", ip);
     }
+
+    @Test
+    void testDirectUntrustedClientCannotSpoofCfConnectingIp() {
+        HttpServletRequest request = Mockito.mock(HttpServletRequest.class);
+        when(request.getHeader("CF-Connecting-IP")).thenReturn("203.0.113.195");
+        when(request.getRemoteAddr()).thenReturn("198.51.100.77");
+
+        String ip = IpUtil.getClientIp(request);
+        assertEquals("198.51.100.77", ip);
+    }
+
+    @Test
+    void testTrustedCloudflareProxyResolvesRealClientIp() {
+        HttpServletRequest request = Mockito.mock(HttpServletRequest.class);
+        when(request.getHeader("CF-Connecting-IP")).thenReturn("203.0.113.195");
+        when(request.getRemoteAddr()).thenReturn("162.158.78.10");
+
+        String ip = IpUtil.getClientIp(request);
+        assertEquals("203.0.113.195", ip);
+    }
 }

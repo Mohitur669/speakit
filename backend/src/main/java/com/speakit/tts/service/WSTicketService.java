@@ -1,12 +1,14 @@
 package com.speakit.tts.service;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.Ticker;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
-import org.jspecify.annotations.Nullable;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Manages short-lived tickets for secure WebSocket handshakes.
@@ -16,47 +18,40 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 public class WSTicketService {
 
-    private final Map<String, String> ticketToUser = new ConcurrentHashMap<>();
-    private final Map<String, Long> ticketExpiry = new ConcurrentHashMap<>();
-    
     // Ticket valid for 30 seconds
-    private static final long TICKET_TTL_MS = 30000;
+    private static final long TICKET_TTL_MS = 30_000L;
+    private static final long MAX_TICKETS = 50_000L;
+
+    private final Cache<String, String> tickets;
+
+    public WSTicketService() {
+        this(Ticker.systemTicker());
+    }
+
+    WSTicketService(Ticker ticker) {
+        this.tickets = Caffeine.newBuilder()
+                .ticker(ticker)
+                .expireAfterWrite(TICKET_TTL_MS, TimeUnit.MILLISECONDS)
+                .maximumSize(MAX_TICKETS)
+                .build();
+    }
 
     public String createTicket(String username) {
         String ticket = UUID.randomUUID().toString();
-        ticketToUser.put(ticket, username);
-        ticketExpiry.put(ticket, System.currentTimeMillis() + TICKET_TTL_MS);
-        
+        tickets.put(ticket, username);
         log.debug("WebSocket ticket created for user: {}", username);
         return ticket;
     }
 
     @Nullable
-    public String consumeTicket(String ticket) {
-        cleanupExpiredTickets();
-        
-        Long expiry = ticketExpiry.get(ticket);
-        if (expiry == null || System.currentTimeMillis() > expiry) {
-            ticketToUser.remove(ticket);
-            ticketExpiry.remove(ticket);
+    public String consumeTicket(@Nullable String ticket) {
+        if (ticket == null || ticket.isBlank()) {
             return null;
         }
-
-        String username = ticketToUser.remove(ticket);
-        ticketExpiry.remove(ticket);
-        
-        log.debug("WebSocket ticket consumed for user: {}", username);
+        String username = tickets.asMap().remove(ticket);
+        if (username != null) {
+            log.debug("WebSocket ticket consumed for user: {}", username);
+        }
         return username;
-    }
-
-    private void cleanupExpiredTickets() {
-        long now = System.currentTimeMillis();
-        ticketExpiry.entrySet().removeIf(entry -> {
-            if (now > entry.getValue()) {
-                ticketToUser.remove(entry.getKey());
-                return true;
-            }
-            return false;
-        });
     }
 }

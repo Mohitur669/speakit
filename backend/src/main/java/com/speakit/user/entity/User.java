@@ -71,6 +71,10 @@ public class User extends SoftDeletableEntity {
     @Column(name = "plan_expiry")
     private java.time.LocalDateTime planExpiry;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pending_plan_type", length = 20)
+    private PlanType pendingPlanType;
+
     @Column(name = "role", nullable = false, length = 20)
     @ColumnDefault("'USER'")
     @Builder.Default

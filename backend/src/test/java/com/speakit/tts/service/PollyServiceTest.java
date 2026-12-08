@@ -138,4 +138,42 @@ class PollyServiceTest {
         List<Map<String, Object>> premiumVoices = spyService.getAvailableVoices(PlanType.PRO);
         assertEquals(2, premiumVoices.size());
     }
+
+    @Test
+    void getRawAvailableVoices_usesCaffeineCacheAndCoalescesConcurrentLoads() throws Exception {
+        Object cache = org.springframework.test.util.ReflectionTestUtils.getField(pollyService, "voiceCache");
+        assertTrue(cache instanceof com.github.benmanes.caffeine.cache.Cache<?, ?>,
+                "PollyService must use a thread-safe Caffeine Cache for voices");
+
+        Voice joanna = Voice.builder().id("Joanna").name("Joanna").supportedEngines(Engine.NEURAL).build();
+        when(pollyClient.describeVoices(any(software.amazon.awssdk.services.polly.model.DescribeVoicesRequest.class)))
+                .thenAnswer(inv -> {
+                    Thread.sleep(25);
+                    return software.amazon.awssdk.services.polly.model.DescribeVoicesResponse.builder()
+                            .voices(joanna)
+                            .build();
+                });
+
+        int threads = 8;
+        java.util.concurrent.CountDownLatch ready = new java.util.concurrent.CountDownLatch(threads);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.List<java.util.concurrent.Future<List<Voice>>> futures = new java.util.ArrayList<>();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(threads)) {
+            for (int i = 0; i < threads; i++) {
+                futures.add(pool.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    return pollyService.getRawAvailableVoices();
+                }));
+            }
+            ready.await();
+            start.countDown();
+            for (var f : futures) {
+                assertEquals(1, f.get().size());
+            }
+        }
+
+        verify(pollyClient, times(1))
+                .describeVoices(any(software.amazon.awssdk.services.polly.model.DescribeVoicesRequest.class));
+    }
 }

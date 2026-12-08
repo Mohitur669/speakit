@@ -2,6 +2,8 @@ package com.speakit.tts.service;
 import com.speakit.billing.entity.PlanType;
 import org.jspecify.annotations.Nullable;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.speakit.tts.exception.SpeechConversionException;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Manages integration with AWS Polly for high-performance text-to-speech synthesis.
@@ -42,12 +45,14 @@ public class PollyService implements SpeechProvider {
     @Value("${aws.region}")
     private String region;
 
+    private static final String VOICES_CACHE_KEY = "voices";
+
     private PollyClient pollyClient;
-    private List<Voice> cachedVoices;
-    private long lastCacheUpdate = 0;
-    
-    // Cache duration set to 24 hours to prevent unnecessary network calls
-    private static final long CACHE_DURATION = 24 * 60 * 60 * 1000;
+    private final Cache<String, List<Voice>> voiceCache = Caffeine.newBuilder()
+            .expireAfterWrite(24, TimeUnit.HOURS)
+            .maximumSize(1)
+            .build();
+    private volatile List<Voice> lastKnownVoices = List.of();
 
     /**
      * Initializes the PollyClient upon service creation using injected AWS credentials.
@@ -229,20 +234,18 @@ public class PollyService implements SpeechProvider {
     }
 
     public List<Voice> getRawAvailableVoices() {
-        if (cachedVoices != null && (System.currentTimeMillis() - lastCacheUpdate < CACHE_DURATION)) {
-            return cachedVoices;
-        }
-
-        try {
-            DescribeVoicesRequest request = DescribeVoicesRequest.builder()
-                    .build();
-            cachedVoices = pollyClient.describeVoices(request).voices();
-            lastCacheUpdate = System.currentTimeMillis();
-            log.info("Polly voices cache updated. Found {} voices.", cachedVoices.size());
-            return cachedVoices;
-        } catch (Exception e) {
-            log.error("Failed to fetch voices from Polly", e);
-            return cachedVoices != null ? cachedVoices : List.of();
-        }
+        List<Voice> voices = voiceCache.get(VOICES_CACHE_KEY, key -> {
+            try {
+                DescribeVoicesRequest request = DescribeVoicesRequest.builder().build();
+                List<Voice> fetched = pollyClient.describeVoices(request).voices();
+                lastKnownVoices = fetched != null ? fetched : List.of();
+                log.info("Polly voices cache updated. Found {} voices.", lastKnownVoices.size());
+                return lastKnownVoices;
+            } catch (Exception e) {
+                log.error("Failed to fetch voices from Polly", e);
+                return null;
+            }
+        });
+        return voices != null ? voices : lastKnownVoices;
     }
 }

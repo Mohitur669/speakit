@@ -67,8 +67,7 @@ final class HTTPClient {
     static let shared = HTTPClient()
     private let session: URLSession
     
-    private init() {
-        let configuration = URLSessionConfiguration.default
+    init(configuration: URLSessionConfiguration = .default) {
         configuration.httpMaximumConnectionsPerHost = 6
         configuration.timeoutIntervalForRequest = 30.0
         configuration.timeoutIntervalForResource = 60.0

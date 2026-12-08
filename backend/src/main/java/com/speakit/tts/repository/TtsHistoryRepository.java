@@ -16,6 +16,41 @@ import java.util.List;
 
 public interface TtsHistoryRepository extends JpaRepository<TtsHistory, Long> {
 
+    interface UnifiedHistoryEntryProjection {
+        String getSourceType();
+        Long getRecordId();
+    }
+
+    @Query(value = """
+            SELECT sourceType, recordId, sortTime FROM (
+                SELECT 'TTS' AS sourceType, t.id AS recordId, t.created_at AS sortTime
+                FROM speakit_tts.t_tts_history t
+                WHERE t.user_id = :userId AND t.effective_end_date IS NULL
+                UNION ALL
+                SELECT 'STT' AS sourceType, s.id AS recordId, COALESCE(s.updated_at, s.created_at) AS sortTime
+                FROM speakit_stt.t_speech_to_text_requests s
+                WHERE s.user_id = :userId
+                  AND s.effective_end_date IS NULL
+                  AND s.transcript IS NOT NULL
+                  AND TRIM(s.transcript) <> ''
+            ) unified
+            ORDER BY sortTime DESC, recordId DESC
+            """,
+            countQuery = """
+            SELECT (
+                (SELECT COUNT(*) FROM speakit_tts.t_tts_history t
+                 WHERE t.user_id = :userId AND t.effective_end_date IS NULL)
+                +
+                (SELECT COUNT(*) FROM speakit_stt.t_speech_to_text_requests s
+                 WHERE s.user_id = :userId
+                   AND s.effective_end_date IS NULL
+                   AND s.transcript IS NOT NULL
+                   AND TRIM(s.transcript) <> '')
+            )
+            """,
+            nativeQuery = true)
+    Page<UnifiedHistoryEntryProjection> findUnifiedHistoryByUserId(@Param("userId") Long userId, Pageable pageable);
+
     // Optimized paginated fetch for user dashboard avoiding N+1
     @Query("SELECT t FROM TtsHistory t WHERE t.user.id = :userId ORDER BY t.createdAt DESC")
     Page<TtsHistory> findRecentHistoryByUserId(@Param("userId") Long userId, Pageable pageable);

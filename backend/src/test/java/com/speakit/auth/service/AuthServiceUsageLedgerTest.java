@@ -2,27 +2,20 @@ package com.speakit.auth.service;
 
 import com.speakit.auth.dto.AuthResponse;
 import com.speakit.auth.repository.OtpVerificationRepository;
-import com.speakit.auth.repository.PendingRegistrationRepository;
 import com.speakit.billing.entity.PlanType;
 import com.speakit.billing.entity.SubscriptionStatus;
-import com.speakit.billing.repository.PaymentRepository;
-import com.speakit.billing.repository.SubscriptionRepository;
 import com.speakit.billing.service.SubscriptionService;
 import com.speakit.config.WebSocketConfig;
-import com.speakit.notification.repository.LogBackupAuditRepository;
-import com.speakit.notification.service.DiscordService;
-import com.speakit.notification.service.EmailService;
 import com.speakit.notification.service.OtpEmailSender;
 import com.speakit.security.JwtService;
-import com.speakit.stt.repository.LiveSessionTurnRepository;
 import com.speakit.stt.repository.SpeechToTextRequestRepository;
 import com.speakit.tts.repository.TtsHistoryRepository;
-import com.speakit.tts.service.WSTicketService;
 import com.speakit.user.entity.User;
 import com.speakit.user.repository.UsageLedgerProjection;
 import com.speakit.user.repository.UserAvatarHistoryRepository;
 import com.speakit.user.repository.UserRepository;
 import com.speakit.user.service.AvatarStorageService;
+import com.speakit.user.service.UserService;
 import com.speakit.user.service.UserSessionCacheService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,12 +38,10 @@ import static org.mockito.Mockito.when;
 class AuthServiceUsageLedgerTest {
 
     @Mock private UserRepository userRepository;
-    @Mock private PendingRegistrationRepository pendingRegistrationRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private JwtService jwtService;
     @Mock private OtpVerificationRepository otpVerificationRepository;
     @Mock private OtpEmailSender otpEmailSender;
-    @Mock private WSTicketService wsTicketService;
     @Mock private WebSocketConfig webSocketConfig;
     @Mock private TtsHistoryRepository ttsHistoryRepository;
     @Mock private SpeechToTextRequestRepository speechToTextRequestRepository;
@@ -58,25 +49,17 @@ class AuthServiceUsageLedgerTest {
     @Mock private AvatarStorageService avatarStorageService;
     @Mock private UserAvatarHistoryRepository userAvatarHistoryRepository;
     @Mock private UserSessionCacheService userSessionCacheService;
-    @Mock private LiveSessionTurnRepository liveSessionTurnRepository;
-    @Mock private SubscriptionRepository subscriptionRepository;
-    @Mock private PaymentRepository paymentRepository;
-    @Mock private LogBackupAuditRepository logBackupAuditRepository;
-    @Mock private EmailService emailService;
-    @Mock private DiscordService discordService;
 
-    private AuthService authService;
+    private UserService userService;
     private User activeUser;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(
-                userRepository, pendingRegistrationRepository, passwordEncoder, jwtService,
-                otpVerificationRepository, otpEmailSender, wsTicketService, webSocketConfig,
+        userService = new UserService(
+                userRepository, passwordEncoder, jwtService,
+                otpVerificationRepository, otpEmailSender, webSocketConfig,
                 ttsHistoryRepository, speechToTextRequestRepository, subscriptionService,
-                avatarStorageService, userAvatarHistoryRepository, userSessionCacheService,
-                liveSessionTurnRepository, subscriptionRepository, paymentRepository,
-                logBackupAuditRepository, emailService, discordService
+                avatarStorageService, userAvatarHistoryRepository, userSessionCacheService
         );
         activeUser = User.builder()
                 .id(1L)
@@ -103,7 +86,7 @@ class AuthServiceUsageLedgerTest {
         when(ttsHistoryRepository.sumCharactersUsedSince(eq(1L), any())).thenReturn(0L);
         when(speechToTextRequestRepository.sumCharactersUsedSince(eq(1L), any())).thenReturn(0L);
 
-        AuthResponse profile = authService.getUserProfile("mohitur");
+        AuthResponse profile = userService.getUserProfile("mohitur");
 
         assertEquals(0, profile.getCharactersUsed(),
                 "Stale usage_month ledger from a previous month must not leak 82428 into current month");
@@ -118,7 +101,7 @@ class AuthServiceUsageLedgerTest {
         when(ttsHistoryRepository.sumCharactersUsedSince(eq(1L), any())).thenReturn(240L);
         when(speechToTextRequestRepository.sumCharactersUsedSince(eq(1L), any())).thenReturn(60L);
 
-        AuthResponse profile = authService.getUserProfile("mohitur");
+        AuthResponse profile = userService.getUserProfile("mohitur");
 
         assertEquals(300, profile.getCharactersUsed());
     }
@@ -131,7 +114,7 @@ class AuthServiceUsageLedgerTest {
         when(currentMonthLedger.getSttChars()).thenReturn(300L);
         when(userRepository.findUsageLedgerById(1L)).thenReturn(Optional.of(currentMonthLedger));
 
-        AuthResponse profile = authService.getUserProfile("mohitur");
+        AuthResponse profile = userService.getUserProfile("mohitur");
 
         assertEquals(4500, profile.getCharactersUsed());
     }

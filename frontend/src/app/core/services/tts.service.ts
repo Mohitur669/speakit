@@ -11,6 +11,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, of, tap, catchError, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { resolveEffectivePlanType } from '../auth/models/auth.models';
 import { LoggerService } from './logger.service';
 
 export interface Voice {
@@ -153,8 +154,16 @@ export class TtsService {
    * 
    * @returns Observable resolving to an array of validated Voice objects.
    */
+  private getEffectiveCachedPlan(): string {
+    return resolveEffectivePlanType(
+      localStorage.getItem('planType'),
+      localStorage.getItem('subscriptionStatus'),
+      localStorage.getItem('planExpiry')
+    );
+  }
+
   getVoices(): Observable<Voice[]> {
-    const planType = localStorage.getItem('planType') || 'FREE';
+    const planType = this.getEffectiveCachedPlan();
     const cacheKey = `${VOICES_CACHE_KEY}_${planType}`;
 
     // If cache matches but in-memory is empty, try loading it first
@@ -194,7 +203,7 @@ export class TtsService {
    * Internal mechanism to hydrate the voice cache from localStorage on startup.
    */
   private loadCachedVoices(): void {
-    const planType = localStorage.getItem('planType') || 'FREE';
+    const planType = this.getEffectiveCachedPlan();
     const cacheKey = `${VOICES_CACHE_KEY}_${planType}`;
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
@@ -280,9 +289,11 @@ export class TtsService {
    */
   clearCache(): void {
     this.voicesCache = null;
+    for (const plan of ['FREE', 'PRO', 'PRO_PLUS', 'ENTERPRISE']) {
+      localStorage.removeItem(`${VOICES_CACHE_KEY}_${plan}`);
+    }
     const planType = localStorage.getItem('planType') || 'FREE';
-    const cacheKey = `${VOICES_CACHE_KEY}_${planType}`;
-    localStorage.removeItem(cacheKey);
+    localStorage.removeItem(`${VOICES_CACHE_KEY}_${planType}`);
     localStorage.removeItem(VOICES_CACHE_KEY);
   }
 }

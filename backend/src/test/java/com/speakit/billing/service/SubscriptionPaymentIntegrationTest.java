@@ -10,6 +10,8 @@ import com.speakit.billing.repository.SubscriptionRepository;
 import com.speakit.parameter.service.SystemParameterService;
 import com.speakit.user.entity.User;
 import com.speakit.user.repository.UserRepository;
+import com.speakit.user.repository.UserSessionProjection;
+import com.speakit.user.service.UserSessionCacheService;
 import com.speakit.billing.config.RazorpayConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,18 +44,21 @@ class SubscriptionPaymentIntegrationTest {
     @Mock
     private RazorpayConfig razorpayConfig;
 
+    private UserSessionCacheService userSessionCacheService;
     private SubscriptionManagementService subscriptionManagementService;
     private RazorpayService razorpayService;
     private User testUser;
 
     @BeforeEach
     void setUp() {
+        userSessionCacheService = new UserSessionCacheService(userRepository);
         subscriptionManagementService = new SubscriptionManagementService(
                 userRepository,
                 subscriptionRepository,
                 null,
                 paymentRepository,
-                systemParameterService
+                systemParameterService,
+                userSessionCacheService
         );
 
         razorpayService = new RazorpayService(
@@ -162,5 +167,80 @@ class SubscriptionPaymentIntegrationTest {
         assertNull(testUser.getPlanExpiry());
 
         verify(userRepository, times(1)).save(testUser);
+    }
+
+    @Test
+    void scheduleDowngrade_preservesPaidPlanUntilPeriodEnd() {
+        LocalDateTime expiry = LocalDateTime.now().plusDays(15);
+        testUser.setPlanType(PlanType.PRO_PLUS);
+        testUser.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
+        testUser.setPlanExpiry(expiry);
+
+        Subscription activeSub = Subscription.builder()
+                .id(10L)
+                .user(testUser)
+                .planType(PlanType.PRO_PLUS)
+                .status(SubscriptionStatus.ACTIVE)
+                .razorpaySubscriptionId("apple_tx_active")
+                .cancelAtPeriodEnd(false)
+                .build();
+        when(subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(testUser, SubscriptionStatus.ACTIVE))
+                .thenReturn(java.util.Optional.of(activeSub));
+
+        subscriptionManagementService.changePlan(testUser, PlanType.PRO, null);
+
+        assertEquals(PlanType.PRO_PLUS, testUser.getPlanType(),
+                "Paid planType must remain active until current period ends");
+        assertEquals(PlanType.PRO, testUser.getPendingPlanType(),
+                "Target plan must be stored as pendingPlanType until expiry");
+        assertEquals(PlanType.PRO_PLUS, activeSub.getPlanType(),
+                "Active subscription planType must remain unchanged until period end");
+        assertTrue(Boolean.TRUE.equals(activeSub.getCancelAtPeriodEnd()));
+
+        // Before expiry passes, scheduled job does not downgrade
+        when(userRepository.findUsersWithDuePendingDowngrade(expiry.minusDays(1)))
+                .thenReturn(java.util.List.of());
+        subscriptionManagementService.applyPendingDowngrades(expiry.minusDays(1));
+        assertEquals(PlanType.PRO_PLUS, testUser.getPlanType());
+        assertEquals(PlanType.PRO, testUser.getPendingPlanType());
+
+        // Once planExpiry passes, scheduled job applies the pending downgrade
+        when(userRepository.findUsersWithDuePendingDowngrade(expiry.plusSeconds(1)))
+                .thenReturn(java.util.List.of(testUser));
+        subscriptionManagementService.applyPendingDowngrades(expiry.plusSeconds(1));
+        assertEquals(PlanType.PRO, testUser.getPlanType());
+        assertNull(testUser.getPendingPlanType());
+    }
+
+    @Test
+    void upgradeAndCancel_evictUserSessionCacheImmediately() {
+        UserSessionProjection freeProj = mock(UserSessionProjection.class);
+        when(freeProj.getPlanType()).thenReturn(PlanType.FREE);
+        UserSessionProjection proPlusProj = mock(UserSessionProjection.class);
+        when(proPlusProj.getPlanType()).thenReturn(PlanType.PRO_PLUS);
+
+        when(userRepository.findSessionAndPlanByUsername("testcoder"))
+                .thenReturn(java.util.Optional.of(freeProj))
+                .thenReturn(java.util.Optional.of(proPlusProj));
+
+        // Populate 60s cache with FREE
+        assertEquals(PlanType.FREE, userSessionCacheService.getUserSession("testcoder").orElseThrow().getPlanType());
+        assertEquals(PlanType.FREE, userSessionCacheService.getUserSession("testcoder").orElseThrow().getPlanType());
+
+        when(subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(testUser, SubscriptionStatus.ACTIVE))
+                .thenReturn(java.util.Optional.empty());
+        subscriptionManagementService.upgradeUser(testUser, PlanType.PRO_PLUS, "sub_123");
+
+        // Must reflect PRO_PLUS immediately (without waiting 60s TTL)
+        assertEquals(PlanType.PRO_PLUS, userSessionCacheService.getUserSession("testcoder").orElseThrow().getPlanType());
+    }
+
+    @Test
+    void scheduledCleanupStalePendingPayments_marksStalePaymentsAsFailed() {
+        when(paymentRepository.markStalePendingPaymentsAsFailed(any(LocalDateTime.class))).thenReturn(3);
+
+        razorpayService.cleanupStalePendingPayments();
+
+        verify(paymentRepository, times(1)).markStalePendingPaymentsAsFailed(any(LocalDateTime.class));
     }
 }

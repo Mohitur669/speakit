@@ -45,11 +45,6 @@ public class AudioFileValidator {
             log.warn("Potential MIME spoofing detected: {} for file {}", file.getContentType(), filename);
             throw new SttException("Invalid audio format detected.");
         }
-
-        // 3. Double Extension / Malware Prevention
-        if (filename.split("\\.").length > 2) {
-            throw new SttException("Double extensions are forbidden for security reasons.");
-        }
     }
 
     private String getFileExtension(String filename) {

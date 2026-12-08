@@ -11,11 +11,12 @@ import com.speakit.billing.repository.PaymentRepository;
 import com.speakit.parameter.service.SystemParameterService;
 import com.speakit.billing.repository.SubscriptionRepository;
 import com.speakit.user.repository.UserRepository;
+import com.speakit.user.service.UserSessionCacheService;
 import com.razorpay.RazorpayClient;
 import com.razorpay.RazorpayException;
 import org.json.JSONObject;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +30,6 @@ import java.time.temporal.ChronoUnit;
  * Handles upgrades, downgrades, cancellations, and renewals.
  */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class SubscriptionManagementService {
 
@@ -38,6 +38,30 @@ public class SubscriptionManagementService {
     private final RazorpayClient razorpayClient;
     private final PaymentRepository paymentRepository;
     private final SystemParameterService systemParameterService;
+    private final UserSessionCacheService userSessionCacheService;
+
+    @Autowired
+    public SubscriptionManagementService(
+            UserRepository userRepository,
+            SubscriptionRepository subscriptionRepository,
+            @Autowired(required = false) RazorpayClient razorpayClient,
+            PaymentRepository paymentRepository,
+            SystemParameterService systemParameterService,
+            @Autowired(required = false) UserSessionCacheService userSessionCacheService
+    ) {
+        this.userRepository = userRepository;
+        this.subscriptionRepository = subscriptionRepository;
+        this.razorpayClient = razorpayClient;
+        this.paymentRepository = paymentRepository;
+        this.systemParameterService = systemParameterService;
+        this.userSessionCacheService = userSessionCacheService;
+    }
+
+    private void evictUserSession(User user) {
+        if (userSessionCacheService != null && user != null && user.getUsername() != null) {
+            userSessionCacheService.evictSession(user.getUsername());
+        }
+    }
 
     /**
      * Changes a user's plan.
@@ -71,6 +95,7 @@ public class SubscriptionManagementService {
 
         // 1. Update User Entity (Immediate Benefit)
         user.setPlanType(newPlan);
+        user.setPendingPlanType(null);
         user.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
         user.setPlanExpiry(LocalDateTime.now().plusMonths(1)); 
         userRepository.save(user);
@@ -97,37 +122,7 @@ public class SubscriptionManagementService {
         subscription.setCancelAtPeriodEnd(false); 
         
         subscriptionRepository.save(subscription);
-    }
-
-    /**
-     * Downgrades a user's plan immediately while keeping period validity.
-     * Updates plan type and quota to the lower tier and cancels recurring auto-renewals.
-     */
-    @Transactional
-    public void downgradeUser(User user, PlanType lowerPlan) {
-        log.info("Downgrading user: {} from {} to plan: {}", user.getUsername(), user.getPlanType(), lowerPlan);
-
-        Subscription activeSub = subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, SubscriptionStatus.ACTIVE).orElse(null);
-
-        if (activeSub != null) {
-            String activeSubId = activeSub.getRazorpaySubscriptionId();
-            if (activeSubId != null && activeSubId.startsWith("sub_") && (activeSub.getCancelAtPeriodEnd() == null || !activeSub.getCancelAtPeriodEnd())) {
-                try {
-                    JSONObject cancelRequest = new JSONObject();
-                    cancelRequest.put("cancel_at_cycle_end", true);
-                    razorpayClient.subscriptions.cancel(activeSubId, cancelRequest);
-                    log.info("Successfully scheduled cycle-end cancellation in Razorpay for downgraded subscription {} of user {}", activeSubId, user.getUsername());
-                } catch (RazorpayException e) {
-                    log.warn("Notice: Razorpay subscription {} already cancelled or cannot be cancelled: {}", activeSubId, e.getMessage());
-                }
-            }
-            activeSub.setPlanType(lowerPlan);
-            activeSub.setCancelAtPeriodEnd(true);
-            subscriptionRepository.save(activeSub);
-        }
-
-        user.setPlanType(lowerPlan);
-        userRepository.save(user);
+        evictUserSession(user);
     }
 
     /**
@@ -136,30 +131,42 @@ public class SubscriptionManagementService {
      */
     @Transactional
     public void scheduleDowngrade(User user, PlanType lowerPlan) {
-        log.info("Scheduling downgrade for user: {} to plan: {}", user.getUsername(), lowerPlan);
+        log.info("Scheduling downgrade for user: {} to plan: {} at period end", user.getUsername(), lowerPlan);
 
         Subscription activeSub = subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, SubscriptionStatus.ACTIVE)
                 .orElse(null);
 
         if (activeSub != null) {
-            String activeSubId = activeSub.getRazorpaySubscriptionId();
-            if (activeSubId != null && activeSubId.startsWith("sub_") && (activeSub.getCancelAtPeriodEnd() == null || !activeSub.getCancelAtPeriodEnd())) {
-                try {
-                    JSONObject cancelRequest = new JSONObject();
-                    cancelRequest.put("cancel_at_cycle_end", true);
-                    razorpayClient.subscriptions.cancel(activeSubId, cancelRequest);
-                    log.info("Successfully scheduled cycle-end cancellation in Razorpay for downgraded subscription {} of user {}", activeSubId, user.getUsername());
-                } catch (RazorpayException e) {
-                    log.warn("Notice: Razorpay subscription {} already cancelled or cannot be cancelled: {}", activeSubId, e.getMessage());
-                }
-            }
-            activeSub.setPlanType(lowerPlan);
+            scheduleRazorpayCycleEndCancel(user, activeSub);
             activeSub.setCancelAtPeriodEnd(true);
             subscriptionRepository.save(activeSub);
         }
 
-        user.setPlanType(lowerPlan);
+        user.setPendingPlanType(lowerPlan);
         userRepository.save(user);
+        evictUserSession(user);
+    }
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedRate = 300_000)
+    @Transactional
+    public void applyPendingDowngrades() {
+        applyPendingDowngrades(LocalDateTime.now());
+    }
+
+    @Transactional
+    public void applyPendingDowngrades(LocalDateTime now) {
+        for (User user : userRepository.findUsersWithDuePendingDowngrade(now)) {
+            PlanType target = user.getPendingPlanType();
+            if (target == null) {
+                continue;
+            }
+            log.info("Applying due scheduled downgrade for user {}: {} -> {}", user.getUsername(), user.getPlanType(), target);
+            user.setPlanType(target);
+            user.setPendingPlanType(null);
+            user.setPlanExpiry(target == PlanType.FREE ? null : now.plusMonths(1));
+            userRepository.save(user);
+            evictUserSession(user);
+        }
     }
 
     /**
@@ -172,23 +179,29 @@ public class SubscriptionManagementService {
         Subscription activeSub = subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, SubscriptionStatus.ACTIVE)
                 .orElseThrow(() -> new RuntimeException("No active subscription found to cancel"));
 
-        // Cancel on Razorpay side only if it is a Razorpay subscription (starts with sub_)
+        scheduleRazorpayCycleEndCancel(user, activeSub);
+
+        activeSub.setCancelAtPeriodEnd(true);
+        activeSub.setCancelledAt(LocalDateTime.now());
+        
+        subscriptionRepository.save(activeSub);
+        evictUserSession(user);
+    }
+
+    private void scheduleRazorpayCycleEndCancel(User user, Subscription activeSub) {
         String activeSubId = activeSub.getRazorpaySubscriptionId();
-        if (activeSubId != null && activeSubId.startsWith("sub_") && (activeSub.getCancelAtPeriodEnd() == null || !activeSub.getCancelAtPeriodEnd())) {
+        if (razorpayClient != null && activeSubId != null
+                && activeSubId.startsWith("sub_") && !activeSubId.startsWith("sub_sim_")
+                && (activeSub.getCancelAtPeriodEnd() == null || !activeSub.getCancelAtPeriodEnd())) {
             try {
                 JSONObject cancelRequest = new JSONObject();
-                cancelRequest.put("cancel_at_cycle_end", true); // Auto-cancel at cycle end
+                cancelRequest.put("cancel_at_cycle_end", true);
                 razorpayClient.subscriptions.cancel(activeSubId, cancelRequest);
                 log.info("Successfully scheduled cycle-end cancellation in Razorpay for subscription {} of user {}", activeSubId, user.getUsername());
             } catch (RazorpayException e) {
                 log.warn("Notice: Razorpay subscription {} already cancelled or cannot be cancelled: {}", activeSubId, e.getMessage());
             }
         }
-
-        activeSub.setCancelAtPeriodEnd(true);
-        activeSub.setCancelledAt(LocalDateTime.now());
-        
-        subscriptionRepository.save(activeSub);
     }
 
     /**
@@ -223,9 +236,11 @@ public class SubscriptionManagementService {
     public void demoteUserToFree(User user) {
         log.info("Demoting user {} to FREE plan due to subscription cancellation/expiration", user.getUsername());
         user.setPlanType(PlanType.FREE);
+        user.setPendingPlanType(null);
         user.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
         user.setPlanExpiry(null);
         userRepository.save(user);
+        evictUserSession(user);
     }
 
     /**
@@ -247,6 +262,7 @@ public class SubscriptionManagementService {
         sub.setCancelledAt(null);
         
         subscriptionRepository.save(sub);
+        evictUserSession(user);
     }
 
     /**

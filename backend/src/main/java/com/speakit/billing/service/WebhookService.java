@@ -19,6 +19,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 /**
  * Service for handling incoming webhooks from Razorpay.
@@ -37,84 +39,100 @@ public class WebhookService {
     @Value("${razorpay.webhook.secret:}")
     private String webhookSecret;
 
-    /**
-     * Entry point for all Razorpay webhook events.
-     * Validates signature and ensures exactly-once processing.
-     */
     @Transactional
     public void processWebhook(String payload, String signature) throws Exception {
-        JSONObject json = new JSONObject(payload);
-        String eventId = json.optString("id", "evt_" + System.currentTimeMillis());
+        processWebhook(payload, signature, null);
+    }
 
-        // 1. Idempotency Check
-        WebhookEvent event = webhookEventRepository.findByEventId(eventId)
-                .orElse(WebhookEvent.builder()
-                        .eventId(eventId)
-                        .payload(payload)
-                        .status(WebhookEventStatus.RECEIVED)
-                        .build());
-        
-        if (event.getId() != null && event.getStatus() == WebhookEventStatus.PROCESSED) {
-            log.info("Duplicate Webhook event {} received, skipping", eventId);
-            return;
-        }
-        webhookEventRepository.save(event);
-
-        // 2. Verify Authenticity
+    /**
+     * Entry point for all Razorpay webhook events.
+     * Validates signature before persisting anything and ensures exactly-once processing.
+     */
+    @Transactional
+    public void processWebhook(String payload, String signature, String headerEventId) throws Exception {
+        // 1. Verify secret & HMAC signature BEFORE parsing or touching the database
         if (webhookSecret == null || webhookSecret.isBlank()) {
             log.error("CRITICAL: Razorpay Webhook Secret is not configured!");
-            event.setStatus(WebhookEventStatus.FAILED);
-            webhookEventRepository.save(event);
             throw new IllegalStateException("Razorpay Webhook Secret is not configured. Webhook processing aborted.");
+        }
+        if (signature == null || signature.isBlank()) {
+            throw new SecurityException("Missing Webhook Signature");
         }
 
         boolean isValid = false;
         try {
             isValid = Utils.verifyWebhookSignature(payload, signature, webhookSecret.trim());
         } catch (Exception e) {
-            log.error("Signature verification error for event: {}", eventId, e);
+            log.error("Signature verification error for incoming webhook", e);
         }
-
         if (!isValid) {
-            log.error("Unauthorized Webhook signature for event: {}", eventId);
-            event.setStatus(WebhookEventStatus.FAILED);
-            webhookEventRepository.save(event);
-            throw new Exception("Invalid Signature");
+            log.error("Unauthorized Webhook signature received");
+            throw new SecurityException("Invalid Signature");
         }
 
-        // 3. Process Event (Transactionally)
+        // 2. Parse verified payload and derive a deterministic eventId
+        JSONObject json = new JSONObject(payload);
+        String eventId = resolveEventId(json, payload, headerEventId);
+
+        // 3. Idempotency Check
+        WebhookEvent event = webhookEventRepository.findByEventId(eventId)
+                .orElse(WebhookEvent.builder()
+                        .eventId(eventId)
+                        .payload(payload)
+                        .status(WebhookEventStatus.RECEIVED)
+                        .build());
+
+        if (event.getId() != null && event.getStatus() == WebhookEventStatus.PROCESSED) {
+            log.info("Duplicate Webhook event {} received, skipping", eventId);
+            return;
+        }
+        webhookEventRepository.save(event);
+
+        // 4. Process Event (Transactionally; let exceptions propagate so controller returns non-200)
         String eventType = json.getString("event");
         log.info("Processing Razorpay event: {}", eventType);
 
-        try {
-            switch (eventType) {
-                case "subscription.charged":
-                    handleSubscriptionCharged(json);
-                    break;
-                case "subscription.activated":
-                    handleSubscriptionActivated(json);
-                    break;
-                case "subscription.cancelled":
-                    handleSubscriptionCancelled(json);
-                    break;
-                case "order.paid":
-                    handleOrderPaid(json);
-                    break;
-                case "payment.captured":
-                    handlePaymentCaptured(json);
-                    break;
-                case "payment.failed":
-                    handlePaymentFailed(json);
-                    break;
-                default:
-                    log.info("Webhook event type ignored: {}", eventType);
-            }
-            event.setStatus(WebhookEventStatus.PROCESSED);
-        } catch (Exception e) {
-            log.error("Failed to process webhook event: {}", eventId, e);
-            event.setStatus(WebhookEventStatus.FAILED);
+        switch (eventType) {
+            case "subscription.charged":
+                handleSubscriptionCharged(json);
+                break;
+            case "subscription.activated":
+                handleSubscriptionActivated(json);
+                break;
+            case "subscription.cancelled":
+                handleSubscriptionCancelled(json);
+                break;
+            case "order.paid":
+                handleOrderPaid(json);
+                break;
+            case "payment.captured":
+                handlePaymentCaptured(json);
+                break;
+            case "payment.failed":
+                handlePaymentFailed(json);
+                break;
+            default:
+                log.info("Webhook event type ignored: {}", eventType);
         }
+        event.setStatus(WebhookEventStatus.PROCESSED);
         webhookEventRepository.save(event);
+    }
+
+    private String resolveEventId(JSONObject json, String payload, String headerEventId) throws Exception {
+        String bodyId = json.optString("id", "").trim();
+        if (!bodyId.isEmpty()) {
+            return bodyId;
+        }
+        if (headerEventId != null && !headerEventId.isBlank()) {
+            return headerEventId.trim();
+        }
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        byte[] hash = digest.digest(payload.getBytes(StandardCharsets.UTF_8));
+        StringBuilder hex = new StringBuilder("evt_");
+        for (byte b : hash) {
+            hex.append(String.format("%02x", b));
+        }
+        return hex.toString();
     }
 
     private void handleOrderPaid(JSONObject json) {

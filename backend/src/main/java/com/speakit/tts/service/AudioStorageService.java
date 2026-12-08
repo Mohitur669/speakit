@@ -1,15 +1,12 @@
 package com.speakit.tts.service;
 
+import com.speakit.shared.util.R2ClientFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
-import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
@@ -17,10 +14,10 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.UUID;
 
@@ -54,20 +51,10 @@ public class AudioStorageService {
 
     @PostConstruct
     public void init() {
-        if (isConfigured(accountId) && isConfigured(accessKeyId) && 
-            isConfigured(secretAccessKey) && isConfigured(bucketName)) {
+        if (R2ClientFactory.isConfigured(accountId) && R2ClientFactory.isConfigured(accessKeyId)
+                && R2ClientFactory.isConfigured(secretAccessKey) && R2ClientFactory.isConfigured(bucketName)) {
             try {
-                String endpoint = String.format("https://%s.r2.cloudflarestorage.com", accountId.trim());
-                this.s3Client = S3Client.builder()
-                        .endpointOverride(URI.create(endpoint))
-                        .credentialsProvider(StaticCredentialsProvider.create(
-                                AwsBasicCredentials.create(accessKeyId.trim(), secretAccessKey.trim())
-                        ))
-                        .region(Region.of("auto"))
-                        .serviceConfiguration(S3Configuration.builder()
-                                .pathStyleAccessEnabled(true)
-                                .build())
-                        .build();
+                this.s3Client = R2ClientFactory.buildS3Client(accountId, accessKeyId, secretAccessKey);
                 this.r2Enabled = true;
                 log.info("Cloudflare R2 audio storage client initialized successfully for bucket: {}", bucketName);
             } catch (Exception e) {
@@ -123,13 +110,54 @@ public class AudioStorageService {
     }
 
     /**
+     * Streams a synthesized long-form audio file from disk to Cloudflare R2 (or local storage)
+     * without buffering the entire file in heap memory.
+     */
+    public StoredAudio storePdfAudioFile(Long userId, Path audioFile, String format) throws IOException {
+        if (audioFile == null || !Files.exists(audioFile) || Files.size(audioFile) == 0) {
+            throw new IllegalArgumentException("Audio file must not be empty");
+        }
+        long size = Files.size(audioFile);
+        return storeAudioContent(
+                userId,
+                size,
+                () -> RequestBody.fromFile(audioFile),
+                targetPath -> Files.copy(audioFile, targetPath, StandardCopyOption.REPLACE_EXISTING),
+                format,
+                "pdf-audio"
+        );
+    }
+
+    /**
      * Stores synthesized audio in Cloudflare R2 or local disk under a specified folder prefix.
      */
     public StoredAudio storeAudio(Long userId, byte[] audioBytes, String format, String folderPrefix) throws IOException {
         if (audioBytes == null || audioBytes.length == 0) {
             throw new IllegalArgumentException("Audio bytes must not be empty");
         }
+        return storeAudioContent(
+                userId,
+                audioBytes.length,
+                () -> RequestBody.fromBytes(audioBytes),
+                targetPath -> Files.write(targetPath, audioBytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING),
+                format,
+                folderPrefix
+        );
+    }
 
+    @FunctionalInterface
+    private interface LocalWriteAction {
+        void write(Path targetPath) throws IOException;
+    }
+
+    private StoredAudio storeAudioContent(
+            Long userId,
+            long contentLength,
+            java.util.function.Supplier<RequestBody> r2BodySupplier,
+            LocalWriteAction localWrite,
+            String format,
+            String folderPrefix
+    ) throws IOException {
         String prefix = (folderPrefix != null && !folderPrefix.isBlank()) ? folderPrefix.trim() : "translate-audio";
         if (prefix.endsWith("/")) {
             prefix = prefix.substring(0, prefix.length() - 1);
@@ -150,22 +178,20 @@ public class AudioStorageService {
                         .cacheControl("public, max-age=31536000, immutable")
                         .build();
 
-                s3Client.putObject(putRequest, RequestBody.fromBytes(audioBytes));
-                log.info("Successfully uploaded audio to Cloudflare R2: {} ({} bytes)", key, audioBytes.length);
+                s3Client.putObject(putRequest, r2BodySupplier.get());
+                log.info("Successfully uploaded audio to Cloudflare R2: {} ({} bytes)", key, contentLength);
 
                 return new StoredAudio(
                         buildPublicUrl(key),
                         key,
-                        audioBytes.length,
+                        contentLength,
                         mimeType
                 );
             } catch (Exception e) {
                 log.error("Failed to upload audio to Cloudflare R2. Falling back to local storage.", e);
-                // Fall through to local fallback below
             }
         }
 
-        // Local filesystem fallback
         Path targetDir = Paths.get("uploads", prefix);
         Files.createDirectories(targetDir);
 
@@ -174,13 +200,13 @@ public class AudioStorageService {
         if (!targetPath.startsWith(targetDir.toAbsolutePath().normalize())) {
             throw new SecurityException("Path traversal attempt detected in audio filename: " + fileName);
         }
-        Files.write(targetPath, audioBytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+        localWrite.write(targetPath);
         log.info("Synthesized audio saved to local storage: {}", targetPath);
 
         return new StoredAudio(
                 "/uploads/" + prefix + "/" + fileName,
                 prefix + "/" + fileName,
-                audioBytes.length,
+                contentLength,
                 mimeType
         );
     }
@@ -328,9 +354,5 @@ public class AudioStorageService {
             case "pcm", "wav", "wave" -> "audio/wav";
             default -> "audio/mpeg";
         };
-    }
-
-    private boolean isConfigured(String val) {
-        return val != null && !val.trim().isEmpty() && !val.contains("${");
     }
 }

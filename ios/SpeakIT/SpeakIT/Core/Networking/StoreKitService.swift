@@ -146,17 +146,43 @@ final class StoreKitService {
     }
     
     // MARK: - Transaction Listener
+    static func processVerifiedTransaction(
+        syncBackend: () async throws -> Void,
+        finishTransaction: () async -> Void
+    ) async -> Bool {
+        do {
+            try await syncBackend()
+            await finishTransaction()
+            return true
+        } catch {
+            // Leave transaction unfinished on network/backend error so StoreKit retries later.
+            print("Transaction update sync error: \(error)")
+            return false
+        }
+    }
+
     private func listenForTransactions() -> Task<Void, Error> {
-        return Task.detached {
+        return Task.detached { [weak self] in
             for await result in Transaction.updates {
-                do {
-                    guard case .verified(let transaction) = result else {
-                        continue
-                    }
-                    await transaction.finish()
-                } catch {
-                    print("Transaction update listener error: \(error)")
+                guard case .verified(let transaction) = result else {
+                    continue
                 }
+                guard let self else { continue }
+                let amount = transaction.price.map { Double(truncating: $0 as NSNumber) }
+                let currency = transaction.currency?.identifier
+                _ = await Self.processVerifiedTransaction(
+                    syncBackend: {
+                        try await self.notifyBackend(
+                            transaction: transaction,
+                            productId: transaction.productID,
+                            amount: amount,
+                            currency: currency
+                        )
+                    },
+                    finishTransaction: {
+                        await transaction.finish()
+                    }
+                )
             }
         }
     }

@@ -4,6 +4,7 @@ import com.speakit.parameter.service.SystemParameterService;
 
 import com.speakit.billing.entity.PlanType;
 import com.speakit.billing.entity.SubscriptionStatus;
+import com.speakit.shared.exception.BusinessException;
 import com.speakit.tts.repository.TtsHistoryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -29,14 +30,13 @@ public class SubscriptionService {
         if (planType == null || planType == PlanType.FREE)
             return false;
 
-        // Block access for non-active states unless within grace period (handled by
-        // status updates)
-        if (status == SubscriptionStatus.EXPIRED || status == SubscriptionStatus.SUSPENDED) {
+        // Block access for any non-active status (EXPIRED, SUSPENDED, CANCELLED, PAST_DUE, PAYMENT_PENDING, etc.)
+        if (status != null && status != SubscriptionStatus.ACTIVE && status != SubscriptionStatus.TRIAL) {
             return false;
         }
 
-        // Final safety check against physical expiry date
-        if (expiry != null && expiry.isBefore(LocalDateTime.now())) {
+        // Final safety check against physical expiry date (expired if expiry <= now)
+        if (expiry != null && !expiry.isAfter(LocalDateTime.now())) {
             return false;
         }
 
@@ -172,6 +172,13 @@ public class SubscriptionService {
     }
 
     /**
+     * Returns the maximum allowed audio file size for STT in bytes after enforcing active subscription status/expiry.
+     */
+    public long getSttUploadLimitBytes(PlanType planType, SubscriptionStatus status, LocalDateTime expiry) {
+        return getSttUploadLimitBytes(getEffectivePlan(planType, status, expiry));
+    }
+
+    /**
      * Returns the maximum allowed audio file size for STT in bytes.
      */
     public long getSttUploadLimitBytes(PlanType planType) {
@@ -186,6 +193,13 @@ public class SubscriptionService {
             return 0;
         }
         return limitMb * 1024 * 1024;
+    }
+
+    /**
+     * Returns the maximum allowed audio duration for STT in minutes after enforcing active subscription status/expiry.
+     */
+    public int getSttMaxDurationMinutes(PlanType planType, SubscriptionStatus status, LocalDateTime expiry) {
+        return getSttMaxDurationMinutes(getEffectivePlan(planType, status, expiry));
     }
 
     /**
@@ -246,7 +260,7 @@ public class SubscriptionService {
             long count = ttsHistoryRepository.countRecentByUserId(userId, todayStart);
 
             if (count >= limit) {
-                throw new RuntimeException("Daily limit of " + limit
+                throw new BusinessException("Daily limit of " + limit
                         + " syntheses reached. Please upgrade to PRO for unlimited generations.");
             }
         }
@@ -260,6 +274,13 @@ public class SubscriptionService {
         if (!docEnabled) return false;
         // Available across all plans with plan-governed page and word limits
         return true;
+    }
+
+    /**
+     * Returns the maximum allowed PDF file size in bytes after enforcing active subscription status/expiry.
+     */
+    public long getPdfMaxFileSizeBytes(PlanType planType, SubscriptionStatus status, LocalDateTime expiry) {
+        return getPdfMaxFileSizeBytes(getEffectivePlan(planType, status, expiry));
     }
 
     /**
@@ -277,6 +298,13 @@ public class SubscriptionService {
     }
 
     /**
+     * Returns the maximum allowed PDF page count after enforcing active subscription status/expiry.
+     */
+    public int getPdfMaxPages(PlanType planType, SubscriptionStatus status, LocalDateTime expiry) {
+        return getPdfMaxPages(getEffectivePlan(planType, status, expiry));
+    }
+
+    /**
      * Returns the maximum allowed PDF page count for a given plan.
      */
     public int getPdfMaxPages(PlanType planType) {
@@ -287,6 +315,13 @@ public class SubscriptionService {
             case PRO_PLUS -> Integer.parseInt(systemParameterService.getPlanFeatureParameter("PDF_MAX_PAGES_PRO_PLUS", "200"));
             case ENTERPRISE -> Integer.parseInt(systemParameterService.getPlanFeatureParameter("PDF_MAX_PAGES_ENTERPRISE", "1000"));
         };
+    }
+
+    /**
+     * Returns the maximum allowed PDF word count after enforcing active subscription status/expiry.
+     */
+    public int getPdfMaxWords(PlanType planType, SubscriptionStatus status, LocalDateTime expiry) {
+        return getPdfMaxWords(getEffectivePlan(planType, status, expiry));
     }
 
     /**

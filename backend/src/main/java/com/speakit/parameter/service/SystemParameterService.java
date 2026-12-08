@@ -1,8 +1,12 @@
 package com.speakit.parameter.service;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.Ticker;
 import com.speakit.parameter.entity.SystemParameter;
 import com.speakit.parameter.repository.SystemParameterRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @Service
@@ -18,10 +23,20 @@ public class SystemParameterService {
 
     private final SystemParameterRepository repository;
     public static final String CACHE_NAME = "systemParameters";
-    private final Map<String, String> localCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Cache<String, String> parameterCache;
 
+    @Autowired
     public SystemParameterService(SystemParameterRepository repository) {
+        this(repository, Ticker.systemTicker());
+    }
+
+    SystemParameterService(SystemParameterRepository repository, Ticker ticker) {
         this.repository = repository;
+        this.parameterCache = Caffeine.newBuilder()
+                .ticker(ticker != null ? ticker : Ticker.systemTicker())
+                .expireAfterWrite(300, TimeUnit.SECONDS)
+                .maximumSize(500)
+                .build();
     }
 
     // --- 1. DYNAMICALLY GOVERNED PARAMETER ACCESS (Governed by DYNAMIC_PLAN_FEATURES_LIVE flag) ---
@@ -118,7 +133,10 @@ public class SystemParameterService {
     // --- 2. CACHED REPOSITORY CALLS (For stable UI Toggles, Feature Flags) ---
 
     public String getCachedParameter(String name, String defaultValue) {
-        String cached = localCache.get(name);
+        if (name == null) {
+            return defaultValue;
+        }
+        String cached = parameterCache.getIfPresent(name);
         if (cached != null) {
             return cached;
         }
@@ -126,9 +144,12 @@ public class SystemParameterService {
         String val = repository.findById(name)
                 .map(SystemParameter::getParameterValue)
                 .filter(v -> v != null && !v.trim().isEmpty())
-                .orElse(defaultValue);
-        localCache.put(name, val);
-        return val;
+                .orElse(null);
+        if (val != null) {
+            parameterCache.put(name, val);
+            return val;
+        }
+        return defaultValue;
     }
 
     // --- 3. NON-CACHED REPOSITORY CALLS (For Prices, Payments, Rapid Changes) ---
@@ -180,7 +201,9 @@ public class SystemParameterService {
     @Transactional
     @CacheEvict(value = CACHE_NAME, key = "#name")
     public void updateParameter(String name, String value, String updatedBy) {
-        localCache.remove(name);
+        if (name != null) {
+            parameterCache.invalidate(name);
+        }
         SystemParameter param = repository.findById(name)
                 .orElse(SystemParameter.builder().parameterName(name).build());
         
@@ -193,7 +216,7 @@ public class SystemParameterService {
 
     @CacheEvict(value = CACHE_NAME, allEntries = true)
     public void evictCache() {
-        localCache.clear();
+        parameterCache.invalidateAll();
         log.info("SystemParameter cache cleared completely.");
     }
 }

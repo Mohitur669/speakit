@@ -1,9 +1,12 @@
 package com.speakit.stt.websocket;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.speakit.billing.entity.PlanType;
+import com.speakit.billing.entity.SubscriptionStatus;
 import com.speakit.parameter.service.SystemParameterService;
 import com.speakit.security.JwtService;
+import com.speakit.security.WebSocketAuthHelper;
 import com.speakit.user.entity.User;
 import com.speakit.user.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -16,6 +19,8 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import java.io.IOException;
 import java.net.URI;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -43,7 +48,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Slf4j
 public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler {
 
-    private final JwtService jwtService;
+    private final WebSocketAuthHelper webSocketAuthHelper;
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
     private final SystemParameterService systemParameterService;
@@ -56,7 +61,16 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
             UserRepository userRepository,
             ObjectMapper objectMapper,
             SystemParameterService systemParameterService) {
-        this.jwtService = jwtService;
+        this(new WebSocketAuthHelper(null, jwtService, userRepository), userRepository, objectMapper, systemParameterService);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ElevenLabsLiveTtsWebSocketHandler(
+            WebSocketAuthHelper webSocketAuthHelper,
+            UserRepository userRepository,
+            ObjectMapper objectMapper,
+            SystemParameterService systemParameterService) {
+        this.webSocketAuthHelper = webSocketAuthHelper;
         this.userRepository = userRepository;
         this.objectMapper = objectMapper;
         this.systemParameterService = systemParameterService;
@@ -71,43 +85,37 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
     // Tracks upstream ElevenLabs sessions per client session ID
     private final Map<String, WebSocketSession> upstreamSessions = new ConcurrentHashMap<>();
     private final Map<String, AtomicBoolean> upstreamReady = new ConcurrentHashMap<>();
+    private final Map<String, AtomicBoolean> upstreamConnecting = new ConcurrentHashMap<>();
+    private final Map<String, Queue<String>> pendingTextQueues = new ConcurrentHashMap<>();
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
         String query = session.getUri() != null ? session.getUri().getQuery() : null;
 
-        // --- Authentication: JWT from ?token= query param ---
-        String token = extractParam(query, "token");
-        if (token == null) {
-            log.warn("Live TTS WS: Missing token. Closing session {}", session.getId());
+        if (!webSocketAuthHelper.hasAuthParam(query)) {
+            log.warn("Live TTS WS: Missing auth token/ticket. Closing session {}", session.getId());
             session.close(new CloseStatus(4001, "Authentication required"));
-            return;
-        }
-
-        String username;
-        try {
-            username = jwtService.extractUsername(token);
-        } catch (Exception e) {
-            log.warn("Live TTS WS: Invalid JWT. Closing session {}", session.getId());
-            session.close(new CloseStatus(4001, "Invalid token"));
             return;
         }
 
         // --- Feature Flag Gate: VOICE_BRIDGE_FLAG ---
         if (!systemParameterService.isVoiceBridgeEnabled()) {
-            log.info("Live TTS WS: Connection rejected for user={}. Voice Bridge is disabled by feature flag.", username);
+            log.info("Live TTS WS: Connection rejected. Voice Bridge is disabled by feature flag.");
             session.close(new CloseStatus(4003, "Voice Bridge feature is currently disabled"));
             return;
         }
 
-        Optional<User> userOpt = userRepository.findByUsername(username.toLowerCase());
-        if (userOpt.isEmpty()) {
-            log.warn("Live TTS WS: User not found for {}. Closing session {}", username, session.getId());
-            session.close(new CloseStatus(4001, "User not found"));
+        // --- Authentication: ticket or JWT with sessionVersion + active check ---
+        WebSocketAuthHelper.AuthResult auth = webSocketAuthHelper.authenticate(query);
+        if (!auth.isAuthenticated()) {
+            log.warn("Live TTS WS: Authentication failed ({}). Closing session {}", auth.status(), session.getId());
+            int code = auth.status() == WebSocketAuthHelper.Status.USER_INACTIVE ? 4003 : 4001;
+            session.close(new CloseStatus(code, "Invalid or expired session"));
             return;
         }
 
-        User user = userOpt.get();
+        User user = auth.user();
+        String username = user.getUsername();
 
         // --- Plan Gate: PRO_PLUS and above only ---
         PlanType plan = user.getPlanType() != null ? user.getPlanType() : PlanType.FREE;
@@ -124,10 +132,7 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
                 session.close(new CloseStatus(4003, "Active Pro Plus subscription required"));
                 return;
             }
-            java.time.LocalDate currentMonth = java.time.LocalDate.now().withDayOfMonth(1);
-            long usedChars = (user.getUsageMonth() != null && !user.getUsageMonth().isBefore(currentMonth))
-                    ? (user.getMonthlyTtsCharsUsed() + user.getMonthlySttCharsUsed())
-                    : 0L;
+            long usedChars = UserRepository.getCurrentMonthUsageChars(user);
             try {
                 subscriptionService.validateMonthlyCharacterQuota(
                         usedChars, 0, plan, user.getSubscriptionStatus(), user.getPlanExpiry());
@@ -139,7 +144,7 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
         }
 
         // --- Voice ID from ?voiceId= query param ---
-        String voiceId = extractParam(query, "voiceId");
+        String voiceId = webSocketAuthHelper.extractParam(query, "voiceId");
         if (voiceId == null || !voiceId.matches("^[a-zA-Z0-9_-]+$")) {
             log.warn("Live TTS WS: Missing or invalid voiceId for user={}. Closing session {}", username, session.getId());
             session.close(new CloseStatus(4004, "Valid voiceId query parameter is required"));
@@ -159,6 +164,11 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
         session.getAttributes().put("username", username);
         session.getAttributes().put("userId", user.getId());
         session.getAttributes().put("voiceId", voiceId);
+        session.getAttributes().put("planType", plan);
+        session.getAttributes().put("subscriptionStatus", user.getSubscriptionStatus());
+        if (user.getPlanExpiry() != null) {
+            session.getAttributes().put("planExpiry", user.getPlanExpiry());
+        }
 
         // Open ElevenLabs upstream WebSocket
         openUpstreamSession(session, voiceId);
@@ -166,26 +176,71 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
 
     @Override
     protected void handleTextMessage(WebSocketSession clientSession, TextMessage message) throws Exception {
+        String payload = message.getPayload();
+        int charsToBill = extractTextLength(payload);
+        if (charsToBill > 0) {
+            Long userId = (Long) clientSession.getAttributes().get("userId");
+            if (userId != null) {
+                if (subscriptionService != null) {
+                    PlanType plan = (PlanType) clientSession.getAttributes().get("planType");
+                    SubscriptionStatus status = (SubscriptionStatus) clientSession.getAttributes().get("subscriptionStatus");
+                    LocalDateTime expiry = (LocalDateTime) clientSession.getAttributes().get("planExpiry");
+                    long usedChars = UserRepository.getCurrentMonthUsageChars(userRepository, userId);
+                    try {
+                        subscriptionService.validateMonthlyCharacterQuota(usedChars, charsToBill, plan, status, expiry);
+                    } catch (IllegalStateException ex) {
+                        log.info("Live TTS WS: Monthly character quota exhausted during session for userId={}", userId);
+                        clientSession.close(new CloseStatus(4003, "Monthly character quota exceeded"));
+                        closeUpstream(clientSession.getId());
+                        return;
+                    }
+                }
+                userRepository.incrementTtsCharsUsed(userId, charsToBill, LocalDate.now().withDayOfMonth(1));
+            }
+        }
+
         // Forward text chunk JSON from iOS client → ElevenLabs upstream
-        WebSocketSession upstream = upstreamSessions.get(clientSession.getId());
+        String sessionId = clientSession.getId();
+        WebSocketSession upstream = upstreamSessions.get(sessionId);
         if (upstream == null || !upstream.isOpen()) {
-            log.warn("Live TTS WS: Upstream not available for session {}. Re-opening.", clientSession.getId());
-            String voiceId = (String) clientSession.getAttributes().get("voiceId");
-            if (voiceId != null) {
-                openUpstreamSession(clientSession, voiceId);
+            Queue<String> queue = pendingTextQueues.computeIfAbsent(sessionId, k -> new ConcurrentLinkedQueue<>());
+            if (queue.size() < 100) {
+                queue.offer(payload);
+            }
+            AtomicBoolean connecting = upstreamConnecting.computeIfAbsent(sessionId, k -> new AtomicBoolean(false));
+            if (!connecting.get()) {
+                log.warn("Live TTS WS: Upstream not available for session {}. Opening/re-opening.", sessionId);
+                String voiceId = (String) clientSession.getAttributes().get("voiceId");
+                if (voiceId != null) {
+                    openUpstreamSession(clientSession, voiceId);
+                }
+            } else {
+                log.debug("Live TTS WS: Upstream handshake in flight for session {}; queued text frame.", sessionId);
             }
             return;
         }
 
         // iOS sends: {"text":"sentence chunk","try_trigger_generation":true}
         // or: {"text":""} to flush/end
-        String payload = message.getPayload();
         log.debug("Live TTS WS: Forwarding text chunk ({} chars) for session {}", payload.length(), clientSession.getId());
 
         try {
             upstream.sendMessage(new TextMessage(payload));
         } catch (IOException e) {
             log.error("Live TTS WS: Failed to forward text to ElevenLabs for session {}", clientSession.getId(), e);
+        }
+    }
+
+    private int extractTextLength(String payload) {
+        if (payload == null || payload.isBlank()) {
+            return 0;
+        }
+        try {
+            JsonNode node = objectMapper.readTree(payload);
+            return node.path("text").asText("").trim().length();
+        } catch (Exception e) {
+            log.warn("Live TTS WS: Failed to parse incoming text payload for character billing: {}", e.getMessage());
+            return 0;
         }
     }
 
@@ -215,18 +270,26 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
      * Receives binary MP3 audio chunks and forwards them back to the iOS client.
      */
     private void openUpstreamSession(WebSocketSession clientSession, String voiceId) {
-        String elUrl = String.format(EL_STREAM_BASE, voiceId);
-        AtomicBoolean ready = new AtomicBoolean(false);
-        upstreamReady.put(clientSession.getId(), ready);
+        String sessionId = clientSession.getId();
+        WebSocketSession existing = upstreamSessions.get(sessionId);
+        if (existing != null && existing.isOpen()) {
+            return;
+        }
+        AtomicBoolean connecting = upstreamConnecting.computeIfAbsent(sessionId, k -> new AtomicBoolean(false));
+        if (!connecting.compareAndSet(false, true)) {
+            return;
+        }
 
-        StandardWebSocketClient wsClient = new StandardWebSocketClient();
+        String elUrl = String.format(EL_STREAM_BASE, voiceId);
+        AtomicBoolean ready = upstreamReady.computeIfAbsent(sessionId, k -> new AtomicBoolean(false));
 
         // Upstream handler: ElevenLabs → iOS client
         TextWebSocketHandler upstreamHandler = new TextWebSocketHandler() {
             @Override
             public void afterConnectionEstablished(WebSocketSession upstream) throws Exception {
-                log.info("Live TTS WS: ElevenLabs upstream connected for clientSession={}", clientSession.getId());
-                upstreamSessions.put(clientSession.getId(), upstream);
+                log.info("Live TTS WS: ElevenLabs upstream connected for clientSession={}", sessionId);
+                upstreamSessions.put(sessionId, upstream);
+                connecting.set(false);
                 ready.set(true);
 
                 // Send BOS (beginning of stream) message with voice settings
@@ -240,6 +303,15 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
                 bos.put("xi_api_key", elevenLabsApiKey);
                 bos.put("try_trigger_generation", true);
                 upstream.sendMessage(new TextMessage(objectMapper.writeValueAsString(bos)));
+
+                // Flush any text frames received while upstream handshake was in flight
+                Queue<String> queue = pendingTextQueues.get(sessionId);
+                if (queue != null) {
+                    String queuedPayload;
+                    while ((queuedPayload = queue.poll()) != null) {
+                        upstream.sendMessage(new TextMessage(queuedPayload));
+                    }
+                }
             }
 
             @Override
@@ -255,10 +327,10 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
                     try {
                         clientSession.sendMessage(message);
                         log.debug("Live TTS WS: Forwarded {} audio bytes to iOS client session {}",
-                                message.getPayloadLength(), clientSession.getId());
+                                message.getPayloadLength(), sessionId);
                     } catch (IOException e) {
                         log.error("Live TTS WS: Failed to forward audio to iOS client session {}",
-                                clientSession.getId(), e);
+                                sessionId, e);
                     }
                 }
             }
@@ -266,8 +338,9 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
             @Override
             public void afterConnectionClosed(WebSocketSession upstream, CloseStatus status) {
                 log.info("Live TTS WS: ElevenLabs upstream closed: clientSession={}, status={}",
-                        clientSession.getId(), status);
-                upstreamSessions.remove(clientSession.getId());
+                        sessionId, status);
+                upstreamSessions.remove(sessionId);
+                connecting.set(false);
                 ready.set(false);
 
                 // Signal EOS to iOS client if still open
@@ -281,8 +354,9 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
             @Override
             public void handleTransportError(WebSocketSession upstream, Throwable exception) {
                 log.error("Live TTS WS: ElevenLabs upstream transport error for clientSession={}",
-                        clientSession.getId(), exception);
-                upstreamSessions.remove(clientSession.getId());
+                        sessionId, exception);
+                upstreamSessions.remove(sessionId);
+                connecting.set(false);
                 ready.set(false);
             }
         };
@@ -290,19 +364,26 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
         try {
             WebSocketHttpHeaders elHeaders = new WebSocketHttpHeaders();
             // API key passed in BOS message — no header auth needed for streaming endpoint
-            wsClient.execute(upstreamHandler, elHeaders, URI.create(elUrl));
-            log.info("Live TTS WS: Connecting to ElevenLabs upstream: voiceId={}, sessionId={}", voiceId, clientSession.getId());
+            executeUpstreamConnect(upstreamHandler, elHeaders, URI.create(elUrl));
+            log.info("Live TTS WS: Connecting to ElevenLabs upstream: voiceId={}, sessionId={}", voiceId, sessionId);
         } catch (Exception e) {
-            log.error("Live TTS WS: Failed to connect to ElevenLabs upstream for session {}", clientSession.getId(), e);
+            connecting.set(false);
+            log.error("Live TTS WS: Failed to connect to ElevenLabs upstream for session {}", sessionId, e);
             try {
                 clientSession.close(new CloseStatus(1011, "Failed to connect to TTS upstream"));
             } catch (IOException ignored) {}
         }
     }
 
+    protected void executeUpstreamConnect(TextWebSocketHandler upstreamHandler, WebSocketHttpHeaders headers, URI uri) {
+        new StandardWebSocketClient().execute(upstreamHandler, headers, uri);
+    }
+
     private void closeUpstream(String clientSessionId) {
         WebSocketSession upstream = upstreamSessions.remove(clientSessionId);
         upstreamReady.remove(clientSessionId);
+        upstreamConnecting.remove(clientSessionId);
+        pendingTextQueues.remove(clientSessionId);
         if (upstream != null && upstream.isOpen()) {
             try {
                 // Send EOS flush signal before closing
@@ -312,20 +393,5 @@ public class ElevenLabsLiveTtsWebSocketHandler extends AbstractWebSocketHandler 
                 log.warn("Live TTS WS: Error closing ElevenLabs upstream for clientSession={}", clientSessionId);
             }
         }
-    }
-
-    /**
-     * Extracts a named query parameter value from a raw query string.
-     * Returns null if the parameter is absent or empty.
-     */
-    private String extractParam(String query, String paramName) {
-        if (query == null) return null;
-        for (String part : query.split("&")) {
-            if (part.startsWith(paramName + "=")) {
-                String value = part.substring(paramName.length() + 1);
-                return value.isEmpty() ? null : value;
-            }
-        }
-        return null;
     }
 }

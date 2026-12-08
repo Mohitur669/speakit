@@ -1,17 +1,14 @@
 package com.speakit.notification.service;
 
 import com.speakit.notification.dto.LogBackupResult;
+import com.speakit.shared.util.R2ClientFactory;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
-import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectResponse;
 
@@ -19,7 +16,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
-import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -100,17 +96,7 @@ public class LogBackupService {
         if (isConfigured(accountId) && isConfigured(bucketName) &&
             isConfigured(accessKeyId) && isConfigured(secretAccessKey)) {
             try {
-                String endpoint = String.format("https://%s.r2.cloudflarestorage.com", accountId.trim());
-                this.s3Client = S3Client.builder()
-                        .endpointOverride(URI.create(endpoint))
-                        .credentialsProvider(StaticCredentialsProvider.create(
-                                AwsBasicCredentials.create(accessKeyId.trim(), secretAccessKey.trim())
-                        ))
-                        .region(Region.of("auto"))
-                        .serviceConfiguration(S3Configuration.builder()
-                                .pathStyleAccessEnabled(true)
-                                .build())
-                        .build();
+                this.s3Client = R2ClientFactory.buildS3Client(accountId, accessKeyId, secretAccessKey);
                 this.r2Enabled = true;
                 log.info("Cloudflare R2 Log Backup client initialized successfully for bucket: {}", bucketName.trim());
             } catch (Exception e) {
@@ -477,7 +463,7 @@ public class LogBackupService {
     }
 
     private boolean isConfigured(String val) {
-        return val != null && !val.trim().isEmpty();
+        return R2ClientFactory.isConfigured(val);
     }
 
     /**

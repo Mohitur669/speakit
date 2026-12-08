@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.speakit.billing.entity.PlanType;
 import com.speakit.security.JwtService;
+import com.speakit.security.WebSocketAuthHelper;
 import com.speakit.tts.service.WSTicketService;
 import com.speakit.user.entity.User;
 import com.speakit.user.repository.UserRepository;
@@ -34,8 +35,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 @Slf4j
 public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
 
-    private final WSTicketService wsTicketService;
-    private final JwtService jwtService;
+    private final WebSocketAuthHelper webSocketAuthHelper;
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -46,8 +46,14 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
             WSTicketService wsTicketService,
             JwtService jwtService,
             UserRepository userRepository) {
-        this.wsTicketService = wsTicketService;
-        this.jwtService = jwtService;
+        this(new WebSocketAuthHelper(wsTicketService, jwtService, userRepository), userRepository);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public LiveSttWebSocketHandler(
+            WebSocketAuthHelper webSocketAuthHelper,
+            UserRepository userRepository) {
+        this.webSocketAuthHelper = webSocketAuthHelper;
         this.userRepository = userRepository;
     }
 
@@ -62,6 +68,7 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
 
     private static class LiveSessionContext {
         User user;
+        PlanType effectivePlan = PlanType.FREE;
         WebSocketSession clientSession;
         WebSocketSession upstreamSession;
         volatile boolean upstreamConnecting = false;
@@ -75,19 +82,23 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
         String query = session.getUri() != null ? session.getUri().getQuery() : null;
-        String username = resolveUsername(query);
+        WebSocketAuthHelper.AuthResult auth = webSocketAuthHelper.authenticate(query);
 
-        if (username == null) {
-            log.warn("Unauthorized Live STT WebSocket handshake attempt from IP {}", session.getRemoteAddress());
-            session.close(CloseStatus.NOT_ACCEPTABLE.withReason("Authentication required (ticket or token)"));
+        if (auth.status() == WebSocketAuthHelper.Status.MISSING_AUTH
+                || auth.status() == WebSocketAuthHelper.Status.INVALID_TOKEN
+                || auth.status() == WebSocketAuthHelper.Status.SESSION_REVOKED) {
+            log.warn("Unauthorized Live STT WebSocket handshake attempt ({}) from IP {}", auth.status(), session.getRemoteAddress());
+            session.close(CloseStatus.NOT_ACCEPTABLE.withReason("Authentication required (ticket or active token)"));
             return;
         }
 
-        User user = userRepository.findByUsername(username).orElse(null);
-        if (user == null || !user.isActive()) {
+        if (!auth.isAuthenticated()) {
             session.close(CloseStatus.POLICY_VIOLATION.withReason("User account inactive"));
             return;
         }
+
+        User user = auth.user();
+        String username = user.getUsername();
 
         if (user.getPlanType() == null || user.getPlanType() == PlanType.FREE) {
             log.warn("User {} on FREE plan attempted Live STT session; gated to PRO+", username);
@@ -95,16 +106,15 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
             return;
         }
 
+        PlanType effectivePlan = user.getPlanType();
         if (subscriptionService != null) {
             if (!subscriptionService.hasSpeechToText(user.getPlanType(), user.getSubscriptionStatus(), user.getPlanExpiry())) {
                 log.warn("User {} subscription inactive/expired for Live STT session", username);
                 session.close(CloseStatus.POLICY_VIOLATION.withReason("Active Pro subscription required for Live Transcription"));
                 return;
             }
-            java.time.LocalDate currentMonth = java.time.LocalDate.now().withDayOfMonth(1);
-            long usedChars = (user.getUsageMonth() != null && !user.getUsageMonth().isBefore(currentMonth))
-                    ? (user.getMonthlyTtsCharsUsed() + user.getMonthlySttCharsUsed())
-                    : 0L;
+            effectivePlan = subscriptionService.getEffectivePlan(user.getPlanType(), user.getSubscriptionStatus(), user.getPlanExpiry());
+            long usedChars = UserRepository.getCurrentMonthUsageChars(user);
             try {
                 subscriptionService.validateMonthlyCharacterQuota(
                         usedChars, 0, user.getPlanType(), user.getSubscriptionStatus(), user.getPlanExpiry());
@@ -117,13 +127,14 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
 
         LiveSessionContext ctx = new LiveSessionContext();
         ctx.user = user;
+        ctx.effectivePlan = effectivePlan;
         ctx.clientSession = session;
 
-        String langParam = extractQueryParam(query, "language_code");
+        String langParam = webSocketAuthHelper.extractParam(query, "language_code");
         if (langParam != null && !langParam.isBlank()) {
             ctx.language = normalizeLanguageCode(langParam);
         }
-        String modeParam = extractQueryParam(query, "mode");
+        String modeParam = webSocketAuthHelper.extractParam(query, "mode");
         if (modeParam != null && !modeParam.isBlank()) {
             ctx.mode = modeParam;
         }
@@ -138,8 +149,8 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
 
         // If language and mode were provided in query, connect upstream immediately
         if (langParam != null || modeParam != null) {
-            if ("translate".equalsIgnoreCase(ctx.mode) && user.getPlanType().getRank() < PlanType.PRO_PLUS.getRank()) {
-                log.warn("User {} attempted Live Translation on {} plan; requires PRO_PLUS+", user.getUsername(), user.getPlanType());
+            if ("translate".equalsIgnoreCase(ctx.mode) && (ctx.effectivePlan == null || ctx.effectivePlan.getRank() < PlanType.PRO_PLUS.getRank())) {
+                log.warn("User {} attempted Live Translation on {} plan; requires PRO_PLUS+", user.getUsername(), ctx.effectivePlan);
                 session.sendMessage(new TextMessage("{\"type\": \"error\", \"code\": \"PLAN_UPGRADE_REQUIRED\", \"message\": \"Live Translation requires Pro Plus or Enterprise plan.\"}"));
                 return;
             }
@@ -165,9 +176,9 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
             }
 
             if ("translate".equalsIgnoreCase(ctx.mode)) {
-                if (ctx.user.getPlanType() == null || ctx.user.getPlanType().getRank() < PlanType.PRO_PLUS.getRank()) {
+                if (ctx.effectivePlan == null || ctx.effectivePlan.getRank() < PlanType.PRO_PLUS.getRank()) {
                     log.warn("User {} attempted Live Translation on {} plan; requires PRO_PLUS+",
-                            ctx.user.getUsername(), ctx.user.getPlanType());
+                            ctx.user.getUsername(), ctx.effectivePlan);
                     session.sendMessage(new TextMessage("{\"type\": \"error\", \"code\": \"PLAN_UPGRADE_REQUIRED\", \"message\": \"Live Translation requires Pro Plus or Enterprise plan.\"}"));
                     return;
                 }
@@ -202,10 +213,10 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
 
         ctx.totalAudioBytes += bytes.length;
 
-        long maxBytes = getMaxAllowedAudioBytes(ctx.user.getPlanType());
+        long maxBytes = getMaxAllowedAudioBytes(ctx.effectivePlan);
         if (ctx.totalAudioBytes > maxBytes) {
-            log.warn("Live STT session for user {} reached byte limit ({} bytes, plan {})",
-                    ctx.user.getUsername(), ctx.totalAudioBytes, ctx.user.getPlanType());
+            log.warn("Live STT session for user {} reached byte limit ({} bytes, effectivePlan {})",
+                    ctx.user.getUsername(), ctx.totalAudioBytes, ctx.effectivePlan);
             session.sendMessage(new TextMessage("{\"type\": \"session.limit_reached\", \"message\": \"Live session duration limit reached for your plan.\"}"));
             session.close(new CloseStatus(4000, "Session duration limit reached"));
             return;
@@ -432,33 +443,5 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
             case "as" -> "as-IN";
             default -> trimmed + "-IN";
         };
-    }
-
-    private String extractQueryParam(String query, String paramName) {
-        if (query == null) return null;
-        for (String param : query.split("&")) {
-            int idx = param.indexOf('=');
-            if (idx > 0 && param.substring(0, idx).equals(paramName)) {
-                return param.substring(idx + 1);
-            }
-        }
-        return null;
-    }
-
-    private String resolveUsername(String query) {
-        if (query == null) return null;
-        for (String param : query.split("&")) {
-            if (param.startsWith("ticket=")) {
-                String ticket = param.substring(7);
-                String username = wsTicketService.consumeTicket(ticket);
-                if (username != null) return username;
-            } else if (param.startsWith("token=")) {
-                String token = param.substring(6);
-                try {
-                    return jwtService.extractUsername(token);
-                } catch (Exception ignored) {}
-            }
-        }
-        return null;
     }
 }

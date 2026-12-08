@@ -13,6 +13,8 @@ enum APIEndpoint {
     ///   via `IOS_SIMULATOR_BASE_URL` in `Local.xcconfig` or Xcode Scheme Environment Variables.
     /// - During Physical iPhone testing: Uses `IOS_API_BASE_URL` (from `Local.xcconfig`),
     ///   with fallback to `IOS_API_BASE_BACKUP_URL`.
+    static let productionFallbackURL = "https://speakit-prod-api.mohitur.com"
+
     static var baseURL: String {
         #if targetEnvironment(simulator)
         // 1. Process environment variable (Xcode Scheme > Run > Arguments > Environment Variables)
@@ -32,29 +34,48 @@ enum APIEndpoint {
         // 3. Default fallback for Simulator
         return "http://localhost:8080"
         #else
-        // 4. Physical iPhone: Use primary IOS_API_BASE_URL configured in Info.plist / Local.xcconfig
-        if let plistURL = Bundle.main.object(forInfoDictionaryKey: "IOS_API_BASE_URL") as? String,
-           !plistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-           plistURL != "$(IOS_API_BASE_URL)" {
-            return cleanURL(plistURL)
-        }
-        
-        // 5. Fallback: Process environment (if launched via Xcode debugger)
-        if let envURL = ProcessInfo.processInfo.environment["IOS_API_BASE_URL"],
-           !envURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return cleanURL(envURL)
-        }
-        
-        // 6. Fallback: IOS_API_BASE_BACKUP_URL from Info.plist
-        if let plistBackup = Bundle.main.object(forInfoDictionaryKey: "IOS_API_BASE_BACKUP_URL") as? String,
-           !plistBackup.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-           plistBackup != "$(IOS_API_BASE_BACKUP_URL)" {
-            return cleanURL(plistBackup)
-        }
-        
-        // 7. Ultimate fallback
-        return "http://localhost:8080"
+        #if DEBUG
+        let isDebugBuild = true
+        #else
+        let isDebugBuild = false
         #endif
+        return resolveDeviceBaseURL(
+            plistURL: Bundle.main.object(forInfoDictionaryKey: "IOS_API_BASE_URL") as? String,
+            envURL: ProcessInfo.processInfo.environment["IOS_API_BASE_URL"],
+            plistBackupURL: Bundle.main.object(forInfoDictionaryKey: "IOS_API_BASE_BACKUP_URL") as? String,
+            isDebugBuild: isDebugBuild
+        )
+        #endif
+    }
+
+    static func resolveDeviceBaseURL(
+        plistURL: String?,
+        envURL: String?,
+        plistBackupURL: String?,
+        isDebugBuild: Bool,
+        onMissingDebugConfig: ((String) -> Void)? = nil
+    ) -> String {
+        for raw in [plistURL, envURL, plistBackupURL] {
+            if let value = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !value.isEmpty,
+               !value.hasPrefix("$(") {
+                let normalized = cleanURL(value)
+                if !isDebugBuild && (normalized.contains("localhost") || normalized.contains("127.0.0.1")) {
+                    continue
+                }
+                return normalized
+            }
+        }
+
+        if isDebugBuild {
+            let msg = "Missing IOS_API_BASE_URL / IOS_API_BASE_BACKUP_URL configuration for device build."
+            if let onMissingDebugConfig {
+                onMissingDebugConfig(msg)
+            } else {
+                assertionFailure(msg)
+            }
+        }
+        return productionFallbackURL
     }
     
     /// Sanitizes the base URL by trimming whitespace, ensuring scheme prefix, and stripping trailing slashes.

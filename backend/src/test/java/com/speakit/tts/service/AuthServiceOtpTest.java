@@ -18,6 +18,9 @@ import com.speakit.billing.entity.PlanType;
 import com.speakit.user.entity.User;
 import com.speakit.auth.repository.OtpVerificationRepository;
 import com.speakit.user.repository.UserRepository;
+import com.speakit.user.service.AvatarStorageService;
+import com.speakit.user.service.UserService;
+import com.speakit.user.service.UserSessionCacheService;
 import com.speakit.security.JwtService;
 import com.speakit.billing.service.SubscriptionService;
 import com.speakit.tts.repository.TtsHistoryRepository;
@@ -25,7 +28,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -41,8 +43,8 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class AuthServiceOtpTest {
 
-    @InjectMocks
     private AuthService authService;
+    private UserService userService;
 
     @Mock
     private UserRepository userRepository;
@@ -88,7 +90,33 @@ class AuthServiceOtpTest {
 
     @BeforeEach
     void setUp() {
+        userService = new UserService(
+                userRepository,
+                passwordEncoder,
+                jwtService,
+                otpVerificationRepository,
+                otpEmailSender,
+                webSocketConfig,
+                ttsHistoryRepository,
+                speechToTextRequestRepository,
+                subscriptionService,
+                mock(AvatarStorageService.class),
+                userAvatarHistoryRepository,
+                mock(UserSessionCacheService.class)
+        );
+        authService = new AuthService(
+                userRepository,
+                pendingRegistrationRepository,
+                passwordEncoder,
+                otpVerificationRepository,
+                otpEmailSender,
+                wsTicketService,
+                webSocketConfig,
+                mock(UserSessionCacheService.class),
+                userService
+        );
         org.springframework.test.util.ReflectionTestUtils.setField(authService, "otpExpiryMinutes", 10);
+        org.springframework.test.util.ReflectionTestUtils.setField(userService, "otpExpiryMinutes", 10);
         pendingUser = User.builder()
                 .id(1L)
                 .username("pendinguser")
@@ -368,7 +396,7 @@ class AuthServiceOtpTest {
         when(userRepository.findByEmail("newemail@example.com")).thenReturn(Optional.empty());
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        authService.updateProfile("activeuser", req);
+        userService.updateProfile("activeuser", req);
 
         // Current email remains active@example.com until verified
         assertEquals("newemail@example.com", activeUser.getEmail());
@@ -403,7 +431,7 @@ class AuthServiceOtpTest {
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(jwtService.generateToken(anyMap(), any(org.springframework.security.core.userdetails.UserDetails.class))).thenReturn("dummy-token");
 
-        AuthResponse response = authService.verifyEmailChange("activeuser", req);
+        AuthResponse response = userService.verifyEmailChange("activeuser", req);
 
         assertNotNull(response);
         assertEquals("dummy-token", response.getToken());
@@ -424,7 +452,7 @@ class AuthServiceOtpTest {
         when(userRepository.findByUsername("activeuser")).thenReturn(Optional.of(activeUser));
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        AuthResponse response = authService.cancelProfileChanges("activeuser");
+        AuthResponse response = userService.cancelProfileChanges("activeuser");
 
         assertNotNull(response);
         assertTrue(activeUser.isEmailVerified());
@@ -442,7 +470,7 @@ class AuthServiceOtpTest {
 
         when(userRepository.findByUsername("activeuser")).thenReturn(Optional.of(activeUser));
 
-        authService.resendProfileOtp("activeuser");
+        userService.resendProfileOtp("activeuser");
 
         
         verify(otpVerificationRepository, times(1)).save(any(OtpVerification.class));
