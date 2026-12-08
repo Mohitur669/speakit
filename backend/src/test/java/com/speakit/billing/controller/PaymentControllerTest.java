@@ -341,4 +341,17 @@ class PaymentControllerTest {
         assertEquals(0, captured.getPageNumber());
         assertEquals(100, captured.getPageSize());
     }
+
+    @Test
+    void createOrderAndVerifyPayment_whenUserIdMissing_returnUnauthorizedWithoutCallingUserService() throws Exception {
+        when(httpRequest.getAttribute("userId")).thenReturn(null);
+
+        ResponseEntity<?> orderResp = paymentController.createOrder(new com.speakit.billing.dto.PaymentOrderRequest(), httpRequest);
+        ResponseEntity<String> verifyResp = paymentController.verifyPayment(new com.speakit.billing.dto.PaymentVerificationRequest(), httpRequest);
+
+        assertEquals(HttpStatus.UNAUTHORIZED, orderResp.getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, verifyResp.getStatusCode());
+        verify(userService, never()).getUserById(any());
+        verifyNoInteractions(razorpayService);
+    }
 }
