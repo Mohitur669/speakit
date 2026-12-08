@@ -4,6 +4,7 @@ import com.speakit.user.repository.UserRepository;
 
 import com.speakit.shared.aspect.RateLimitAction;
 import com.speakit.shared.aspect.RateLimited;
+import com.speakit.shared.exception.BusinessException;
 import com.speakit.billing.entity.PlanType;
 import com.speakit.billing.entity.SubscriptionStatus;
 import com.speakit.billing.service.SubscriptionService;
@@ -100,7 +101,7 @@ public class SttController {
         long limitBytes = subscriptionService.getSttUploadLimitBytes(planType, status, expiry);
         if (file.getSize() > limitBytes) {
             String limitMb = systemParameterService.getParameter("STT_MAX_FILE_SIZE_MB_" + effectivePlan.name(), "0");
-            throw new RuntimeException("File size exceeds your plan limit of " + limitMb + "MB.");
+            throw new BusinessException("File size exceeds your plan limit of " + limitMb + "MB.");
         }
 
         // 7. Engine Entitlement Check
@@ -169,7 +170,7 @@ public class SttController {
 
         // 6. Size Validation (Strict 10MB limit for live recording streams)
         if (file.getSize() > 10 * 1024 * 1024) {
-            throw new RuntimeException("Live recording size exceeds limit of 10MB.");
+            throw new BusinessException("Live recording size exceeds limit of 10MB.");
         }
 
         // 7. Engine Entitlement Check

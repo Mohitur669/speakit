@@ -22,6 +22,7 @@ import com.speakit.notification.service.DiscordService;
 import com.speakit.notification.service.EmailService;
 import com.speakit.notification.service.OtpEmailSender;
 import com.speakit.security.JwtService;
+import com.speakit.shared.exception.BusinessException;
 import com.speakit.shared.util.Sanitizer;
 import com.speakit.stt.repository.LiveSessionTurnRepository;
 import com.speakit.stt.repository.SpeechToTextRequestRepository;
@@ -208,19 +209,19 @@ public class AuthService {
                 : null;
 
         if (userRepository.findByEmail(sanitizedEmail).isPresent()) {
-            throw new RuntimeException("Email already taken");
+            throw new BusinessException("Email already taken");
         }
         if (userRepository.findByUsername(sanitizedUsername).isPresent()) {
-            throw new RuntimeException("Username already taken");
+            throw new BusinessException("Username already taken");
         }
         if (sanitizedPhone != null && userRepository.findByPhoneNumber(sanitizedPhone).isPresent()) {
-            throw new RuntimeException("Phone number already taken");
+            throw new BusinessException("Phone number already taken");
         }
 
         var pendingByUsername = pendingRegistrationRepository.findFirstByUsernameIgnoreCaseAndStatusOrderByCreatedAtDesc(sanitizedUsername, "PENDING");
         if (pendingByUsername.isPresent() && !pendingByUsername.get().getEmail().equalsIgnoreCase(sanitizedEmail)) {
             if (pendingByUsername.get().getExpiresAt().isAfter(LocalDateTime.now())) {
-                throw new RuntimeException("Username already taken");
+                throw new BusinessException("Username already taken");
             }
         }
 
@@ -279,11 +280,11 @@ public class AuthService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (!user.isActive()) {
-            throw new RuntimeException("Account is deactivated. Please contact support.");
+            throw new BusinessException("Account is deactivated. Please contact support.");
         }
 
         if (!"ACTIVE".equals(user.getAccountStatus()) || !user.isEmailVerified()) {
-            throw new RuntimeException("EMAIL_NOT_VERIFIED:" + user.getEmail());
+            throw new BusinessException("EMAIL_NOT_VERIFIED:" + user.getEmail());
         }
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
@@ -353,30 +354,30 @@ public class AuthService {
             if (pending.getExpiresAt().isBefore(LocalDateTime.now())) {
                 pending.setStatus("EXPIRED");
                 pendingRegistrationRepository.save(pending);
-                throw new RuntimeException("Verification code has expired. Please request a new one.");
+                throw new BusinessException("Verification code has expired. Please request a new one.");
             }
 
             if (pending.getAttemptsRemaining() <= 0) {
                 pending.setStatus("EXPIRED");
                 pendingRegistrationRepository.save(pending);
-                throw new RuntimeException("Maximum attempts exceeded. Please request a new code.");
+                throw new BusinessException("Maximum attempts exceeded. Please request a new code.");
             }
 
             String providedHash = UserService.hashOtp(request.getOtp());
             if (!pending.getOtpHash().equals(providedHash)) {
                 pending.setAttemptsRemaining(pending.getAttemptsRemaining() - 1);
                 pendingRegistrationRepository.save(pending);
-                throw new RuntimeException("Invalid verification code. Attempts remaining: " + pending.getAttemptsRemaining());
+                throw new BusinessException("Invalid verification code. Attempts remaining: " + pending.getAttemptsRemaining());
             }
 
             pending.setStatus("VERIFIED");
             pendingRegistrationRepository.save(pending);
 
             if (userRepository.findByEmail(pending.getEmail()).isPresent()) {
-                throw new RuntimeException("Email already taken");
+                throw new BusinessException("Email already taken");
             }
             if (userRepository.findByUsername(pending.getUsername()).isPresent()) {
-                throw new RuntimeException("Username already taken");
+                throw new BusinessException("Username already taken");
             }
 
             User newUser = User.builder()
@@ -407,18 +408,18 @@ public class AuthService {
                 });
 
         if (verification.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new RuntimeException("Verification code has expired. Please request a new one.");
+            throw new BusinessException("Verification code has expired. Please request a new one.");
         }
 
         if (verification.getAttemptsRemaining() <= 0) {
-            throw new RuntimeException("Maximum attempts exceeded. Please request a new code.");
+            throw new BusinessException("Maximum attempts exceeded. Please request a new code.");
         }
 
         String providedHash = UserService.hashOtp(request.getOtp());
         if (!verification.getOtpHash().equals(providedHash)) {
             verification.setAttemptsRemaining(verification.getAttemptsRemaining() - 1);
             otpVerificationRepository.save(verification);
-            throw new RuntimeException("Invalid verification code. Attempts remaining: " + verification.getAttemptsRemaining());
+            throw new BusinessException("Invalid verification code. Attempts remaining: " + verification.getAttemptsRemaining());
         }
 
         verification.setConsumed(true);
@@ -457,7 +458,7 @@ public class AuthService {
         if (userOpt.isPresent()) {
             User user = userOpt.get();
             if (user.isEmailVerified()) {
-                throw new RuntimeException("Email is already verified");
+                throw new BusinessException("Email is already verified");
             }
 
             otpVerificationRepository.invalidateExistingOtps(email, "SIGNUP_VERIFICATION");
@@ -480,7 +481,7 @@ public class AuthService {
             return;
         }
 
-        throw new RuntimeException("No pending registration found for this email");
+        throw new BusinessException("No pending registration found for this email");
     }
 
     @Transactional
@@ -522,18 +523,18 @@ public class AuthService {
                 .orElseThrow(() -> new RuntimeException("Invalid or expired password reset request."));
 
         if (verification.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new RuntimeException("Reset code has expired. Please request a new one.");
+            throw new BusinessException("Reset code has expired. Please request a new one.");
         }
 
         if (verification.getAttemptsRemaining() <= 0) {
-            throw new RuntimeException("Maximum attempts exceeded. Please request a new code.");
+            throw new BusinessException("Maximum attempts exceeded. Please request a new code.");
         }
 
         String providedHash = UserService.hashOtp(request.getOtp());
         if (!verification.getOtpHash().equals(providedHash)) {
             verification.setAttemptsRemaining(verification.getAttemptsRemaining() - 1);
             otpVerificationRepository.save(verification);
-            throw new RuntimeException("Invalid reset code. Attempts remaining: " + verification.getAttemptsRemaining());
+            throw new BusinessException("Invalid reset code. Attempts remaining: " + verification.getAttemptsRemaining());
         }
 
         verification.setConsumed(true);
@@ -550,7 +551,7 @@ public class AuthService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
-            throw new RuntimeException("Incorrect current password");
+            throw new BusinessException("Incorrect current password");
         }
 
         String email = user.getEmail().toLowerCase().trim();
@@ -579,11 +580,11 @@ public class AuthService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (request.getCurrentPassword() == null || !passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
-            throw new RuntimeException("Incorrect current password");
+            throw new BusinessException("Incorrect current password");
         }
 
         if (request.getNewPassword() == null || request.getNewPassword().isBlank()) {
-            throw new RuntimeException("New password is required");
+            throw new BusinessException("New password is required");
         }
 
         if (request.getOtp() != null && !request.getOtp().isBlank()) {
@@ -593,18 +594,18 @@ public class AuthService {
                     .orElseThrow(() -> new RuntimeException("No active password change verification code found. Please request a new code."));
 
             if (verification.getExpiresAt().isBefore(LocalDateTime.now())) {
-                throw new RuntimeException("Verification code has expired. Please request a new one.");
+                throw new BusinessException("Verification code has expired. Please request a new one.");
             }
 
             if (verification.getAttemptsRemaining() <= 0) {
-                throw new RuntimeException("Maximum attempts exceeded. Please request a new code.");
+                throw new BusinessException("Maximum attempts exceeded. Please request a new code.");
             }
 
             String providedHash = UserService.hashOtp(request.getOtp());
             if (!verification.getOtpHash().equals(providedHash)) {
                 verification.setAttemptsRemaining(verification.getAttemptsRemaining() - 1);
                 otpVerificationRepository.save(verification);
-                throw new RuntimeException("Invalid verification code. Attempts remaining: " + verification.getAttemptsRemaining());
+                throw new BusinessException("Invalid verification code. Attempts remaining: " + verification.getAttemptsRemaining());
             }
 
             verification.setConsumed(true);

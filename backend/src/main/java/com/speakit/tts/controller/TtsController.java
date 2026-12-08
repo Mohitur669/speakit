@@ -2,6 +2,7 @@ package com.speakit.tts.controller;
 
 import com.speakit.shared.aspect.RateLimitAction;
 import com.speakit.shared.aspect.RateLimited;
+import com.speakit.shared.exception.BusinessException;
 import com.speakit.tts.dto.TtsRequest;
 import com.speakit.billing.entity.PlanType;
 import com.speakit.billing.entity.SubscriptionStatus;
@@ -111,13 +112,13 @@ public class TtsController {
         try {
             String sanitizedText = Sanitizer.sanitize(request.getText());
             if (sanitizedText == null || sanitizedText.isEmpty()) {
-                throw new RuntimeException("Text content is required.");
+                throw new BusinessException("Text content is required.");
             }
 
             int maxChars = subscriptionService.getMaxCharacters(planType, status, expiry);
 
             if (sanitizedText.length() > maxChars) {
-                throw new RuntimeException("Character limit exceeded for your plan (" + maxChars + " characters).");
+                throw new BusinessException("Character limit exceeded for your plan (" + maxChars + " characters).");
             }
 
             String sanitizedVoiceId = Sanitizer.sanitize(request.getVoiceId());

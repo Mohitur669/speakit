@@ -1,5 +1,7 @@
 package com.speakit.shared.exception;
+import com.speakit.stt.exception.SttException;
 import com.speakit.tts.exception.SpeechConversionException;
+import org.springframework.security.authentication.BadCredentialsException;
 
 import com.speakit.shared.dto.ApiErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -153,7 +155,13 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(response, status);
     }
 
-    @ExceptionHandler(RuntimeException.class)
+    @ExceptionHandler({
+            BusinessException.class,
+            SttException.class,
+            IllegalArgumentException.class,
+            IllegalStateException.class,
+            BadCredentialsException.class
+    })
     public ResponseEntity<ApiErrorResponse> handleRuntimeException(RuntimeException ex, HttpServletRequest request) {
         log.warn("Business rule violation: {}", ex.getMessage());
         

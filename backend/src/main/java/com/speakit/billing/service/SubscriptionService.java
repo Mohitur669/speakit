@@ -4,6 +4,7 @@ import com.speakit.parameter.service.SystemParameterService;
 
 import com.speakit.billing.entity.PlanType;
 import com.speakit.billing.entity.SubscriptionStatus;
+import com.speakit.shared.exception.BusinessException;
 import com.speakit.tts.repository.TtsHistoryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -259,7 +260,7 @@ public class SubscriptionService {
             long count = ttsHistoryRepository.countRecentByUserId(userId, todayStart);
 
             if (count >= limit) {
-                throw new RuntimeException("Daily limit of " + limit
+                throw new BusinessException("Daily limit of " + limit
                         + " syntheses reached. Please upgrade to PRO for unlimited generations.");
             }
         }

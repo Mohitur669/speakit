@@ -1,6 +1,7 @@
 package com.speakit.tts.service;
 
 import com.speakit.billing.service.SubscriptionService;
+import com.speakit.shared.exception.BusinessException;
 import org.jspecify.annotations.Nullable;
 
 import com.speakit.tts.dto.TtsRequest;
@@ -87,11 +88,11 @@ public class TtsService {
 
     public void validatePlanAccess(PlanType planType, SubscriptionStatus status, LocalDateTime expiry, TtsRequest request, Long userId) {
         if (request.isElevenLabs() && !subscriptionService.canUseElevenLabs(planType, status, expiry)) {
-            throw new RuntimeException("International AI voices require a Pro Plus subscription.");
+            throw new BusinessException("International AI voices require a Pro Plus subscription.");
         }
 
         if (request.isSarvam() && !subscriptionService.canUseSarvam(planType, status, expiry)) {
-            throw new RuntimeException("Indian AI voices require a PRO subscription.");
+            throw new BusinessException("Indian AI voices require a PRO subscription.");
         }
 
         subscriptionService.validateSynthesisLimit(userId, planType, status, expiry);

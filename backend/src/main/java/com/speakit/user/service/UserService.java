@@ -9,6 +9,7 @@ import com.speakit.billing.service.SubscriptionService;
 import com.speakit.config.WebSocketConfig;
 import com.speakit.notification.service.OtpEmailSender;
 import com.speakit.security.JwtService;
+import com.speakit.shared.exception.BusinessException;
 import com.speakit.shared.util.Sanitizer;
 import com.speakit.stt.repository.SpeechToTextRequestRepository;
 import com.speakit.tts.repository.TtsHistoryRepository;
@@ -132,7 +133,7 @@ public class UserService {
 
         if (currentPassword != null && !currentPassword.isBlank()) {
             if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
-                throw new RuntimeException("Incorrect current password");
+                throw new BusinessException("Incorrect current password");
             }
         }
 
@@ -168,11 +169,11 @@ public class UserService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (request.getCurrentPassword() == null || !passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
-            throw new RuntimeException("Incorrect current password");
+            throw new BusinessException("Incorrect current password");
         }
 
         if (request.getOtp() == null || request.getOtp().isBlank()) {
-            throw new RuntimeException("OTP is required to update profile");
+            throw new BusinessException("OTP is required to update profile");
         }
 
         final String currentEmail = user.getEmail();
@@ -181,18 +182,18 @@ public class UserService {
                 .orElseThrow(() -> new RuntimeException("No active profile update request found."));
 
         if (verification.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new RuntimeException("OTP has expired.");
+            throw new BusinessException("OTP has expired.");
         }
 
         if (verification.getAttemptsRemaining() <= 0) {
-            throw new RuntimeException("Maximum OTP attempts exceeded.");
+            throw new BusinessException("Maximum OTP attempts exceeded.");
         }
 
         String providedHash = hashOtp(request.getOtp());
         if (!verification.getOtpHash().equals(providedHash)) {
             verification.setAttemptsRemaining(verification.getAttemptsRemaining() - 1);
             otpVerificationRepository.save(verification);
-            throw new RuntimeException("Invalid OTP.");
+            throw new BusinessException("Invalid OTP.");
         }
 
         verification.setConsumed(true);
@@ -210,7 +211,7 @@ public class UserService {
         if (request.getUsername() != null && !request.getUsername().equalsIgnoreCase(user.getUsername())) {
             String sanitizedUsername = Sanitizer.sanitize(request.getUsername()).toLowerCase();
             if (userRepository.findByUsername(sanitizedUsername).isPresent()) {
-                throw new RuntimeException("Username already taken");
+                throw new BusinessException("Username already taken");
             }
             previousUsername = user.getUsername();
             user.setUsername(sanitizedUsername);
@@ -221,7 +222,7 @@ public class UserService {
         if (request.getPhoneNumber() != null && !request.getPhoneNumber().equals(user.getPhoneNumber())) {
             String sanitizedPhone = request.getPhoneNumber().isBlank() ? null : Sanitizer.sanitize(request.getPhoneNumber()).trim();
             if (sanitizedPhone != null && userRepository.findByPhoneNumber(sanitizedPhone).isPresent()) {
-                throw new RuntimeException("Phone number already taken");
+                throw new BusinessException("Phone number already taken");
             }
             user.setPhoneNumber(sanitizedPhone);
             hasChanges = true;
@@ -230,7 +231,7 @@ public class UserService {
         if (request.getEmail() != null && !request.getEmail().equalsIgnoreCase(user.getEmail())) {
             String sanitizedEmail = Sanitizer.sanitize(request.getEmail()).toLowerCase();
             if (userRepository.findByEmail(sanitizedEmail).isPresent()) {
-                throw new RuntimeException("Email already taken");
+                throw new BusinessException("Email already taken");
             }
             user.setEmail(sanitizedEmail);
             user.setEmailVerified(true);
@@ -253,7 +254,7 @@ public class UserService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (request.getFullName() == null || request.getFullName().isBlank()) {
-            throw new RuntimeException("Full name is required");
+            throw new BusinessException("Full name is required");
         }
 
         String sanitizedFullName = Sanitizer.sanitize(request.getFullName()).trim();
@@ -269,13 +270,13 @@ public class UserService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (request.getUsername() == null || request.getUsername().isBlank()) {
-            throw new RuntimeException("Username is required");
+            throw new BusinessException("Username is required");
         }
 
         String newUsername = Sanitizer.sanitize(request.getUsername()).toLowerCase().trim();
         if (!newUsername.equalsIgnoreCase(user.getUsername())) {
             if (userRepository.findByUsername(newUsername).isPresent()) {
-                throw new RuntimeException("Username already taken");
+                throw new BusinessException("Username already taken");
             }
             String previousUsername = user.getUsername();
             user.setUsername(newUsername);
@@ -314,7 +315,7 @@ public class UserService {
         if (sanitizedPhone != null) {
             Optional<User> existing = userRepository.findByPhoneNumber(sanitizedPhone);
             if (existing.isPresent() && !existing.get().getId().equals(user.getId())) {
-                throw new RuntimeException("Phone number already taken");
+                throw new BusinessException("Phone number already taken");
             }
         }
 
@@ -330,7 +331,7 @@ public class UserService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
-            throw new RuntimeException("Incorrect current password");
+            throw new BusinessException("Incorrect current password");
         }
 
         String email = user.getEmail().toLowerCase().trim();
@@ -359,11 +360,11 @@ public class UserService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         if (request.getCurrentPassword() == null || !passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
-            throw new RuntimeException("Incorrect current password");
+            throw new BusinessException("Incorrect current password");
         }
 
         if (request.getOtp() == null || request.getOtp().isBlank()) {
-            throw new RuntimeException("OTP is required to update email");
+            throw new BusinessException("OTP is required to update email");
         }
 
         String currentEmail = user.getEmail().toLowerCase().trim();
@@ -374,18 +375,18 @@ public class UserService {
                 .orElseThrow(() -> new RuntimeException("No active email update verification code found. Please request a new code."));
 
         if (verification.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new RuntimeException("Verification code has expired. Please request a new one.");
+            throw new BusinessException("Verification code has expired. Please request a new one.");
         }
 
         if (verification.getAttemptsRemaining() <= 0) {
-            throw new RuntimeException("Maximum attempts exceeded. Please request a new code.");
+            throw new BusinessException("Maximum attempts exceeded. Please request a new code.");
         }
 
         String providedHash = hashOtp(request.getOtp());
         if (!verification.getOtpHash().equals(providedHash)) {
             verification.setAttemptsRemaining(verification.getAttemptsRemaining() - 1);
             otpVerificationRepository.save(verification);
-            throw new RuntimeException("Invalid verification code. Attempts remaining: " + verification.getAttemptsRemaining());
+            throw new BusinessException("Invalid verification code. Attempts remaining: " + verification.getAttemptsRemaining());
         }
 
         verification.setConsumed(true);
@@ -394,7 +395,7 @@ public class UserService {
         String newEmail = Sanitizer.sanitize(request.getNewEmail()).toLowerCase().trim();
         if (!newEmail.equalsIgnoreCase(user.getEmail())) {
             if (userRepository.findByEmail(newEmail).isPresent()) {
-                throw new RuntimeException("Email already taken");
+                throw new BusinessException("Email already taken");
             }
             user.setEmail(newEmail);
             user.setEmailVerified(true);
