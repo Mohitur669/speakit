@@ -28,7 +28,7 @@ public class KeepAliveService {
     public void keepAlive() {
         boolean enabled = systemParameterService.isFeatureEnabled("KEEP_ALIVE_ENABLED", true);
         if (!enabled) {
-            log.info("Keep-alive self-ping is disabled dynamically via system parameters.");
+            log.debug("Keep-alive self-ping is disabled dynamically via system parameters.");
             return;
         }
 
