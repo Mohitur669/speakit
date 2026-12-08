@@ -98,6 +98,43 @@ final class SpeakITTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertFalse(receivedNotification, "Invalid credentials on /api/auth/login must not trigger session eviction")
     }
+
+    func testDeviceBaseURLFallbackResolvesToProductionInReleaseAndAssertsInDebug() {
+        let releaseResolved = APIEndpoint.resolveDeviceBaseURL(
+            plistURL: "$(IOS_API_BASE_URL)",
+            envURL: nil,
+            plistBackupURL: "",
+            isDebugBuild: false
+        )
+        XCTAssertEqual(releaseResolved, "https://speakit-prod-api.mohitur.com")
+        XCTAssertFalse(releaseResolved.contains("localhost"))
+
+        let releaseLocalhostBlocked = APIEndpoint.resolveDeviceBaseURL(
+            plistURL: "http://localhost:8080",
+            envURL: nil,
+            plistBackupURL: nil,
+            isDebugBuild: false
+        )
+        XCTAssertEqual(releaseLocalhostBlocked, "https://speakit-prod-api.mohitur.com")
+
+        var debugAsserted = false
+        _ = APIEndpoint.resolveDeviceBaseURL(
+            plistURL: "$(IOS_API_BASE_URL)",
+            envURL: "",
+            plistBackupURL: nil,
+            isDebugBuild: true,
+            onMissingDebugConfig: { _ in debugAsserted = true }
+        )
+        XCTAssertTrue(debugAsserted, "Debug device build must assert instead of silently falling back")
+
+        let validCustom = APIEndpoint.resolveDeviceBaseURL(
+            plistURL: "api.custom.example.com/",
+            envURL: nil,
+            plistBackupURL: nil,
+            isDebugBuild: false
+        )
+        XCTAssertEqual(validCustom, "https://api.custom.example.com")
+    }
 }
 
 private final class MockURLProtocol: URLProtocol, @unchecked Sendable {
