@@ -3,16 +3,33 @@ import com.speakit.parameter.service.SystemParameterService;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+
+import java.net.http.HttpClient;
+import java.time.Duration;
 
 @Service
 @Slf4j
 public class KeepAliveService {
 
-    private final RestClient restClient = RestClient.create();
+    private static final Duration PING_TIMEOUT = Duration.ofSeconds(5);
+
+    private final RestClient restClient = createTimeoutRestClient(PING_TIMEOUT);
     private final SystemParameterService systemParameterService;
+
+    static RestClient createTimeoutRestClient(Duration timeout) {
+        HttpClient httpClient = HttpClient.newBuilder()
+                .connectTimeout(timeout)
+                .build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(timeout);
+        return RestClient.builder()
+                .requestFactory(requestFactory)
+                .build();
+    }
 
     public KeepAliveService(SystemParameterService systemParameterService) {
         this.systemParameterService = systemParameterService;
