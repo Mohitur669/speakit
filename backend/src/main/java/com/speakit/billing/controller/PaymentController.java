@@ -125,7 +125,7 @@ public class PaymentController {
             return ResponseEntity.ok("Downgraded to Free tier successfully");
         } else if (plan.isLowerThan(prevPlan)) {
             subscriptionManagementService.scheduleDowngrade(user, plan);
-            subscriptionManagementService.recordDowngradeAudit(user, prevPlan, plan, "APPLE_STOREKIT");
+            subscriptionManagementService.recordDowngradeAudit(user, prevPlan, plan, null);
             return ResponseEntity.ok("Downgrade to " + plan.name() + " scheduled for period end");
         } else {
             return ResponseEntity.badRequest().body("Target plan is not a downgrade");

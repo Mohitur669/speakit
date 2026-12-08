@@ -25,7 +25,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 
@@ -190,5 +192,73 @@ class WebhookServiceTest {
 
         verify(webhookEventRepository, never()).save(any());
         verify(paymentRepository, never()).findByRazorpayOrderId(any());
+    }
+
+    @Test
+    void handleSubscriptionCharged_month2SamePlanRenewal_extendsPlanExpiryAndPopulatesPaymentFields() throws Exception {
+        LocalDateTime initialExpiry = LocalDateTime.now().plusDays(1);
+        User user = User.builder()
+                .id(42L)
+                .username("monthly_pro")
+                .planType(PlanType.PRO)
+                .subscriptionStatus(com.speakit.billing.entity.SubscriptionStatus.ACTIVE)
+                .planExpiry(initialExpiry)
+                .build();
+        com.speakit.billing.entity.Subscription sub = com.speakit.billing.entity.Subscription.builder()
+                .id(9L)
+                .user(user)
+                .planType(PlanType.PRO)
+                .status(com.speakit.billing.entity.SubscriptionStatus.ACTIVE)
+                .razorpaySubscriptionId("sub_live_month1")
+                .currentPeriodEnd(initialExpiry)
+                .build();
+
+        SubscriptionManagementService realSubMgmt = new SubscriptionManagementService(
+                mock(com.speakit.user.repository.UserRepository.class),
+                subscriptionRepository,
+                null,
+                paymentRepository,
+                mock(com.speakit.parameter.service.SystemParameterService.class),
+                null
+        );
+        WebhookService serviceWithRealMgmt = new WebhookService(
+                webhookEventRepository,
+                paymentRepository,
+                subscriptionRepository,
+                realSubMgmt
+        );
+        ReflectionTestUtils.setField(serviceWithRealMgmt, "webhookSecret", TEST_SECRET);
+
+        String payload = new JSONObject()
+                .put("id", "evt_renewal_month2")
+                .put("event", "subscription.charged")
+                .put("payload", new JSONObject()
+                        .put("subscription", new JSONObject().put("entity", new JSONObject().put("id", "sub_live_month1")))
+                        .put("payment", new JSONObject().put("entity", new JSONObject()
+                                .put("id", "pay_month2_001")
+                                .put("order_id", "order_month2_001")
+                                .put("amount", 79950)
+                                .put("currency", "INR"))))
+                .toString();
+
+        when(webhookEventRepository.findByEventId("evt_renewal_month2")).thenReturn(Optional.empty());
+        when(subscriptionRepository.findByRazorpaySubscriptionId("sub_live_month1")).thenReturn(Optional.of(sub));
+        when(paymentRepository.findByRazorpayOrderId("order_month2_001")).thenReturn(Optional.empty());
+        when(paymentRepository.findByRazorpayOrderId("sub_live_month1")).thenReturn(Optional.empty());
+
+        serviceWithRealMgmt.processWebhook(payload, signPayload(payload));
+
+        assertTrue(user.getPlanExpiry().isAfter(initialExpiry.plusDays(25)),
+                "Month-2 renewal must extend user.planExpiry by one month, was: " + user.getPlanExpiry());
+        assertTrue(sub.getCurrentPeriodEnd().isAfter(initialExpiry.plusDays(25)),
+                "Month-2 renewal must extend subscription.currentPeriodEnd by one month");
+        assertEquals(com.speakit.billing.entity.SubscriptionStatus.ACTIVE, sub.getStatus());
+
+        ArgumentCaptor<Payment> paymentCaptor = ArgumentCaptor.forClass(Payment.class);
+        verify(paymentRepository).save(paymentCaptor.capture());
+        Payment saved = paymentCaptor.getValue();
+        assertEquals(PlanType.PRO, saved.getPlanType());
+        assertEquals("RAZORPAY", saved.getPaymentProvider());
+        assertEquals(new BigDecimal("799.50"), saved.getAmount());
     }
 }

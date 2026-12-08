@@ -243,4 +243,63 @@ class SubscriptionPaymentIntegrationTest {
 
         verify(paymentRepository, times(1)).markStalePendingPaymentsAsFailed(any(LocalDateTime.class));
     }
+
+    @Test
+    void scheduledDowngrade_withActiveSubscription_switchesSubscriptionToTargetPlanWithoutUnbilledGap() {
+        LocalDateTime expiry = LocalDateTime.now().plusDays(15);
+        testUser.setPlanType(PlanType.PRO_PLUS);
+        testUser.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
+        testUser.setPlanExpiry(expiry);
+
+        Subscription activeSub = Subscription.builder()
+                .id(20L)
+                .user(testUser)
+                .planType(PlanType.PRO_PLUS)
+                .status(SubscriptionStatus.ACTIVE)
+                .razorpaySubscriptionId("apple_tx_downgrade")
+                .cancelAtPeriodEnd(false)
+                .build();
+        when(subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(testUser, SubscriptionStatus.ACTIVE))
+                .thenReturn(java.util.Optional.of(activeSub));
+
+        subscriptionManagementService.scheduleDowngrade(testUser, PlanType.PRO);
+
+        when(userRepository.findUsersWithDuePendingDowngrade(expiry.plusSeconds(1)))
+                .thenReturn(java.util.List.of(testUser));
+        subscriptionManagementService.applyPendingDowngrades(expiry.plusSeconds(1));
+
+        assertEquals(PlanType.PRO, testUser.getPlanType());
+        assertEquals(SubscriptionStatus.ACTIVE, testUser.getSubscriptionStatus());
+        assertEquals(PlanType.PRO, activeSub.getPlanType(), "Underlying active subscription must switch to PRO");
+        assertEquals(SubscriptionStatus.ACTIVE, activeSub.getStatus());
+        assertFalse(Boolean.TRUE.equals(activeSub.getCancelAtPeriodEnd()));
+    }
+
+    @Test
+    void handleSubscriptionCancelled_withPendingPaidDowngrade_doesNotWipeToFreeOrGrantUnbilledActiveMonth() {
+        testUser.setPlanType(PlanType.PRO_PLUS);
+        testUser.setPendingPlanType(PlanType.PRO);
+        testUser.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
+        testUser.setPlanExpiry(LocalDateTime.now().plusDays(5));
+
+        Subscription cancelledSub = Subscription.builder()
+                .id(21L)
+                .user(testUser)
+                .planType(PlanType.PRO_PLUS)
+                .status(SubscriptionStatus.ACTIVE)
+                .razorpaySubscriptionId("sub_live_old_proplus")
+                .build();
+        when(subscriptionRepository.findByRazorpaySubscriptionId("sub_live_old_proplus"))
+                .thenReturn(java.util.Optional.of(cancelledSub));
+        when(subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(testUser, SubscriptionStatus.ACTIVE))
+                .thenReturn(java.util.Optional.empty());
+
+        subscriptionManagementService.handleSubscriptionCancelled("sub_live_old_proplus");
+
+        assertEquals(PlanType.PRO, testUser.getPlanType(), "Scheduled PRO downgrade must not be wiped to FREE");
+        assertEquals(SubscriptionStatus.PAYMENT_PENDING, testUser.getSubscriptionStatus(),
+                "Must not grant an unbilled ACTIVE month when no replacement subscription exists");
+        assertNull(testUser.getPlanExpiry());
+        assertNull(testUser.getPendingPlanType());
+    }
 }

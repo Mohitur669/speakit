@@ -477,6 +477,44 @@ class AuthServiceOtpTest {
         verify(otpEmailSender, times(1)).sendOtpEmail(eq("newemail@example.com"), eq("activeuser"), anyString(), eq(10));
     }
 
+    @Test
+    void login_unknownUsername_throwsBadCredentialsException() {
+        AuthRequest req = AuthRequest.builder()
+                .username("nonexistent_user")
+                .password("Password123!")
+                .build();
+
+        when(userRepository.findByUsername("nonexistent_user")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("nonexistent_user")).thenReturn(Optional.empty());
+        when(userRepository.findByPhoneNumber("nonexistent_user")).thenReturn(Optional.empty());
+
+        assertThrows(org.springframework.security.authentication.BadCredentialsException.class,
+                () -> authService.login(req));
+    }
+
+    @Test
+    void verifyEmail_expiredOrMissingOtp_throwsBusinessException() {
+        VerifyEmailRequest req = new VerifyEmailRequest("pending@example.com", "123456");
+
+        when(otpVerificationRepository.findFirstByEmailIgnoreCaseAndPurposeAndConsumedFalseOrderByCreatedAtDesc(
+                "pending@example.com", "SIGNUP_VERIFICATION"))
+                .thenReturn(Optional.empty());
+        when(otpVerificationRepository.findFirstByEmailAndPurposeAndConsumedFalseOrderByCreatedAtDesc(
+                "pending@example.com", "SIGNUP_VERIFICATION"))
+                .thenReturn(Optional.empty());
+
+        assertThrows(com.speakit.shared.exception.BusinessException.class,
+                () -> authService.verifyEmail(req));
+    }
+
+    @Test
+    void userService_unknownUser_throwsBusinessException() {
+        when(userRepository.findByUsername("missing_user")).thenReturn(Optional.empty());
+
+        assertThrows(com.speakit.shared.exception.BusinessException.class,
+                () -> userService.resendProfileOtp("missing_user"));
+    }
+
     private String hashOtp(String otp) {
         try {
             java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");

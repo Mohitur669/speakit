@@ -1,6 +1,7 @@
 package com.speakit.billing.service;
 
 import com.speakit.parameter.service.SystemParameterService;
+import com.speakit.shared.exception.BusinessException;
 import com.speakit.billing.entity.PlanType;
 import com.speakit.billing.entity.SubscriptionStatus;
 import com.speakit.billing.entity.PaymentStatus;
@@ -184,7 +185,7 @@ public class RazorpayService {
                         .orElseGet(() -> {
                             Subscription sub = subscriptionRepository
                                     .findByRazorpaySubscriptionId(subOrOrderId)
-                                    .orElseThrow(() -> new RuntimeException("Subscription record not found"));
+                                    .orElseThrow(() -> new BusinessException("Subscription record not found"));
                             return paymentRepository
                                     .findByUserIdOrderByCreatedAtDesc(user.getId(),
                                             org.springframework.data.domain.PageRequest.of(0, 1))
@@ -192,7 +193,7 @@ public class RazorpayService {
                                     .filter(p -> p.getSubscription() != null
                                             && p.getSubscription().getId().equals(sub.getId()))
                                     .findFirst()
-                                    .orElseThrow(() -> new RuntimeException("Payment record not found"));
+                                    .orElseThrow(() -> new BusinessException("Payment record not found"));
                         });
 
                 // Security Fix: IDOR Check

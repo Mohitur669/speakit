@@ -599,7 +599,7 @@ public class TtsController {
 
         try {
             PlanType effectivePlan = validateLongFormEntitlement(userId, planType, status, expiry, request);
-            int requestedChars = (request.getText() != null) ? request.getText().trim().length() : 0;
+            int requestedChars = resolveLongFormRequestedChars(userId, request);
             enforceMonthlyQuota(userId, planType, status, expiry, requestedChars);
             com.speakit.tts.dto.LongFormJobStatusDto job = longFormSynthesisService.submitJob(userId, effectivePlan, request);
             return ResponseEntity.ok(job);
@@ -608,6 +608,20 @@ public class TtsController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
+    }
+
+    private int resolveLongFormRequestedChars(Long userId, TtsRequest request) {
+        if (request.getDocumentToken() != null && !request.getDocumentToken().isBlank()) {
+            if (pdfProcessingService == null) {
+                throw new IllegalArgumentException("Document processing service is temporarily unavailable.");
+            }
+            var staged = pdfProcessingService.claimStagedDocument(request.getDocumentToken(), userId);
+            if (staged == null) {
+                throw new IllegalArgumentException("Invalid or expired document token. Please re-upload your document.");
+            }
+            return staged.text() != null ? staged.text().length() : 0;
+        }
+        return (request.getText() != null) ? request.getText().trim().length() : 0;
     }
 
     /**

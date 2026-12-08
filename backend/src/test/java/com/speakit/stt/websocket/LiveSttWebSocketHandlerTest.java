@@ -165,4 +165,70 @@ class LiveSttWebSocketHandlerTest {
         verify(session).close(argThat(status -> status.getCode() == CloseStatus.NOT_ACCEPTABLE.getCode()));
         verify(session, never()).sendMessage(any());
     }
+
+    @Test
+    void processUpstreamTextMessage_deductsQuotaPerFinalChunkAndClosesOnExhaustion() throws Exception {
+        com.speakit.parameter.service.SystemParameterService paramService = mock(com.speakit.parameter.service.SystemParameterService.class);
+        when(paramService.getPlanFeatureParameter(anyString(), anyString())).thenAnswer(inv -> inv.getArgument(1));
+        com.speakit.billing.service.SubscriptionService subService =
+                new com.speakit.billing.service.SubscriptionService(paramService, mock(com.speakit.tts.repository.TtsHistoryRepository.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(handler, "subscriptionService", subService);
+
+        when(session.getUri()).thenReturn(URI.create("wss://localhost:8443/ws/live-stt?token=valid-jwt-token"));
+        when(session.isOpen()).thenReturn(true);
+        when(jwtService.extractUsername("valid-jwt-token")).thenReturn("pro_user");
+        when(jwtService.extractSessionVersion("valid-jwt-token")).thenReturn(1L);
+
+        User proUser = new User();
+        proUser.setId(77L);
+        proUser.setUsername("pro_user");
+        proUser.setActive(true);
+        proUser.setSessionVersion(1L);
+        proUser.setPlanType(com.speakit.billing.entity.PlanType.PRO);
+        when(userRepository.findByUsername("pro_user")).thenReturn(Optional.of(proUser));
+
+        // 1st final chunk fits; 2nd final chunk exhausts quota
+        when(userRepository.tryConsumeSttChars(eq(77L), eq(5L), eq(5000L), any(java.time.LocalDate.class)))
+                .thenReturn(1)
+                .thenReturn(0);
+
+        handler.afterConnectionEstablished(session);
+        var ctx = handler.getSessionContext("test-session-123");
+
+        handler.processUpstreamTextMessage(ctx, new TextMessage("{\"type\":\"transcript.final\",\"text\":\"Hello\"}"));
+        verify(userRepository, times(1)).tryConsumeSttChars(eq(77L), eq(5L), eq(5000L), any(java.time.LocalDate.class));
+        verify(session, never()).close(any());
+
+        handler.processUpstreamTextMessage(ctx, new TextMessage("{\"type\":\"transcript.final\",\"text\":\"World\"}"));
+        verify(session).close(argThat(status -> status.getCode() == CloseStatus.POLICY_VIOLATION.getCode()));
+    }
+
+    @Test
+    void handleBinaryMessage_slicedByteBufferWithNonZeroArrayOffset_copiesOnlyRemainingBytes() throws Exception {
+        when(session.getUri()).thenReturn(URI.create("wss://localhost:8443/ws/live-stt?token=valid-jwt-token"));
+        when(jwtService.extractUsername("valid-jwt-token")).thenReturn("alice");
+        when(jwtService.extractSessionVersion("valid-jwt-token")).thenReturn(1L);
+
+        User alice = new User();
+        alice.setUsername("alice");
+        alice.setActive(true);
+        alice.setPlanType(com.speakit.billing.entity.PlanType.PRO);
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+
+        handler.afterConnectionEstablished(session);
+
+        WebSocketSession upstream = mock(WebSocketSession.class);
+        when(upstream.isOpen()).thenReturn(true);
+        var ctx = handler.getSessionContext("test-session-123");
+        org.springframework.test.util.ReflectionTestUtils.setField(ctx, "upstreamSession", upstream);
+
+        byte[] backing = new byte[]{9, 9, 1, 2, 3, 9};
+        java.nio.ByteBuffer sliced = java.nio.ByteBuffer.wrap(backing, 2, 3).slice();
+
+        handler.handleBinaryMessage(session, new org.springframework.web.socket.BinaryMessage(sliced));
+
+        String expectedB64 = java.util.Base64.getEncoder().encodeToString(new byte[]{1, 2, 3});
+        verify(upstream).sendMessage(argThat(msg ->
+                msg instanceof TextMessage tm && tm.getPayload().contains("\"" + expectedB64 + "\"")));
+    }
 }

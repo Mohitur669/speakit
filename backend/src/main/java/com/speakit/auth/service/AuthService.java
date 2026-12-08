@@ -24,6 +24,7 @@ import com.speakit.user.service.UserSessionCacheService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -160,7 +161,7 @@ public class AuthService {
                     }
                     return Optional.empty();
                 })
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BadCredentialsException("Bad credentials"));
 
         if (!user.isActive()) {
             throw new BusinessException("Account is deactivated. Please contact support.");
@@ -171,7 +172,7 @@ public class AuthService {
         }
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new org.springframework.security.authentication.BadCredentialsException("Bad credentials");
+            throw new BadCredentialsException("Bad credentials");
         }
 
         if (user.getSessionVersion() == null) {
@@ -287,7 +288,7 @@ public class AuthService {
                 .or(() -> otpVerificationRepository.findFirstByEmailAndPurposeAndConsumedFalseOrderByCreatedAtDesc(sanitizedEmail, "SIGNUP_VERIFICATION"))
                 .orElseThrow(() -> {
                     log.warn("No active signup verification OTP found for email: {}", UserService.maskEmail(sanitizedEmail));
-                    return new RuntimeException("Invalid or expired verification code.");
+                    return new BusinessException("Invalid or expired verification code.");
                 });
 
         if (verification.getExpiresAt().isBefore(LocalDateTime.now())) {
@@ -403,7 +404,7 @@ public class AuthService {
         OtpVerification verification = otpVerificationRepository
                 .findFirstByEmailIgnoreCaseAndPurposeAndConsumedFalseOrderByCreatedAtDesc(email, "PASSWORD_RESET")
                 .or(() -> otpVerificationRepository.findFirstByEmailAndPurposeAndConsumedFalseOrderByCreatedAtDesc(email, "PASSWORD_RESET"))
-                .orElseThrow(() -> new RuntimeException("Invalid or expired password reset request."));
+                .orElseThrow(() -> new BusinessException("Invalid or expired password reset request."));
 
         if (verification.getExpiresAt().isBefore(LocalDateTime.now())) {
             throw new BusinessException("Reset code has expired. Please request a new one.");
@@ -431,7 +432,7 @@ public class AuthService {
     @Transactional
     public void requestPasswordChangeOtp(String username, String currentPassword) {
         var user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("User not found"));
 
         if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
             throw new BusinessException("Incorrect current password");
@@ -460,7 +461,7 @@ public class AuthService {
     @Transactional
     public void changePassword(String username, ChangePasswordRequest request) {
         var user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("User not found"));
 
         if (request.getCurrentPassword() == null || !passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
             throw new BusinessException("Incorrect current password");
@@ -474,7 +475,7 @@ public class AuthService {
             String email = user.getEmail().toLowerCase().trim();
             OtpVerification verification = otpVerificationRepository
                     .findFirstByEmailIgnoreCaseAndPurposeAndConsumedFalseOrderByCreatedAtDesc(email, "PASSWORD_CHANGE")
-                    .orElseThrow(() -> new RuntimeException("No active password change verification code found. Please request a new code."));
+                    .orElseThrow(() -> new BusinessException("No active password change verification code found. Please request a new code."));
 
             if (verification.getExpiresAt().isBefore(LocalDateTime.now())) {
                 throw new BusinessException("Verification code has expired. Please request a new one.");

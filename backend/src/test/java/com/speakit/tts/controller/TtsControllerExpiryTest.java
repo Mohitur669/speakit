@@ -168,4 +168,54 @@ class TtsControllerExpiryTest {
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
         verifyNoInteractions(longFormSynthesisService);
     }
+
+    @Test
+    void submitLongFormJob_withDocumentToken_enforcesStagedDocumentQuotaBeforeQueuing() {
+        TtsHistoryRepository mockHistRepo = mock(TtsHistoryRepository.class);
+        UserRepository realFlowRepo = mock(UserRepository.class);
+        SubscriptionService realSubSvc = new SubscriptionService(systemParameterService, mockHistRepo);
+        TtsService realTtsSvc = new TtsService(realSubSvc, mockHistRepo, realFlowRepo);
+
+        TtsController realQuotaController = new TtsController(
+                pollyService,
+                elevenLabsService,
+                sarvamService,
+                realTtsSvc,
+                realSubSvc,
+                realFlowRepo,
+                audioStorageService,
+                longFormSynthesisService,
+                pdfProcessingService
+        );
+
+        HttpServletRequest freeReq = mock(HttpServletRequest.class);
+        when(freeReq.getAttribute("userId")).thenReturn(55L);
+        when(freeReq.getAttribute("planType")).thenReturn(PlanType.FREE);
+        when(freeReq.getAttribute("subscriptionStatus")).thenReturn(SubscriptionStatus.ACTIVE);
+        when(freeReq.getAttribute("planExpiry")).thenReturn(null);
+
+        String stagedText = "A".repeat(500);
+        when(pdfProcessingService.claimStagedDocument("doc-tok-99", 55L))
+                .thenReturn(new PdfProcessingService.StagedDocument(
+                        "doc-tok-99", 55L, "big.pdf", stagedText, 100, 1, 40, System.currentTimeMillis()));
+
+        com.speakit.user.repository.UsageLedgerProjection ledger = mock(com.speakit.user.repository.UsageLedgerProjection.class);
+        when(ledger.getUsageMonth()).thenReturn(java.time.LocalDate.now().withDayOfMonth(1));
+        when(ledger.getTtsChars()).thenReturn(2900L);
+        when(ledger.getSttChars()).thenReturn(0L);
+        when(realFlowRepo.findUsageLedgerById(55L)).thenReturn(java.util.Optional.of(ledger));
+        when(realFlowRepo.tryConsumeTtsChars(eq(55L), eq(500L), eq(3000L), any(java.time.LocalDate.class))).thenReturn(0);
+
+        TtsRequest req = new TtsRequest();
+        req.setDocumentToken("doc-tok-99");
+        req.setVoiceId("Joanna");
+        req.setOutputFormat("mp3");
+
+        ResponseEntity<?> response = realQuotaController.submitLongFormJob(req, freeReq, null);
+
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode(),
+                "documentToken job exceeding FREE remaining quota (100 left, 500 needed) must be rejected before queuing");
+        verify(realFlowRepo).tryConsumeTtsChars(eq(55L), eq(500L), eq(3000L), any(java.time.LocalDate.class));
+        verifyNoInteractions(longFormSynthesisService);
+    }
 }

@@ -287,4 +287,42 @@ class PaymentControllerTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         verify(paymentRepository, never()).markStalePendingPaymentsAsFailed(any());
     }
+
+    @Test
+    void downgradePlan_toPaidLowerTier_recordsActualRazorpayGatewayInAuditInsteadOfHardcodedApple() {
+        UserRepository realFlowUserRepo = mock(UserRepository.class);
+        SubscriptionManagementService realSubMgmt = new SubscriptionManagementService(
+                realFlowUserRepo,
+                subscriptionRepository,
+                null,
+                paymentRepository,
+                mock(SystemParameterService.class),
+                mock(UserSessionCacheService.class)
+        );
+        PaymentController controllerWithRealMgmt = new PaymentController(
+                razorpayService, userService, paymentRepository, subscriptionRepository, realSubMgmt);
+
+        testUser.setPlanType(PlanType.PRO_PLUS);
+        testUser.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
+        testUser.setPlanExpiry(java.time.LocalDateTime.now().plusDays(10));
+
+        com.speakit.billing.entity.Subscription rzpSub = com.speakit.billing.entity.Subscription.builder()
+                .id(55L)
+                .user(testUser)
+                .planType(PlanType.PRO_PLUS)
+                .status(SubscriptionStatus.ACTIVE)
+                .razorpaySubscriptionId("sub_real_rzp_999")
+                .build();
+
+        when(httpRequest.getAttribute("userId")).thenReturn(100L);
+        when(userService.getUserById(100L)).thenReturn(testUser);
+        when(subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(testUser, SubscriptionStatus.ACTIVE))
+                .thenReturn(Optional.of(rzpSub));
+
+        controllerWithRealMgmt.downgradePlan(PlanType.PRO, null, httpRequest);
+
+        ArgumentCaptor<Payment> paymentCaptor = ArgumentCaptor.forClass(Payment.class);
+        verify(paymentRepository).save(paymentCaptor.capture());
+        assertEquals("RAZORPAY", paymentCaptor.getValue().getPaymentProvider());
+    }
 }

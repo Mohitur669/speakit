@@ -113,7 +113,7 @@ public class UserService {
 
     public User getUserById(Long id) {
         return userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("User not found"));
     }
 
     public User getReferenceById(Long id) {
@@ -122,14 +122,14 @@ public class UserService {
 
     public AuthResponse getUserProfile(String username) {
         var user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("User not found"));
         return buildAuthResponse(user, user.getSessionVersion());
     }
 
     @Transactional
     public void requestProfileUpdate(String currentUsername, String currentPassword) {
         var user = userRepository.findByUsername(currentUsername)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("User not found"));
 
         if (currentPassword != null && !currentPassword.isBlank()) {
             if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
@@ -166,7 +166,7 @@ public class UserService {
     @Transactional
     public AuthResponse updateProfile(String currentUsername, UserProfileUpdateRequest request) {
         var user = userRepository.findByUsername(currentUsername)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("User not found"));
 
         if (request.getCurrentPassword() == null || !passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
             throw new BusinessException("Incorrect current password");
@@ -179,7 +179,7 @@ public class UserService {
         final String currentEmail = user.getEmail();
         var verification = otpVerificationRepository.findFirstByEmailIgnoreCaseAndPurposeAndConsumedFalseOrderByCreatedAtDesc(currentEmail, "PROFILE_UPDATE")
                 .or(() -> otpVerificationRepository.findFirstByEmailAndPurposeAndConsumedFalseOrderByCreatedAtDesc(currentEmail, "PROFILE_UPDATE"))
-                .orElseThrow(() -> new RuntimeException("No active profile update request found."));
+                .orElseThrow(() -> new BusinessException("No active profile update request found."));
 
         if (verification.getExpiresAt().isBefore(LocalDateTime.now())) {
             throw new BusinessException("OTP has expired.");
@@ -251,7 +251,7 @@ public class UserService {
     @Transactional
     public AuthResponse updateFullName(String username, UpdateFullNameRequest request) {
         var user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("User not found"));
 
         if (request.getFullName() == null || request.getFullName().isBlank()) {
             throw new BusinessException("Full name is required");
@@ -267,7 +267,7 @@ public class UserService {
     @Transactional
     public AuthResponse updateUsername(String currentUsername, UpdateUsernameRequest request) {
         var user = userRepository.findByUsername(currentUsername)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("User not found"));
 
         if (request.getUsername() == null || request.getUsername().isBlank()) {
             throw new BusinessException("Username is required");
@@ -307,7 +307,7 @@ public class UserService {
     @Transactional
     public AuthResponse updatePhoneNumber(String username, UpdatePhoneRequest request) {
         var user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("User not found"));
 
         String rawPhone = request != null ? request.getPhoneNumber() : null;
         String sanitizedPhone = (rawPhone == null || rawPhone.isBlank()) ? null : Sanitizer.sanitize(rawPhone).trim();
@@ -328,7 +328,7 @@ public class UserService {
     @Transactional
     public void requestEmailChangeOtp(String username, String currentPassword) {
         var user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("User not found"));
 
         if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
             throw new BusinessException("Incorrect current password");
@@ -357,7 +357,7 @@ public class UserService {
     @Transactional
     public AuthResponse updateEmail(String username, UpdateEmailRequest request) {
         var user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("User not found"));
 
         if (request.getCurrentPassword() == null || !passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
             throw new BusinessException("Incorrect current password");
@@ -372,7 +372,7 @@ public class UserService {
                 .findFirstByEmailIgnoreCaseAndPurposeAndConsumedFalseOrderByCreatedAtDesc(currentEmail, "EMAIL_CHANGE")
                 .or(() -> otpVerificationRepository.findFirstByEmailIgnoreCaseAndPurposeAndConsumedFalseOrderByCreatedAtDesc(currentEmail, "PROFILE_UPDATE"))
                 .or(() -> otpVerificationRepository.findFirstByEmailAndPurposeAndConsumedFalseOrderByCreatedAtDesc(currentEmail, "EMAIL_CHANGE"))
-                .orElseThrow(() -> new RuntimeException("No active email update verification code found. Please request a new code."));
+                .orElseThrow(() -> new BusinessException("No active email update verification code found. Please request a new code."));
 
         if (verification.getExpiresAt().isBefore(LocalDateTime.now())) {
             throw new BusinessException("Verification code has expired. Please request a new one.");
@@ -409,14 +409,14 @@ public class UserService {
     @Transactional
     public AuthResponse verifyEmailChange(String username, VerifyEmailChangeRequest request) {
         var user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("User not found"));
         return buildAuthResponse(user, user.getSessionVersion());
     }
 
     @Transactional
     public AuthResponse cancelProfileChanges(String username) {
         var user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("User not found"));
         otpVerificationRepository.invalidateExistingOtps(user.getEmail(), "PROFILE_UPDATE");
         return buildAuthResponse(user, user.getSessionVersion());
     }
@@ -429,7 +429,7 @@ public class UserService {
     @Transactional
     public AvatarResponse updateAvatar(String username, MultipartFile file) throws IOException {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("User not found"));
 
         LocalDateTime startOfTodayUtc = LocalDate.now(ZoneOffset.UTC).atStartOfDay();
         long currentChangesToday = userAvatarHistoryRepository.countByUserIdAndActionAndCreatedAtGreaterThanEqual(
@@ -475,7 +475,7 @@ public class UserService {
     @Transactional
     public AvatarResponse deleteAvatar(String username) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("User not found"));
 
         String oldAvatarUrl = user.getAvatarUrl();
         if (oldAvatarUrl != null) {
