@@ -156,7 +156,7 @@ public class PaymentController {
         }
 
         Page<PaymentHistoryDto> historyPage = paymentRepository
-                .findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(page, size))
+                .findByUserIdOrderByCreatedAtDesc(userId, com.speakit.shared.util.PaginationUtils.boundedPageRequest(page, size))
                 .map(payment -> {
                     com.speakit.billing.entity.PlanType resolvedPlan = payment.getPlanType();
                     if (resolvedPlan == null && payment.getSubscription() != null) {

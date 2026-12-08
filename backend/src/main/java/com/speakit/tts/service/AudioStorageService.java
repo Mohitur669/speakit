@@ -114,6 +114,18 @@ public class AudioStorageService {
      * without buffering the entire file in heap memory.
      */
     public StoredAudio storePdfAudioFile(Long userId, Path audioFile, String format) throws IOException {
+        return storeAudioFile(userId, audioFile, format, "pdf-audio");
+    }
+
+    /**
+     * Streams an uploaded Speech-to-Text audio file from disk to Cloudflare R2 (or local storage)
+     * without loading the full multipart payload into heap memory.
+     */
+    public StoredAudio storeTranscribeAudioFile(Long userId, Path audioFile, String format) throws IOException {
+        return storeAudioFile(userId, audioFile, format, "transcribe-audio");
+    }
+
+    public StoredAudio storeAudioFile(Long userId, Path audioFile, String format, String folderPrefix) throws IOException {
         if (audioFile == null || !Files.exists(audioFile) || Files.size(audioFile) == 0) {
             throw new IllegalArgumentException("Audio file must not be empty");
         }
@@ -124,7 +136,7 @@ public class AudioStorageService {
                 () -> RequestBody.fromFile(audioFile),
                 targetPath -> Files.copy(audioFile, targetPath, StandardCopyOption.REPLACE_EXISTING),
                 format,
-                "pdf-audio"
+                folderPrefix
         );
     }
 

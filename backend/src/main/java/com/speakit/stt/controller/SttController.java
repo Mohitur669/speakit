@@ -104,16 +104,12 @@ public class SttController {
             throw new BusinessException("File size exceeds your plan limit of " + limitMb + "MB.");
         }
 
-        // 7. Engine Entitlement Check
-        // Only PRO_PLUS and above can choose ElevenLabs
-        String authorizedProvider = preferredProvider;
-        if ("ELEVEN_LABS".equalsIgnoreCase(preferredProvider) && effectivePlan == PlanType.PRO) {
-            log.warn("User {} (PRO) attempted to use ElevenLabs STT. Forcing Sarvam.", userId);
-            authorizedProvider = "SARVAM";
-        }
+        // 7. Engine Entitlement Check (fail-closed: only PRO_PLUS and ENTERPRISE may use ElevenLabs STT)
+        boolean allowElevenLabs = isElevenLabsSttEntitled(effectivePlan);
+        String authorizedProvider = resolveAuthorizedSttProvider(preferredProvider, effectivePlan, userId);
 
         // 8. Orchestrate Transcription
-        SpeechToTextResult result = sttService.transcribe(file, language, userId, authorizedProvider, mode);
+        SpeechToTextResult result = sttService.transcribe(file, language, userId, authorizedProvider, mode, allowElevenLabs);
         settleExcessSttChars(userId, result != null ? result.getTranscript() : null, MIN_STT_RESERVATION_CHARS);
 
         return ResponseEntity.ok(result);
@@ -173,18 +169,28 @@ public class SttController {
             throw new BusinessException("Live recording size exceeds limit of 10MB.");
         }
 
-        // 7. Engine Entitlement Check
-        String authorizedProvider = preferredProvider;
-        if ("ELEVEN_LABS".equalsIgnoreCase(preferredProvider) && planType == PlanType.PRO) {
-            log.warn("User {} (PRO) attempted to use ElevenLabs STT. Forcing Sarvam.", userId);
-            authorizedProvider = "SARVAM";
-        }
+        // 7. Engine Entitlement Check (use effectivePlan so expired/inactive overrides never retain ElevenLabs access)
+        PlanType effectivePlan = subscriptionService.getEffectivePlan(planType, status, expiry);
+        boolean allowElevenLabs = isElevenLabsSttEntitled(effectivePlan);
+        String authorizedProvider = resolveAuthorizedSttProvider(preferredProvider, effectivePlan, userId);
 
         // 8. Orchestrate Transcription
-        SpeechToTextResult result = sttService.transcribe(file, language, userId, authorizedProvider, mode);
+        SpeechToTextResult result = sttService.transcribe(file, language, userId, authorizedProvider, mode, allowElevenLabs);
         settleExcessSttChars(userId, result != null ? result.getTranscript() : null, MIN_STT_RESERVATION_CHARS);
 
         return ResponseEntity.ok(result);
+    }
+
+    private boolean isElevenLabsSttEntitled(PlanType effectivePlan) {
+        return effectivePlan == PlanType.PRO_PLUS || effectivePlan == PlanType.ENTERPRISE;
+    }
+
+    private String resolveAuthorizedSttProvider(String preferredProvider, PlanType effectivePlan, Long userId) {
+        if ("ELEVEN_LABS".equalsIgnoreCase(preferredProvider) && !isElevenLabsSttEntitled(effectivePlan)) {
+            log.warn("User {} ({}) attempted to use ElevenLabs STT. Forcing Sarvam.", userId, effectivePlan);
+            return "SARVAM";
+        }
+        return preferredProvider;
     }
 
     /**

@@ -261,4 +261,66 @@ class WebhookServiceTest {
         assertEquals("RAZORPAY", saved.getPaymentProvider());
         assertEquals(new BigDecimal("799.50"), saved.getAmount());
     }
+
+    @Test
+    void handlePaymentFailed_whenPaymentAlreadySucceeded_doesNotClobberSuccessOrDowngradeSub() throws Exception {
+        User user = User.builder().id(88L).username("paid_user").planType(PlanType.PRO).build();
+        com.speakit.billing.entity.Subscription sub = com.speakit.billing.entity.Subscription.builder()
+                .id(12L)
+                .user(user)
+                .planType(PlanType.PRO)
+                .status(com.speakit.billing.entity.SubscriptionStatus.ACTIVE)
+                .build();
+        Payment payment = Payment.builder()
+                .id(77L)
+                .user(user)
+                .subscription(sub)
+                .razorpayOrderId("order_already_paid")
+                .status(PaymentStatus.SUCCESS)
+                .build();
+
+        String payload = new JSONObject()
+                .put("id", "evt_late_failed")
+                .put("event", "payment.failed")
+                .put("payload", new JSONObject().put("payment", new JSONObject()
+                        .put("entity", new JSONObject().put("order_id", "order_already_paid"))))
+                .toString();
+
+        when(webhookEventRepository.findByEventId("evt_late_failed")).thenReturn(Optional.empty());
+        when(paymentRepository.findByRazorpayOrderId("order_already_paid")).thenReturn(Optional.of(payment));
+
+        webhookService.processWebhook(payload, signPayload(payload));
+
+        assertEquals(PaymentStatus.SUCCESS, payment.getStatus(), "Late payment.failed must never overwrite SUCCESS");
+        assertEquals(com.speakit.billing.entity.SubscriptionStatus.ACTIVE, sub.getStatus(),
+                "Late payment.failed must not demote active subscription of succeeded payment");
+        verify(subscriptionRepository, never()).save(any());
+    }
+
+    @Test
+    void processWebhook_concurrentDuplicateInsert_handlesDataIntegrityViolationWithout500() throws Exception {
+        String payload = new JSONObject()
+                .put("id", "evt_race_dup")
+                .put("event", "payment.failed")
+                .put("payload", new JSONObject().put("payment", new JSONObject()
+                        .put("entity", new JSONObject().put("order_id", "order_race"))))
+                .toString();
+        String sig = signPayload(payload);
+
+        WebhookEvent existingProcessed = WebhookEvent.builder()
+                .id(99L)
+                .eventId("evt_race_dup")
+                .status(WebhookEventStatus.PROCESSED)
+                .build();
+
+        when(webhookEventRepository.findByEventId("evt_race_dup"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(existingProcessed));
+        when(webhookEventRepository.saveAndFlush(any(WebhookEvent.class)))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("duplicate key uk_webhook_event_id"));
+
+        webhookService.processWebhook(payload, sig);
+
+        verify(paymentRepository, never()).findByRazorpayOrderId(anyString());
+    }
 }

@@ -135,6 +135,13 @@ final class SpeakITTests: XCTestCase {
         )
         XCTAssertEqual(validCustom, "https://api.custom.example.com")
     }
+
+    func testSarvamPcmFrameCapacityGuardsZeroAndInvalidSampleRatesWithoutForceUnwrap() {
+        XCTAssertNil(SarvamLiveSTTService.computePcmFrameCapacity(frameLength: 2048, inputSampleRate: 0))
+        XCTAssertNil(SarvamLiveSTTService.computePcmFrameCapacity(frameLength: 2048, inputSampleRate: -48000))
+        XCTAssertNil(SarvamLiveSTTService.computePcmFrameCapacity(frameLength: 0, inputSampleRate: 48000))
+        XCTAssertEqual(SarvamLiveSTTService.computePcmFrameCapacity(frameLength: 2048, inputSampleRate: 48000), 683)
+    }
 }
 
 private final class MockURLProtocol: URLProtocol, @unchecked Sendable {

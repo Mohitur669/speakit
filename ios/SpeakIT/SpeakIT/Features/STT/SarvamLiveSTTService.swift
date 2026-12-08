@@ -213,8 +213,8 @@ final class SarvamLiveSTTService {
             
             // Calculate Audio RMS Power Level for Waveform
             var level: Float = 0.0
-            if let channelData = buffer.floatChannelData?[0] {
-                let frameLength = Int(buffer.frameLength)
+            let frameLength = Int(buffer.frameLength)
+            if frameLength > 0, let channelData = buffer.floatChannelData?[0] {
                 var sum: Float = 0.0
                 for i in 0..<frameLength {
                     sum += channelData[i] * channelData[i]
@@ -227,11 +227,14 @@ final class SarvamLiveSTTService {
                 self.audioLevel = level
             }
             
-            // Convert to 16kHz mono 16-bit PCM
-            let pcmBuffer = AVAudioPCMBuffer(
-                pcmFormat: targetFormat,
-                frameCapacity: AVAudioFrameCount(Double(buffer.frameLength) * (16000.0 / inputFormat.sampleRate))
-            )!
+            // Convert to 16kHz mono 16-bit PCM without division by zero or force-unwrap
+            guard let frameCapacity = Self.computePcmFrameCapacity(
+                frameLength: buffer.frameLength,
+                inputSampleRate: inputFormat.sampleRate
+            ),
+                  let pcmBuffer = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: frameCapacity) else {
+                return
+            }
             
             var error: NSError?
             converter.convert(to: pcmBuffer, error: &error) { inNumPackets, outStatus in
@@ -344,6 +347,21 @@ final class SarvamLiveSTTService {
         }
     }
     
+    nonisolated static func computePcmFrameCapacity(
+        frameLength: AVAudioFrameCount,
+        inputSampleRate: Double,
+        targetSampleRate: Double = 16000.0
+    ) -> AVAudioFrameCount? {
+        guard frameLength > 0, inputSampleRate > 0, targetSampleRate > 0 else {
+            return nil
+        }
+        let scaled = Double(frameLength) * (targetSampleRate / inputSampleRate)
+        guard scaled.isFinite, scaled > 0 else {
+            return nil
+        }
+        return max(1, AVAudioFrameCount(scaled.rounded(.up)))
+    }
+
     private func stopTimer() {
         timer?.invalidate()
         timer = nil
