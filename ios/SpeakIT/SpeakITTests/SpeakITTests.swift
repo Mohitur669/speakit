@@ -165,6 +165,90 @@ final class SpeakITTests: XCTestCase {
         XCTAssertTrue(ttsURL?.query?.contains("ticket=ws_tkt_xyz789") == true)
         XCTAssertFalse(ttsURL?.absoluteString.contains("token=") == true)
     }
+
+    func testDeleteAccountRequestBodyIncludesPasswordAndRejectsBlank() throws {
+        XCTAssertNil(ProfileSettingsView.encodeDeleteAccountBody(password: "   "))
+        let body = ProfileSettingsView.encodeDeleteAccountBody(password: "MySecret#123")
+        XCTAssertNotNil(body)
+        let decoded = try JSONSerialization.jsonObject(with: body!) as? [String: Any]
+        XCTAssertEqual(decoded?["password"] as? String, "MySecret#123")
+    }
+
+    func testDeleteAccount401WrongPasswordDoesNotEvictSession() async throws {
+        MockURLProtocol.handler = { request in
+            XCTAssertEqual(request.httpMethod, "DELETE")
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 401,
+                httpVersion: nil,
+                headerFields: nil
+            )!
+            let payload = #"{"status":401,"error":"Unauthorized","message":"Invalid password confirmation"}"#
+            return (response, Data(payload.utf8))
+        }
+
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [MockURLProtocol.self]
+        let client = HTTPClient(configuration: config)
+
+        var receivedNotification = false
+        let token = NotificationCenter.default.addObserver(
+            forName: .speakitSessionInvalidated,
+            object: nil,
+            queue: .main
+        ) { _ in
+            receivedNotification = true
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        do {
+            let _: EmptyResponse = try await client.request(
+                .deleteAccount,
+                method: "DELETE",
+                body: Data(#"{"password":"wrong"}"#.utf8)
+            )
+            XCTFail("Expected APIError.serverError for wrong password confirmation")
+        } catch let APIError.serverError(statusCode, message) {
+            XCTAssertEqual(statusCode, 401)
+            XCTAssertEqual(message, "Invalid password confirmation")
+        }
+
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertFalse(receivedNotification, "Wrong password confirmation on account deletion must not broadcast session eviction")
+    }
+
+    func testDeleteAccount401SessionEvictedStillBroadcastsInvalidated() async throws {
+        MockURLProtocol.handler = { request in
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 401,
+                httpVersion: nil,
+                headerFields: ["X-Logout-Reason": "MULTI_LOGIN"]
+            )!
+            return (response, Data())
+        }
+
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [MockURLProtocol.self]
+        let client = HTTPClient(configuration: config)
+
+        let exp = expectation(forNotification: .speakitSessionInvalidated, object: nil) { note in
+            (note.userInfo?["isMultiLogin"] as? Bool) == true
+        }
+
+        do {
+            let _: EmptyResponse = try await client.request(
+                .deleteAccount,
+                method: "DELETE",
+                body: Data(#"{"password":"secret"}"#.utf8)
+            )
+            XCTFail("Expected APIError.unauthorized")
+        } catch APIError.unauthorized {
+            // Expected
+        }
+
+        await fulfillment(of: [exp], timeout: 2.0)
+    }
 }
 
 private final class MockURLProtocol: URLProtocol, @unchecked Sendable {

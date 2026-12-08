@@ -116,6 +116,25 @@ final class HTTPClient {
             userInfo: ["isMultiLogin": isMultiLogin]
         )
     }
+
+    private static func isPasswordConfirmationRejection(
+        for request: URLRequest,
+        response: HTTPURLResponse,
+        data: Data
+    ) -> String? {
+        guard response.statusCode == 401,
+              request.httpMethod == "DELETE",
+              let path = response.url?.path,
+              path.hasSuffix("/api/v1/users/me"),
+              response.value(forHTTPHeaderField: "X-Logout-Reason") == nil else {
+            return nil
+        }
+        let message = extractErrorMessage(from: data, statusCode: 401)
+        guard message.localizedCaseInsensitiveContains("password confirmation") else {
+            return nil
+        }
+        return message
+    }
     
     // MARK: - Standard JSON Request
     func request<T: Decodable>(_ endpoint: APIEndpoint, method: String = "GET", body: Data? = nil, headers: [String: String]? = nil) async throws -> T {
@@ -146,6 +165,9 @@ final class HTTPClient {
         }
         
         if httpResponse.statusCode == 401 {
+            if let message = Self.isPasswordConfirmationRejection(for: request, response: httpResponse, data: data) {
+                throw APIError.serverError(statusCode: 401, message: message)
+            }
             handleUnauthorized(response: httpResponse)
             throw APIError.unauthorized
         }
