@@ -136,20 +136,13 @@ public class TtsController {
                 audioStream = elevenLabsService.synthesizeSpeech(sanitizedText, sanitizedVoiceId, request.getVoiceStyle());
                 effectiveVoiceType = "NATURAL";
             } else if (request.isSarvam()) {
-                String speaker = sanitizedVoiceId;
-                String langCode = request.getLanguageCode();
-                
-                if (sanitizedVoiceId.contains(":")) {
-                    String[] parts = sanitizedVoiceId.split(":");
-                    speaker = parts[0];
-                    langCode = parts[1];
-                }
+                var selection = SarvamService.parseSpeakerAndLanguage(sanitizedVoiceId, request.getLanguageCode());
 
                 audioStream = sarvamService.synthesizeSpeech(
-                        sanitizedText, 
-                        speaker, 
-                        langCode, 
-                        request.getPace(), 
+                        sanitizedText,
+                        selection.speaker(),
+                        selection.languageCode(),
+                        request.getPace(),
                         request.getSamplingRate()
                 );
                 effectiveVoiceType = "INDIAN";

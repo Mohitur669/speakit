@@ -57,6 +57,25 @@ public class SarvamService {
 
     private SarvamConfig config;
 
+    public record VoiceSelection(String speaker, String languageCode) {}
+
+    /**
+     * Parses composite Sarvam voice identifiers of the form "speaker:langCode"
+     * using a fallback language code when omitted.
+     */
+    public static VoiceSelection parseSpeakerAndLanguage(String voiceId, String fallbackLanguage) {
+        String speaker = voiceId;
+        String languageCode = fallbackLanguage;
+        if (voiceId != null && voiceId.contains(":")) {
+            String[] parts = voiceId.split(":", 2);
+            speaker = parts[0];
+            if (parts.length > 1 && !parts[1].isBlank()) {
+                languageCode = parts[1];
+            }
+        }
+        return new VoiceSelection(speaker, languageCode);
+    }
+
     @PostConstruct
     public void init() {
         try {

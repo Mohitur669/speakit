@@ -204,4 +204,38 @@ class LongFormSynthesisServiceTest {
         assertFalse(java.nio.file.Files.exists(capturedPath.get()), "Temp file must be deleted in finally even on upload failure");
         assertEquals("FAILED", job.getStatus());
     }
+
+    @Test
+    @DisplayName("Coerces non-appendable multi-chunk output formats to mp3 to avoid corrupted container headers")
+    void submitJob_multiChunkNonAppendableFormat_coercesToMp3() throws Exception {
+        when(pollyService.synthesizeSpeech(anyString(), anyString(), anyString(), anyMap()))
+                .thenAnswer(inv -> new ByteArrayInputStream(new byte[]{1, 2, 3}));
+        when(audioStorageService.storePdfAudioFile(anyLong(), any(), anyString()))
+                .thenReturn(new AudioStorageService.StoredAudio("https://cdn/doc.mp3", "pdf-audio/doc.mp3", 6L, "audio/mpeg"));
+
+        String chunkA = "A".repeat(750) + ".";
+        String chunkB = "B".repeat(750) + ".";
+        TtsRequest request = new TtsRequest();
+        request.setText(chunkA + " " + chunkB);
+        request.setVoiceId("Joanna");
+        request.setOutputFormat("ogg_vorbis");
+
+        LongFormJobStatusDto job = longFormSynthesisService.submitJob(1L, PlanType.PRO, request);
+
+        assertEquals("COMPLETED", job.getStatus());
+        verify(pollyService, atLeast(2)).synthesizeSpeech(anyString(), eq("Joanna"), eq("mp3"), anyMap());
+        verify(audioStorageService).storePdfAudioFile(eq(1L), any(), eq("mp3"));
+    }
+
+    @Test
+    @DisplayName("Shared SarvamService voice parser handles composite speaker:lang and fallback defaults")
+    void sarvamVoiceParser_handlesCompositeAndDefaultLanguage() {
+        var parsed = SarvamService.parseSpeakerAndLanguage("ananya:ta-IN", "hi-IN");
+        assertEquals("ananya", parsed.speaker());
+        assertEquals("ta-IN", parsed.languageCode());
+
+        var fallback = SarvamService.parseSpeakerAndLanguage("bulbul", "en-IN");
+        assertEquals("bulbul", fallback.speaker());
+        assertEquals("en-IN", fallback.languageCode());
+    }
 }

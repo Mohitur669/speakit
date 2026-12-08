@@ -128,4 +128,22 @@ class RateLimitAspectTest {
         org.junit.jupiter.api.Assertions.assertEquals(RateLimitAction.AUTH, annotation.action(),
                 "changePassword must enforce AUTH rate limiting rather than PUBLIC");
     }
+
+    @Test
+    void createAuthBucket_usesDedicatedAuthCapacityIndependentOfDefaultCapacity() throws Throwable {
+        RateLimitConfig highDefaultConfig = new RateLimitConfig();
+        ReflectionTestUtils.setField(highDefaultConfig, "defaultCapacity", 100L);
+        ReflectionTestUtils.setField(highDefaultConfig, "defaultRefillTokens", 100L);
+        ReflectionTestUtils.setField(highDefaultConfig, "defaultRefillDurationMinutes", 1L);
+        RateLimitAspect dedicatedAspect = new RateLimitAspect(highDefaultConfig.rateLimitBuckets(), highDefaultConfig);
+
+        for (int i = 0; i < 3; i++) {
+            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(iosRequest("198.51.100.88")));
+            assertDoesNotThrow(() -> dedicatedAspect.enforceRateLimit(authJoinPoint("bob")));
+        }
+
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(iosRequest("198.51.100.88")));
+        assertThrows(RateLimitExceededException.class, () -> dedicatedAspect.enforceRateLimit(authJoinPoint("bob")),
+                "AUTH rate limit must stay strict regardless of high default PUBLIC/API capacity");
+    }
 }
