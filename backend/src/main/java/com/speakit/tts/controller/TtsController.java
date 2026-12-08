@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.services.polly.model.Engine;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -109,6 +110,8 @@ public class TtsController {
 
         // plan access validation is already throwing RuntimeException, which is good.
 
+        int reservedChars = (request.getText() != null && userId != null) ? request.getText().trim().length() : 0;
+
         try {
             String sanitizedText = Sanitizer.sanitize(request.getText());
             if (sanitizedText == null || sanitizedText.isEmpty()) {
@@ -133,20 +136,13 @@ public class TtsController {
                 audioStream = elevenLabsService.synthesizeSpeech(sanitizedText, sanitizedVoiceId, request.getVoiceStyle());
                 effectiveVoiceType = "NATURAL";
             } else if (request.isSarvam()) {
-                String speaker = sanitizedVoiceId;
-                String langCode = request.getLanguageCode();
-                
-                if (sanitizedVoiceId.contains(":")) {
-                    String[] parts = sanitizedVoiceId.split(":");
-                    speaker = parts[0];
-                    langCode = parts[1];
-                }
+                var selection = SarvamService.parseSpeakerAndLanguage(sanitizedVoiceId, request.getLanguageCode());
 
                 audioStream = sarvamService.synthesizeSpeech(
-                        sanitizedText, 
-                        speaker, 
-                        langCode, 
-                        request.getPace(), 
+                        sanitizedText,
+                        selection.speaker(),
+                        selection.languageCode(),
+                        request.getPace(),
                         request.getSamplingRate()
                 );
                 effectiveVoiceType = "INDIAN";
@@ -156,6 +152,7 @@ public class TtsController {
                 try {
                     engine = pollyService.getBestEngineForVoice(sanitizedVoiceId, effectivePlan);
                 } catch (com.speakit.tts.exception.SpeechConversionException e) {
+                    ttsService.refundMonthlyQuota(userId, reservedChars);
                     return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage().getBytes());
                 }
                 log.info("Negotiated Engine: {} for User: {} (EffectivePlan: {})", engine, userId, effectivePlan);
@@ -192,11 +189,16 @@ public class TtsController {
             // noinspection TaintFlow
             return new ResponseEntity<>(audioBytes, headers, HttpStatus.OK);
 
+        } catch (BusinessException e) {
+            ttsService.refundMonthlyQuota(userId, reservedChars);
+            throw e;
         } catch (IllegalArgumentException e) {
+            ttsService.refundMonthlyQuota(userId, reservedChars);
             log.warn("Invalid TTS parameter for user {}: {}", userId, e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(("Bad request: " + e.getMessage()).getBytes());
         } catch (Exception e) {
+            ttsService.refundMonthlyQuota(userId, reservedChars);
             log.error("TTS failed for user {}: {}", userId, e.getMessage());
             // Security Fix: Do not return raw e.getMessage() to prevent information disclosure
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -218,15 +220,19 @@ public class TtsController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
         }
 
+        int reservedChars = (request.getText() != null && userId != null) ? request.getText().trim().length() : 0;
+
         try {
             String sanitizedText = Sanitizer.sanitize(request.getText());
             if (sanitizedText == null || sanitizedText.isEmpty()) {
+                ttsService.refundMonthlyQuota(userId, reservedChars);
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Text content is required.");
             }
 
             int maxChars = subscriptionService.getMaxCharacters(planType, status, expiry);
 
             if (sanitizedText.length() > maxChars) {
+                ttsService.refundMonthlyQuota(userId, reservedChars);
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                         .body("Character limit exceeded for your plan (" + maxChars + " characters).");
             }
@@ -235,6 +241,7 @@ public class TtsController {
             String sanitizedOutputFormat = Sanitizer.sanitize(request.getOutputFormat());
 
             if (request.isElevenLabs() || request.isSarvam()) {
+                ttsService.refundMonthlyQuota(userId, reservedChars);
                 return synthesize(request, httpRequest, principal);
             }
 
@@ -245,6 +252,7 @@ public class TtsController {
             try {
                 engine = pollyService.getBestEngineForVoice(sanitizedVoiceId, effectivePlan);
             } catch (com.speakit.tts.exception.SpeechConversionException e) {
+                ttsService.refundMonthlyQuota(userId, reservedChars);
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
             }
             log.info("Negotiated Stream Engine: {} for User: {} (EffectivePlan: {})", engine, userId, effectivePlan);
@@ -265,10 +273,12 @@ public class TtsController {
                     .contentType(getMediaType(sanitizedOutputFormat))
                     .body(new InputStreamResource(stream));
         } catch (IllegalArgumentException e) {
+            ttsService.refundMonthlyQuota(userId, reservedChars);
             log.warn("Invalid streaming TTS parameter for user {}: {}", userId, e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body("Bad request: " + e.getMessage());
         } catch (Exception e) {
+            ttsService.refundMonthlyQuota(userId, reservedChars);
             log.error("Streaming TTS failed for user {}: {}", userId, e.getMessage());
             // Security Fix: Prevent info disclosure
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -364,8 +374,10 @@ public class TtsController {
             return ResponseEntity.badRequest().body(Map.of("error", "Audio file must not be empty"));
         }
 
+        boolean quotaReserved = false;
         try {
             enforceMonthlyQuota(userId, planType, status, expiry, AUDIO_TOOL_CHAR_COST);
+            quotaReserved = true;
             byte[] cleanBytes = elevenLabsService.isolateAudio(file.getBytes(), file.getOriginalFilename());
             var stored = audioStorageService.storeAudio(userId, cleanBytes, "mp3");
             return ResponseEntity.ok(Map.of(
@@ -375,10 +387,20 @@ public class TtsController {
             ));
         } catch (IllegalStateException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
-        } catch (Exception e) {
+        } catch (IOException e) {
+            if (quotaReserved) {
+                ttsService.refundMonthlyQuota(userId, AUDIO_TOOL_CHAR_COST);
+            }
+            log.error("IO failure isolating audio for user {}", userId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Audio isolation failed. Please try again later."));
+        } catch (RuntimeException e) {
+            if (quotaReserved) {
+                ttsService.refundMonthlyQuota(userId, AUDIO_TOOL_CHAR_COST);
+            }
             log.error("Failed to isolate audio for user {}", userId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Audio isolation failed: " + e.getMessage()));
+                    .body(Map.of("error", "Audio isolation failed. Please try again later."));
         }
     }
 
@@ -404,8 +426,10 @@ public class TtsController {
             return ResponseEntity.badRequest().body(Map.of("error", "Audio file must not be empty"));
         }
 
+        boolean quotaReserved = false;
         try {
             enforceMonthlyQuota(userId, planType, status, expiry, AUDIO_TOOL_CHAR_COST);
+            quotaReserved = true;
             byte[] revoicedBytes = elevenLabsService.speechToSpeech(file.getBytes(), file.getOriginalFilename(), voiceId);
             var stored = audioStorageService.storeAudio(userId, revoicedBytes, "mp3");
             return ResponseEntity.ok(Map.of(
@@ -416,10 +440,20 @@ public class TtsController {
             ));
         } catch (IllegalStateException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
-        } catch (Exception e) {
+        } catch (IOException e) {
+            if (quotaReserved) {
+                ttsService.refundMonthlyQuota(userId, AUDIO_TOOL_CHAR_COST);
+            }
+            log.error("IO failure during speech-to-speech for user {}", userId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Speech-to-Speech conversion failed. Please try again later."));
+        } catch (RuntimeException e) {
+            if (quotaReserved) {
+                ttsService.refundMonthlyQuota(userId, AUDIO_TOOL_CHAR_COST);
+            }
             log.error("Failed to convert speech-to-speech for user {}", userId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Speech-to-Speech conversion failed: " + e.getMessage()));
+                    .body(Map.of("error", "Speech-to-Speech conversion failed. Please try again later."));
         }
     }
 
@@ -450,9 +484,11 @@ public class TtsController {
             duration = n.doubleValue();
         }
 
+        int billableChars = Math.max(AUDIO_TOOL_CHAR_COST, prompt.trim().length());
+        boolean quotaReserved = false;
         try {
-            int billableChars = Math.max(AUDIO_TOOL_CHAR_COST, prompt.trim().length());
             enforceMonthlyQuota(userId, planType, status, expiry, billableChars);
+            quotaReserved = true;
             byte[] sfxBytes = elevenLabsService.generateSoundEffect(prompt, duration);
             var stored = audioStorageService.storeAudio(userId, sfxBytes, "mp3");
             return ResponseEntity.ok(Map.of(
@@ -463,10 +499,13 @@ public class TtsController {
             ));
         } catch (IllegalStateException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
-        } catch (Exception e) {
+        } catch (IOException | RuntimeException e) {
+            if (quotaReserved) {
+                ttsService.refundMonthlyQuota(userId, billableChars);
+            }
             log.error("Failed to generate sound effects for user {}", userId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Sound Effects generation failed: " + e.getMessage()));
+                    .body(Map.of("error", "Sound Effects generation failed. Please try again later."));
         }
     }
 
@@ -503,10 +542,10 @@ public class TtsController {
             return ResponseEntity.ok(analysis);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.error("Failed to analyze PDF document for user {}", userId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Failed to process document: " + e.getMessage()));
+                    .body(Map.of("error", "Failed to process document. Please try again later."));
         }
     }
 
@@ -543,6 +582,7 @@ public class TtsController {
                     .body(Map.of("error", "Document synthesis service is temporarily unavailable."));
         }
 
+        int reservedChars = 0;
         try {
             TtsRequest request = new TtsRequest();
             request.setSourceFileName(file.getOriginalFilename());
@@ -557,18 +597,22 @@ public class TtsController {
             PlanType effectivePlan = validateLongFormEntitlement(userId, planType, status, expiry, request);
             com.speakit.tts.dto.DocumentAnalysisDto analysis = pdfProcessingService.analyzeAndStage(file, userId, effectivePlan);
             enforceMonthlyQuota(userId, planType, status, expiry, analysis.getCharacterCount());
+            reservedChars = analysis.getCharacterCount();
             request.setDocumentToken(analysis.getDocumentToken());
 
             com.speakit.tts.dto.LongFormJobStatusDto job = longFormSynthesisService.submitJob(userId, effectivePlan, request);
             return ResponseEntity.ok(job);
         } catch (IllegalStateException | com.speakit.tts.exception.SpeechConversionException e) {
+            ttsService.refundMonthlyQuota(userId, reservedChars);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
         } catch (IllegalArgumentException e) {
+            ttsService.refundMonthlyQuota(userId, reservedChars);
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
+            ttsService.refundMonthlyQuota(userId, reservedChars);
             log.error("Failed to submit document synthesis job for user {}", userId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Failed to submit document job: " + e.getMessage()));
+                    .body(Map.of("error", "Failed to submit document job. Please try again later."));
         }
     }
 
@@ -597,17 +641,40 @@ public class TtsController {
                     .body(Map.of("error", "Long-form synthesis service is temporarily unavailable."));
         }
 
+        int reservedChars = 0;
         try {
             PlanType effectivePlan = validateLongFormEntitlement(userId, planType, status, expiry, request);
-            int requestedChars = (request.getText() != null) ? request.getText().trim().length() : 0;
+            int requestedChars = resolveLongFormRequestedChars(userId, request);
             enforceMonthlyQuota(userId, planType, status, expiry, requestedChars);
+            reservedChars = requestedChars;
             com.speakit.tts.dto.LongFormJobStatusDto job = longFormSynthesisService.submitJob(userId, effectivePlan, request);
             return ResponseEntity.ok(job);
         } catch (IllegalStateException | com.speakit.tts.exception.SpeechConversionException e) {
+            ttsService.refundMonthlyQuota(userId, reservedChars);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
         } catch (IllegalArgumentException e) {
+            ttsService.refundMonthlyQuota(userId, reservedChars);
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (RuntimeException e) {
+            ttsService.refundMonthlyQuota(userId, reservedChars);
+            log.error("Failed to submit long-form job for user {}", userId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Failed to submit long-form job. Please try again later."));
         }
+    }
+
+    private int resolveLongFormRequestedChars(Long userId, TtsRequest request) {
+        if (request.getDocumentToken() != null && !request.getDocumentToken().isBlank()) {
+            if (pdfProcessingService == null) {
+                throw new IllegalArgumentException("Document processing service is temporarily unavailable.");
+            }
+            var staged = pdfProcessingService.claimStagedDocument(request.getDocumentToken(), userId);
+            if (staged == null) {
+                throw new IllegalArgumentException("Invalid or expired document token. Please re-upload your document.");
+            }
+            return staged.text() != null ? staged.text().length() : 0;
+        }
+        return (request.getText() != null) ? request.getText().trim().length() : 0;
     }
 
     /**

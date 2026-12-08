@@ -36,6 +36,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.security.Principal;
 import java.util.Map;
@@ -155,6 +157,7 @@ class AccountDeletionTest {
     @DisplayName("Cascading account deletion hard-purges DB records (including soft-deleted) and concurrently deletes all R2 objects per DPDP Act")
     void testCascadingAccountDeletion_Successful() {
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
+        when(passwordEncoder.matches("ValidPassword123!", "$2a$10$hashedPassword")).thenReturn(true);
         when(userAvatarHistoryRepository.findAllStorageObjectsIncludingDeletedByUserId(101L))
                 .thenReturn(java.util.List.of(storageObj("avatars/101_old.png", "https://r2.speakit.local/avatars/101_old.png")));
         when(ttsHistoryRepository.findAllStorageObjectsIncludingDeletedByUserId(101L))
@@ -167,7 +170,8 @@ class AccountDeletionTest {
                         storageObj("transcribe-audio/u_101/rec1.wav", "https://r2.speakit.local/transcribe-audio/u_101/rec1.wav")
                 ));
 
-        Map<String, String> response = accountMaintenanceService.deleteAccount("testuser", null);
+        Map<String, String> response = accountMaintenanceService.deleteAccount(
+                "testuser", DeleteAccountRequest.builder().password("ValidPassword123!").build());
 
         assertNotNull(response);
         assertEquals("DELETED", response.get("status"));
@@ -205,6 +209,7 @@ class AccountDeletionTest {
     @DisplayName("Cascading account deletion continues parallel R2 cleanup when one object delete fails")
     void testCascadingAccountDeletion_ToleratesSingleR2Failure() {
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
+        when(passwordEncoder.matches("ValidPassword123!", "$2a$10$hashedPassword")).thenReturn(true);
         when(ttsHistoryRepository.findAllStorageObjectsIncludingDeletedByUserId(101L))
                 .thenReturn(java.util.List.of(
                         storageObj("translate-audio/u_101/broken.mp3", null),
@@ -213,7 +218,8 @@ class AccountDeletionTest {
         doThrow(new RuntimeException("Simulated R2 timeout"))
                 .when(audioStorageService).deleteAudio("translate-audio/u_101/broken.mp3", null);
 
-        Map<String, String> response = accountMaintenanceService.deleteAccount("testuser", null);
+        Map<String, String> response = accountMaintenanceService.deleteAccount(
+                "testuser", DeleteAccountRequest.builder().password("ValidPassword123!").build());
 
         assertEquals("DELETED", response.get("status"));
         verify(audioStorageService, times(1)).deleteAudio("translate-audio/u_101/healthy.mp3", null);
@@ -224,6 +230,7 @@ class AccountDeletionTest {
     @DisplayName("Cascading account deletion succeeds with valid re-auth password")
     void testCascadingAccountDeletion_WithValidPassword() {
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
+        when(passwordEncoder.matches("ValidPassword123!", "$2a$10$hashedPassword")).thenReturn(true);
         when(passwordEncoder.matches("ValidPassword123!", "$2a$10$hashedPassword")).thenReturn(true);
 
         DeleteAccountRequest request = DeleteAccountRequest.builder()
@@ -286,12 +293,78 @@ class AccountDeletionTest {
     @DisplayName("UserController DELETE /api/v1/users/me executes and returns 200 OK")
     void testUserController_DeleteAccount() {
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
+        when(passwordEncoder.matches("ValidPassword123!", "$2a$10$hashedPassword")).thenReturn(true);
 
         Principal principal = () -> "testuser";
-        ResponseEntity<Map<String, String>> response = userController.deleteAccount(null, principal);
+        ResponseEntity<Map<String, String>> response = userController.deleteAccount(
+                DeleteAccountRequest.builder().password("ValidPassword123!").build(), principal);
 
         assertNotNull(response);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals("DELETED", response.getBody().get("status"));
+    }
+
+    @Test
+    @DisplayName("Account deletion with null or blank password throws BadCredentialsException before any purge")
+    void deleteAccount_nullOrBlankPassword_throwsBadCredentialsException() {
+        when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
+
+        Principal principal = () -> "testuser";
+        assertThrows(BadCredentialsException.class, () -> userController.deleteAccount(null, principal));
+        assertThrows(BadCredentialsException.class, () -> accountMaintenanceService.deleteAccount(
+                "testuser", DeleteAccountRequest.builder().password("   ").build()));
+
+        verify(userRepository, never()).hardDeleteById(anyLong());
+        verifyNoInteractions(paymentRepository, audioStorageService, avatarStorageService, emailService, discordService);
+    }
+
+    @Test
+    @DisplayName("Account deletion defers R2, email, Discord, and cache cleanup until after commit and skips them on rollback")
+    void deleteAccount_whenTransactionRollsBack_skipsExternalSideEffects() {
+        when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
+        when(passwordEncoder.matches("ValidPassword123!", "$2a$10$hashedPassword")).thenReturn(true);
+        when(ttsHistoryRepository.findAllStorageObjectsIncludingDeletedByUserId(101L))
+                .thenReturn(java.util.List.of(storageObj("translate-audio/u_101/clip.mp3", null)));
+        doThrow(new RuntimeException("Simulated DB constraint failure"))
+                .when(userRepository).hardDeleteById(101L);
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            assertThrows(RuntimeException.class, () -> accountMaintenanceService.deleteAccount(
+                    "testuser", DeleteAccountRequest.builder().password("ValidPassword123!").build()));
+
+            verifyNoInteractions(audioStorageService, avatarStorageService, emailService, discordService, userSessionCacheService);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    @DisplayName("Account deletion executes external R2, email, Discord, and cache cleanup only after commit")
+    void deleteAccount_whenSynchronizationActive_executesExternalCleanupAfterCommit() {
+        when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
+        when(passwordEncoder.matches("ValidPassword123!", "$2a$10$hashedPassword")).thenReturn(true);
+        when(ttsHistoryRepository.findAllStorageObjectsIncludingDeletedByUserId(101L))
+                .thenReturn(java.util.List.of(storageObj("translate-audio/u_101/clip.mp3", null)));
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            accountMaintenanceService.deleteAccount(
+                    "testuser", DeleteAccountRequest.builder().password("ValidPassword123!").build());
+
+            verifyNoInteractions(audioStorageService, avatarStorageService, emailService, discordService, userSessionCacheService);
+
+            for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
+                sync.afterCommit();
+            }
+
+            verify(audioStorageService, times(1)).deleteAudio("translate-audio/u_101/clip.mp3", null);
+            verify(avatarStorageService, times(1)).deleteAvatar(null, "https://r2.speakit.local/avatars/101.png");
+            verify(emailService, times(1)).sendAccountDeletionEmail("testuser@speakit.com", "testuser");
+            verify(discordService, times(1)).sendAccountDeletionAlert(eq("testuser"), eq(101L), eq("testuser@speakit.com"), any());
+            verify(userSessionCacheService, times(1)).evictSession("testuser");
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 }

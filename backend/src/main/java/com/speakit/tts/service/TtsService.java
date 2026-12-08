@@ -132,6 +132,16 @@ public class TtsService {
         }
     }
 
+    /**
+     * Refunds previously reserved TTS characters when synthesis fails before delivering output.
+     */
+    public void refundMonthlyQuota(Long userId, int reservedChars) {
+        if (userId == null || reservedChars <= 0) {
+            return;
+        }
+        userRepository.refundTtsCharsUsed(userId, reservedChars, LocalDate.now().withDayOfMonth(1));
+    }
+
     public long countRecentHistory(Long userId, LocalDateTime since) {
         return ttsHistoryRepository.countRecentByUserId(userId, since);
     }

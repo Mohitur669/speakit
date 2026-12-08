@@ -24,6 +24,8 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -113,35 +115,21 @@ public class AccountMaintenanceService {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
 
-        if (request != null && request.getPassword() != null && !request.getPassword().isBlank()) {
-            if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-                log.warn("Account deletion failed: invalid password confirmation for user: {}", username);
-                throw new BadCredentialsException("Invalid password confirmation");
-            }
+        if (request == null || request.getPassword() == null || request.getPassword().isBlank()) {
+            log.warn("Account deletion failed: missing password confirmation for user: {}", username);
+            throw new BadCredentialsException("Password confirmation is required");
+        }
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            log.warn("Account deletion failed: invalid password confirmation for user: {}", username);
+            throw new BadCredentialsException("Invalid password confirmation");
         }
 
         Long userId = user.getId();
         String email = user.getEmail();
-        String reason = (request != null && request.getReason() != null) ? request.getReason() : "In-App Self Service";
+        String reason = (request.getReason() != null) ? request.getReason() : "In-App Self Service";
 
         log.info("ACCOUNT_DELETION_AUDIT: Initiating cascading purge for userId={}, username={}, email={}, reason='{}' in compliance with DPDP Act 2023 and Apple Guideline 5.1.1(v)",
                 userId, username, email, reason);
-
-        if (discordService != null) {
-            try {
-                discordService.sendAccountDeletionAlert(username, userId, email, reason);
-            } catch (Exception e) {
-                log.warn("Failed to dispatch Discord account deletion alert: {}", e.getMessage());
-            }
-        }
-
-        if (emailService != null && email != null) {
-            try {
-                emailService.sendAccountDeletionEmail(email, username);
-            } catch (Exception e) {
-                log.warn("Failed to dispatch account deletion email: {}", e.getMessage());
-            }
-        }
 
         List<Runnable> storageDeleteTasks = collectAccountStorageDeleteTasks(userId, user.getAvatarUrl());
 
@@ -166,7 +154,10 @@ public class AccountMaintenanceService {
 
         userRepository.hardDeleteById(userId);
 
-        executeAccountExternalCleanupConcurrently(username, storageDeleteTasks);
+        runAfterCommit(() -> {
+            dispatchDeletionNotifications(username, userId, email, reason);
+            executeAccountExternalCleanupConcurrently(username, storageDeleteTasks);
+        });
 
         log.info("ACCOUNT_DELETION_AUDIT: Successfully completed cascading purge for userId={}, username={}", userId, username);
 
@@ -225,6 +216,37 @@ public class AccountMaintenanceService {
         return (items != null) ? items : List.of();
     }
 
+    private void runAfterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
+    }
+
+    private void dispatchDeletionNotifications(String username, Long userId, String email, String reason) {
+        if (discordService != null) {
+            try {
+                discordService.sendAccountDeletionAlert(username, userId, email, reason);
+            } catch (Exception e) {
+                log.warn("Failed to dispatch Discord account deletion alert: {}", e.getMessage());
+            }
+        }
+
+        if (emailService != null && email != null) {
+            try {
+                emailService.sendAccountDeletionEmail(email, username);
+            } catch (Exception e) {
+                log.warn("Failed to dispatch account deletion email: {}", e.getMessage());
+            }
+        }
+    }
+
     private void executeAccountExternalCleanupConcurrently(String username, List<Runnable> storageDeleteTasks) {
         List<Runnable> allTasks = new ArrayList<>(storageDeleteTasks.size() + 1);
         allTasks.addAll(storageDeleteTasks);
@@ -268,7 +290,7 @@ public class AccountMaintenanceService {
     @Scheduled(cron = "0 0 3 * * *")
     @Transactional
     public void purgeStaleUnverifiedAccounts() {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         LocalDateTime purgeCutoff = now.minusDays(30);
         OffsetDateTime softDeletedAt = OffsetDateTime.now(ZoneOffset.UTC);
         try {

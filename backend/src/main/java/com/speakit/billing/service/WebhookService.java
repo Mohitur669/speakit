@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
@@ -74,19 +75,34 @@ public class WebhookService {
         JSONObject json = new JSONObject(payload);
         String eventId = resolveEventId(json, payload, headerEventId);
 
-        // 3. Idempotency Check
-        WebhookEvent event = webhookEventRepository.findByEventId(eventId)
-                .orElse(WebhookEvent.builder()
+        // 3. Idempotency Check (handle concurrent duplicate event inserts safely)
+        WebhookEvent event = webhookEventRepository.findByEventId(eventId).orElse(null);
+        if (event != null) {
+            if (event.getStatus() == WebhookEventStatus.PROCESSED) {
+                log.info("Duplicate Webhook event {} received, skipping", eventId);
+                return;
+            }
+        } else {
+            try {
+                event = WebhookEvent.builder()
                         .eventId(eventId)
                         .payload(payload)
                         .status(WebhookEventStatus.RECEIVED)
-                        .build());
-
-        if (event.getId() != null && event.getStatus() == WebhookEventStatus.PROCESSED) {
-            log.info("Duplicate Webhook event {} received, skipping", eventId);
-            return;
+                        .build();
+                webhookEventRepository.saveAndFlush(event);
+            } catch (DataIntegrityViolationException ex) {
+                WebhookEvent existing = webhookEventRepository.findByEventId(eventId).orElse(null);
+                if (existing != null && existing.getStatus() == WebhookEventStatus.PROCESSED) {
+                    log.info("Concurrent duplicate Webhook event {} already processed, skipping", eventId);
+                    return;
+                }
+                if (existing == null) {
+                    log.info("Concurrent duplicate Webhook event {} insertion raced; skipping", eventId);
+                    return;
+                }
+                event = existing;
+            }
         }
-        webhookEventRepository.save(event);
 
         // 4. Process Event (Transactionally; let exceptions propagate so controller returns non-200)
         String eventType = json.getString("event");
@@ -179,6 +195,10 @@ public class WebhookService {
         String orderId = paymentEntity.getString("order_id");
         
         paymentRepository.findByRazorpayOrderId(orderId).ifPresent(payment -> {
+            if (payment.getStatus() == PaymentStatus.SUCCESS) {
+                log.warn("Webhook: Ignoring payment.failed for already succeeded order {}", orderId);
+                return;
+            }
             payment.setStatus(PaymentStatus.FAILED);
             paymentRepository.save(payment);
             
@@ -206,8 +226,7 @@ public class WebhookService {
         String subscriptionId = subEntity.getString("id");
         String paymentId = paymentEntity.getString("id");
         String orderId = paymentEntity.getString("order_id");
-        double amountInPaise = paymentEntity.getDouble("amount");
-        BigDecimal amount = BigDecimal.valueOf(amountInPaise / 100.0);
+        BigDecimal amount = BigDecimal.valueOf(paymentEntity.getLong("amount")).movePointLeft(2);
         String currency = paymentEntity.getString("currency");
         
         subscriptionRepository.findByRazorpaySubscriptionId(subscriptionId).ifPresent(sub -> {
@@ -217,6 +236,8 @@ public class WebhookService {
                                 .orElseGet(() -> Payment.builder()
                                         .user(sub.getUser())
                                         .subscription(sub)
+                                        .planType(sub.getPlanType())
+                                        .paymentProvider("RAZORPAY")
                                         .razorpayOrderId(orderId)
                                         .amount(amount)
                                         .currency(currency)
@@ -225,6 +246,12 @@ public class WebhookService {
                     });
             
             if (payment.getStatus() != PaymentStatus.SUCCESS) {
+                if (payment.getPlanType() == null) {
+                    payment.setPlanType(sub.getPlanType());
+                }
+                if (payment.getPaymentProvider() == null || payment.getPaymentProvider().isBlank()) {
+                    payment.setPaymentProvider("RAZORPAY");
+                }
                 payment.setRazorpayOrderId(orderId);
                 payment.setRazorpayPaymentId(paymentId);
                 payment.setStatus(PaymentStatus.SUCCESS);
@@ -232,7 +259,11 @@ public class WebhookService {
                 
                 User user = sub.getUser();
                 PlanType plan = sub.getPlanType();
-                subscriptionManagementService.changePlan(user, plan, subscriptionId);
+                if (plan != null && plan == user.getPlanType()) {
+                    subscriptionManagementService.renewSubscription(user, sub, subscriptionId);
+                } else {
+                    subscriptionManagementService.changePlan(user, plan, subscriptionId);
+                }
                 log.info("Webhook subscription.charged: Activated/Renewed plan ({}) for user {}", plan, user.getUsername());
             }
         });

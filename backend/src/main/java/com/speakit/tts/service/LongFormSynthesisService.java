@@ -108,10 +108,10 @@ public class LongFormSynthesisService {
 
         String sanitizedText = Sanitizer.sanitize(fullText);
         String voiceId = request.getVoiceId() != null ? request.getVoiceId() : "Joanna";
-        String format = request.getOutputFormat() != null ? request.getOutputFormat() : "mp3";
-        String title = request.getTitle() != null ? request.getTitle() : sourceFileName;
-
         List<String> chunks = chunkText(sanitizedText, 800);
+        String requestedFormat = request.getOutputFormat() != null ? request.getOutputFormat() : "mp3";
+        String format = resolveAppendableFormat(requestedFormat, chunks.size());
+        String title = request.getTitle() != null ? request.getTitle() : sourceFileName;
         String jobId = UUID.randomUUID().toString();
 
         String snippet = sanitizedText.length() > 80 ? sanitizedText.substring(0, 80) + "..." : sanitizedText;
@@ -247,16 +247,11 @@ public class LongFormSynthesisService {
                 (voiceId != null && (voiceId.toLowerCase().contains("bulbul") || voiceId.toLowerCase().contains("sarvam")));
 
         if (isSarvam && sarvamService != null) {
-            String speaker = voiceId;
-            String lang = request != null && request.getLanguageCode() != null ? request.getLanguageCode() : "hi-IN";
-            if (voiceId != null && voiceId.contains(":")) {
-                String[] parts = voiceId.split(":");
-                speaker = parts[0];
-                lang = parts[1];
-            }
+            String fallbackLang = request != null && request.getLanguageCode() != null ? request.getLanguageCode() : "hi-IN";
+            var selection = SarvamService.parseSpeakerAndLanguage(voiceId, fallbackLang);
             Double pace = request != null ? request.getPace() : 1.0;
             Integer rate = request != null ? request.getSamplingRate() : null;
-            return sarvamService.synthesizeSpeech(chunk, speaker, lang, pace, rate);
+            return sarvamService.synthesizeSpeech(chunk, selection.speaker(), selection.languageCode(), pace, rate);
         }
 
         Engine engine = pollyService.getBestEngineForVoice(voiceId, planType);
@@ -268,6 +263,14 @@ public class LongFormSynthesisService {
             additionalParams.put("planType", planType);
         }
         return pollyService.synthesizeSpeech(chunk, voiceId, format, additionalParams);
+    }
+
+    private String resolveAppendableFormat(String requestedFormat, int chunkCount) {
+        if (chunkCount > 1 && !"mp3".equalsIgnoreCase(requestedFormat)) {
+            log.info("Coercing multi-chunk long-form output format '{}' to 'mp3' for container-safe concatenation", requestedFormat);
+            return "mp3";
+        }
+        return requestedFormat;
     }
 
     private String determineVoiceType(String voiceId, TtsRequest request) {

@@ -63,31 +63,32 @@ public class HistoryController {
         }
 
         String filterType = (type != null) ? type.trim().toUpperCase() : "ALL";
+        var pageable = com.speakit.shared.util.PaginationUtils.boundedPageRequest(page, size);
 
         if ("TTS".equals(filterType) || "TRANSLATE".equals(filterType)) {
             Page<TtsHistoryDto> historyPage = ttsHistoryRepository
-                    .findRecentHistoryByUserId(userId, PageRequest.of(page, size))
+                    .findRecentHistoryByUserId(userId, pageable)
                     .map(this::mapTtsToDto);
             return ResponseEntity.ok(new PagedModel<>(historyPage));
         }
 
         if ("LIVE".equals(filterType) || "LIVE_CHAT".equals(filterType)) {
             Page<TtsHistoryDto> livePage = speechToTextRequestRepository
-                    .findLiveHistoryByUserId(userId, PageRequest.of(page, size))
+                    .findLiveHistoryByUserId(userId, pageable)
                     .map(this::mapSttToDto);
             return ResponseEntity.ok(new PagedModel<>(livePage));
         }
 
         if ("STT".equals(filterType) || "TRANSCRIBE".equals(filterType)) {
             Page<TtsHistoryDto> sttPage = speechToTextRequestRepository
-                    .findSttOnlyHistoryByUserId(userId, PageRequest.of(page, size))
+                    .findSttOnlyHistoryByUserId(userId, pageable)
                     .map(this::mapSttToDto);
             return ResponseEntity.ok(new PagedModel<>(sttPage));
         }
 
         // "ALL": Paginate combined TTS and STT records via SQL UNION ALL before hydrating DTOs
         Page<TtsHistoryRepository.UnifiedHistoryEntryProjection> keysPage = ttsHistoryRepository
-                .findUnifiedHistoryByUserId(userId, PageRequest.of(page, size));
+                .findUnifiedHistoryByUserId(userId, pageable);
 
         List<Long> ttsIds = keysPage.getContent().stream()
                 .filter(entry -> "TTS".equals(entry.getSourceType()))

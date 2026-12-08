@@ -11,6 +11,7 @@ import {
   getVoiceTypeClass,
   getVoiceLabelFromType,
   getVoiceClassFromType,
+  loadPagedHistory,
 } from '../../../shared';
 
 @Component({
@@ -489,19 +490,16 @@ export class ChatHistoryComponent implements OnInit {
   }
 
   loadHistory(): void {
-    this.loading.set(true);
-    this.ttsService.getHistory(this.currentPage(), this.pageSize, this.filterType()).subscribe({
-      next: (res) => {
-        this.history.set(res.content || []);
-        this.totalPages.set(res.page.totalPages);
-        this.totalElements.set(res.page.totalElements);
-        this.loading.set(false);
+    loadPagedHistory(
+      this.ttsService.getHistory(this.currentPage(), this.pageSize, this.filterType()),
+      {
+        items: this.history,
+        totalPages: this.totalPages,
+        totalElements: this.totalElements,
+        loading: this.loading,
       },
-      error: () => {
-        this.toast.show('Failed to load history', 'error');
-        this.loading.set(false);
-      },
-    });
+      () => this.toast.show('Failed to load history', 'error')
+    );
   }
 
   changePage(page: number): void {

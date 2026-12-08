@@ -148,6 +148,36 @@ public interface UserRepository extends JpaRepository<User, Long> {
                            @Param("limit") long limit,
                            @Param("currentMonth") java.time.LocalDate currentMonth);
 
+    @Modifying
+    @Transactional
+    @Query("""
+        UPDATE User u SET
+            u.monthlyTtsCharsUsed = CASE
+                WHEN u.usageMonth IS NULL OR u.usageMonth < :currentMonth THEN 0L
+                WHEN u.monthlyTtsCharsUsed <= :chars THEN 0L
+                ELSE (u.monthlyTtsCharsUsed - :chars)
+            END
+        WHERE u.id = :userId
+        """)
+    int refundTtsCharsUsed(@Param("userId") Long userId,
+                           @Param("chars") long chars,
+                           @Param("currentMonth") java.time.LocalDate currentMonth);
+
+    @Modifying
+    @Transactional
+    @Query("""
+        UPDATE User u SET
+            u.monthlySttCharsUsed = CASE
+                WHEN u.usageMonth IS NULL OR u.usageMonth < :currentMonth THEN 0L
+                WHEN u.monthlySttCharsUsed <= :chars THEN 0L
+                ELSE (u.monthlySttCharsUsed - :chars)
+            END
+        WHERE u.id = :userId
+        """)
+    int refundSttCharsUsed(@Param("userId") Long userId,
+                           @Param("chars") long chars,
+                           @Param("currentMonth") java.time.LocalDate currentMonth);
+
     /** Reads the current ledger values as a lightweight projection — avoids
      * loading the full User entity for usage checks.
      */

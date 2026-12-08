@@ -96,21 +96,22 @@ public class AvatarStorageService {
 
         if (r2Enabled && s3Client != null) {
             try {
-                PutObjectRequest putRequest = PutObjectRequest.builder()
-                        .bucket(bucketName.trim())
-                        .key(key)
-                        .contentType(contentType != null ? contentType : "image/jpeg")
-                        .cacheControl("public, max-age=31536000, immutable")
-                        .build();
-
-                s3Client.putObject(putRequest, RequestBody.fromBytes(file.getBytes()));
+                String resolvedMime = contentType != null ? contentType : "image/jpeg";
+                R2ClientFactory.putObject(
+                        s3Client,
+                        bucketName,
+                        key,
+                        resolvedMime,
+                        "public, max-age=31536000, immutable",
+                        RequestBody.fromBytes(file.getBytes())
+                );
                 log.info("Successfully uploaded avatar to Cloudflare R2: {}", key);
 
                 return new StoredAvatar(
                         buildPublicUrl(key),
                         key,
                         file.getSize(),
-                        contentType != null ? contentType : "image/jpeg"
+                        resolvedMime
                 );
             } catch (Exception e) {
                 log.error("Failed to upload avatar to Cloudflare R2. Falling back to local storage.", e);
@@ -139,23 +140,11 @@ public class AvatarStorageService {
     }
 
     public void deleteAvatar(String storageKey, String avatarUrl) {
-        String key = storageKey;
-        if ((key == null || key.isBlank()) && avatarUrl != null && !avatarUrl.isBlank()) {
-            if (avatarUrl.contains("avatars/")) {
-                int index = avatarUrl.indexOf("avatars/");
-                key = avatarUrl.substring(index);
-                if (key.contains("?")) {
-                    key = key.substring(0, key.indexOf("?"));
-                }
-            }
-        }
+        String key = R2ClientFactory.extractStorageKey(storageKey, avatarUrl, "avatars/");
 
         try {
             if (r2Enabled && s3Client != null && key != null && !key.isBlank()) {
-                s3Client.deleteObject(DeleteObjectRequest.builder()
-                        .bucket(bucketName.trim())
-                        .key(key)
-                        .build());
+                R2ClientFactory.deleteObject(s3Client, bucketName, key);
                 log.info("Deleted avatar from Cloudflare R2: {}", key);
             } else if (avatarUrl != null && avatarUrl.contains("/uploads/avatars/")) {
                 String rawFileName = avatarUrl.substring(avatarUrl.lastIndexOf('/') + 1);

@@ -1,4 +1,6 @@
 package com.speakit.contact.service;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.speakit.notification.service.DiscordService;
 import com.speakit.notification.service.TelegramService;
 
@@ -13,8 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.Base64;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @Slf4j
@@ -32,9 +34,12 @@ public class ContactService {
         this.discordService = discordService;
     }
     
-    // Memory-efficient deduplication cache (Hashed Content -> Timestamp)
-    private final ConcurrentHashMap<String, Long> messageFingerprints = new ConcurrentHashMap<>();
+    // Bounded, auto-expiring deduplication cache (Hashed Content -> Timestamp)
     private static final long DEDUPLICATION_WINDOW_MS = 60000; // 1 minute
+    private final Cache<String, Long> messageFingerprints = Caffeine.newBuilder()
+            .expireAfterWrite(Duration.ofMillis(DEDUPLICATION_WINDOW_MS))
+            .maximumSize(5_000)
+            .build();
 
     @Transactional
     public void handleSubmission(ContactRequest request, String ipAddress, String requestId) {
@@ -54,14 +59,13 @@ public class ContactService {
         // 3. Message Fingerprinting (Anti-Spam - Atomic)
         String fingerprint = generateFingerprint(cleanEmail, cleanMessage);
         long now = System.currentTimeMillis();
-        Long previousTime = messageFingerprints.putIfAbsent(fingerprint, now);
-        
+        Long previousTime = messageFingerprints.asMap().putIfAbsent(fingerprint, now);
+
         if (previousTime != null && (now - previousTime < DEDUPLICATION_WINDOW_MS)) {
             log.warn("Duplicate message detected from {}. Blocking to prevent spam.", cleanEmail);
             return;
         }
-        
-        // Update timestamp if it was a valid new message (Optional refresh)
+
         messageFingerprints.put(fingerprint, now);
 
         // 4. Map to Entity & Persist
@@ -95,9 +99,6 @@ public class ContactService {
         );
 
         log.info("Contact submission processed. RequestId: {}", requestId);
-        
-        // Cleanup cache occasionally (Simplified)
-        if (messageFingerprints.size() > 1000) messageFingerprints.clear();
     }
 
     private String getTopicLabel(String topic) {

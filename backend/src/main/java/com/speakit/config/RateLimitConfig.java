@@ -38,6 +38,15 @@ public class RateLimitConfig {
     @Value("${rate-limit.live-param.capacity:100}")
     private long liveParamCapacity;
 
+    @Value("${rate-limit.auth.capacity:3}")
+    private long authCapacity = 3;
+
+    @Value("${rate-limit.auth.refill-tokens:3}")
+    private long authRefillTokens = 3;
+
+    @Value("${rate-limit.auth.refill-duration-minutes:1}")
+    private long authRefillDurationMinutes = 1;
+
     @Value("${rate-limit.ping.capacity:60}")
     private long pingCapacity;
 
@@ -71,8 +80,8 @@ public class RateLimitConfig {
     public Bucket createAuthBucket() {
         return Bucket.builder()
                 .addLimit(Bandwidth.builder()
-                        .capacity(Math.max(3, defaultCapacity / 2))
-                        .refillIntervally(Math.max(2, defaultRefillTokens / 2), Duration.ofMinutes(defaultRefillDurationMinutes))
+                        .capacity(Math.max(1, authCapacity))
+                        .refillIntervally(Math.max(1, authRefillTokens), Duration.ofMinutes(Math.max(1, authRefillDurationMinutes)))
                         .build())
                 .build();
     }

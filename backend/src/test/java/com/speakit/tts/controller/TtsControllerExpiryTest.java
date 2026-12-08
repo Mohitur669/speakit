@@ -168,4 +168,94 @@ class TtsControllerExpiryTest {
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
         verifyNoInteractions(longFormSynthesisService);
     }
+
+    @Test
+    void submitLongFormJob_withDocumentToken_enforcesStagedDocumentQuotaBeforeQueuing() {
+        TtsHistoryRepository mockHistRepo = mock(TtsHistoryRepository.class);
+        UserRepository realFlowRepo = mock(UserRepository.class);
+        SubscriptionService realSubSvc = new SubscriptionService(systemParameterService, mockHistRepo);
+        TtsService realTtsSvc = new TtsService(realSubSvc, mockHistRepo, realFlowRepo);
+
+        TtsController realQuotaController = new TtsController(
+                pollyService,
+                elevenLabsService,
+                sarvamService,
+                realTtsSvc,
+                realSubSvc,
+                realFlowRepo,
+                audioStorageService,
+                longFormSynthesisService,
+                pdfProcessingService
+        );
+
+        HttpServletRequest freeReq = mock(HttpServletRequest.class);
+        when(freeReq.getAttribute("userId")).thenReturn(55L);
+        when(freeReq.getAttribute("planType")).thenReturn(PlanType.FREE);
+        when(freeReq.getAttribute("subscriptionStatus")).thenReturn(SubscriptionStatus.ACTIVE);
+        when(freeReq.getAttribute("planExpiry")).thenReturn(null);
+
+        String stagedText = "A".repeat(500);
+        when(pdfProcessingService.claimStagedDocument("doc-tok-99", 55L))
+                .thenReturn(new PdfProcessingService.StagedDocument(
+                        "doc-tok-99", 55L, "big.pdf", stagedText, 100, 1, 40, System.currentTimeMillis()));
+
+        com.speakit.user.repository.UsageLedgerProjection ledger = mock(com.speakit.user.repository.UsageLedgerProjection.class);
+        when(ledger.getUsageMonth()).thenReturn(java.time.LocalDate.now().withDayOfMonth(1));
+        when(ledger.getTtsChars()).thenReturn(2900L);
+        when(ledger.getSttChars()).thenReturn(0L);
+        when(realFlowRepo.findUsageLedgerById(55L)).thenReturn(java.util.Optional.of(ledger));
+        when(realFlowRepo.tryConsumeTtsChars(eq(55L), eq(500L), eq(3000L), any(java.time.LocalDate.class))).thenReturn(0);
+
+        TtsRequest req = new TtsRequest();
+        req.setDocumentToken("doc-tok-99");
+        req.setVoiceId("Joanna");
+        req.setOutputFormat("mp3");
+
+        ResponseEntity<?> response = realQuotaController.submitLongFormJob(req, freeReq, null);
+
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode(),
+                "documentToken job exceeding FREE remaining quota (100 left, 500 needed) must be rejected before queuing");
+        verify(realFlowRepo).tryConsumeTtsChars(eq(55L), eq(500L), eq(3000L), any(java.time.LocalDate.class));
+        verifyNoInteractions(longFormSynthesisService);
+    }
+
+    @Test
+    void submitLongFormJob_whenQueueSubmissionFails_refundsReservedQuota() {
+        when(httpRequest.getAttribute("userId")).thenReturn(10L);
+        when(httpRequest.getAttribute("planType")).thenReturn(PlanType.PRO);
+        when(httpRequest.getAttribute("subscriptionStatus")).thenReturn(SubscriptionStatus.ACTIVE);
+        when(httpRequest.getAttribute("planExpiry")).thenReturn(LocalDateTime.now().plusDays(10));
+        when(pollyService.getBestEngineForVoice("Joanna", PlanType.PRO))
+                .thenReturn(software.amazon.awssdk.services.polly.model.Engine.NEURAL);
+        when(longFormSynthesisService.submitJob(any(), any(), any()))
+                .thenThrow(new IllegalStateException("Queue overloaded"));
+
+        TtsRequest req = new TtsRequest();
+        req.setText("1234567890");
+        req.setVoiceId("Joanna");
+        req.setOutputFormat("mp3");
+
+        controller.submitLongFormJob(req, httpRequest, null);
+
+        verify(ttsService).refundMonthlyQuota(10L, 10);
+    }
+
+    @Test
+    void isolateAudio_whenProviderThrowsSensitiveMessage_returnsSanitized500Error() throws Exception {
+        when(httpRequest.getAttribute("userId")).thenReturn(10L);
+        when(httpRequest.getAttribute("planType")).thenReturn(PlanType.PRO);
+        when(httpRequest.getAttribute("subscriptionStatus")).thenReturn(SubscriptionStatus.ACTIVE);
+        when(httpRequest.getAttribute("planExpiry")).thenReturn(LocalDateTime.now().plusDays(10));
+        when(elevenLabsService.isolateAudio(any(), any()))
+                .thenThrow(new RuntimeException("Upstream failed: xi-api-key=sk_live_secret_xyz"));
+
+        org.springframework.mock.web.MockMultipartFile file = new org.springframework.mock.web.MockMultipartFile(
+                "file", "voice.wav", "audio/wav", new byte[]{1, 2, 3});
+        ResponseEntity<?> response = controller.isolateAudio(file, httpRequest, null);
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        String bodyStr = String.valueOf(response.getBody());
+        assertFalse(bodyStr.contains("sk_live_secret_xyz"), "500 error body must not leak internal exception details");
+        verify(ttsService).refundMonthlyQuota(eq(10L), anyInt());
+    }
 }

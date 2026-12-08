@@ -106,9 +106,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             UserSessionProjection userProj = userSessionCacheService.getUserSession(username).orElse(null);
             Long tokenSessionVersion = jwtService.extractSessionVersion(jwt);
 
-            if (tokenSessionVersion != null) {
-                Long cachedVersion = (userProj != null) ? userProj.getSessionVersion() : null;
-                if (userProj == null || cachedVersion == null || tokenSessionVersion.longValue() != cachedVersion.longValue()) {
+            if (userProj == null) {
+                userProj = userRepository.findSessionAndPlanByUsername(username).orElse(null);
+            }
+
+            if (userProj != null && userProj.getSessionVersion() != null) {
+                if (tokenSessionVersion == null) {
+                    log.warn("Rejected JWT missing sessionVersion claim for user {}", username);
+                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid token");
+                    return;
+                }
+                Long cachedVersion = userProj.getSessionVersion();
+                if (tokenSessionVersion.longValue() != cachedVersion.longValue()) {
                     // Cache may be stale. Evict and fetch fresh projection directly from database
                     userSessionCacheService.evictSession(username);
                     UserSessionProjection freshProj = userRepository.findSessionAndPlanByUsername(username).orElse(null);

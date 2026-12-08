@@ -62,6 +62,11 @@ class GlobalExceptionHandlerTest {
         public String throwUnverified() {
             throw new BusinessException("EMAIL_NOT_VERIFIED:user@example.com");
         }
+
+        @GetMapping("/test/bad-credentials")
+        public String throwBadCredentials() {
+            throw new org.springframework.security.authentication.BadCredentialsException("Invalid username or password");
+        }
     }
 
     @BeforeEach
@@ -143,5 +148,13 @@ class GlobalExceptionHandlerTest {
         mockMvc.perform(get("/test/unverified"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("EMAIL_NOT_VERIFIED"));
+    }
+
+    @Test
+    void badCredentialsException_returns401Unauthorized() throws Exception {
+        mockMvc.perform(get("/test/bad-credentials"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value("Invalid username or password"));
     }
 }

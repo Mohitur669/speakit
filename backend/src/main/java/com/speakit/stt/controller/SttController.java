@@ -90,30 +90,27 @@ public class SttController {
                     userId, planType, status, expiry);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        enforceMonthlyQuota(context, MIN_STT_RESERVATION_CHARS);
-
         PlanType effectivePlan = subscriptionService.getEffectivePlan(planType, status, expiry);
 
-        // 5. File Validation (MIME, Extension, Malware)
+        // 5. File Validation & Upload Size Validation BEFORE consuming monthly quota
         fileValidator.validate(file);
 
-        // 6. Upload Size Validation (Dynamic per Plan)
         long limitBytes = subscriptionService.getSttUploadLimitBytes(planType, status, expiry);
         if (file.getSize() > limitBytes) {
-            String limitMb = systemParameterService.getParameter("STT_MAX_FILE_SIZE_MB_" + effectivePlan.name(), "0");
+            String planKey = effectivePlan != null ? effectivePlan.name() : "FREE";
+            String limitMb = systemParameterService.getParameter("STT_MAX_FILE_SIZE_MB_" + planKey, "0");
             throw new BusinessException("File size exceeds your plan limit of " + limitMb + "MB.");
         }
 
-        // 7. Engine Entitlement Check
-        // Only PRO_PLUS and above can choose ElevenLabs
-        String authorizedProvider = preferredProvider;
-        if ("ELEVEN_LABS".equalsIgnoreCase(preferredProvider) && effectivePlan == PlanType.PRO) {
-            log.warn("User {} (PRO) attempted to use ElevenLabs STT. Forcing Sarvam.", userId);
-            authorizedProvider = "SARVAM";
-        }
+        enforceMonthlyQuota(context, MIN_STT_RESERVATION_CHARS);
 
-        // 8. Orchestrate Transcription
-        SpeechToTextResult result = sttService.transcribe(file, language, userId, authorizedProvider, mode);
+        // 6. Engine Entitlement Check (fail-closed: only PRO_PLUS and ENTERPRISE may use ElevenLabs STT)
+        boolean allowElevenLabs = isElevenLabsSttEntitled(effectivePlan);
+        String authorizedProvider = resolveAuthorizedSttProvider(preferredProvider, effectivePlan, userId);
+
+        // 7. Orchestrate Transcription (refund pre-reserved quota if transcription fails)
+        SpeechToTextResult result = runWithSttQuotaRefund(userId, MIN_STT_RESERVATION_CHARS,
+                () -> sttService.transcribe(file, language, userId, authorizedProvider, mode, allowElevenLabs));
         settleExcessSttChars(userId, result != null ? result.getTranscript() : null, MIN_STT_RESERVATION_CHARS);
 
         return ResponseEntity.ok(result);
@@ -157,34 +154,45 @@ public class SttController {
         SubscriptionStatus status = context.status();
         LocalDateTime expiry = context.expiry();
 
-        // 4. Plan Authorization & Monthly Quota Enforcement (Zero-Trust)
+        // 4. Plan Authorization (Zero-Trust)
         if (!subscriptionService.hasLiveRecording(planType, status, expiry)) {
             log.warn("Access denied for live recording: userId={}, planType={}, status={}, expiry={}",
                     userId, planType, status, expiry);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        enforceMonthlyQuota(context, MIN_STT_RESERVATION_CHARS);
 
-        // 5. File Validation (MIME, Extension, Malware)
+        // 5. File Validation & 10MB Limit Validation BEFORE consuming monthly quota
         fileValidator.validate(file);
 
-        // 6. Size Validation (Strict 10MB limit for live recording streams)
         if (file.getSize() > 10 * 1024 * 1024) {
             throw new BusinessException("Live recording size exceeds limit of 10MB.");
         }
 
-        // 7. Engine Entitlement Check
-        String authorizedProvider = preferredProvider;
-        if ("ELEVEN_LABS".equalsIgnoreCase(preferredProvider) && planType == PlanType.PRO) {
-            log.warn("User {} (PRO) attempted to use ElevenLabs STT. Forcing Sarvam.", userId);
-            authorizedProvider = "SARVAM";
-        }
+        enforceMonthlyQuota(context, MIN_STT_RESERVATION_CHARS);
 
-        // 8. Orchestrate Transcription
-        SpeechToTextResult result = sttService.transcribe(file, language, userId, authorizedProvider, mode);
+        // 6. Engine Entitlement Check (use effectivePlan so expired/inactive overrides never retain ElevenLabs access)
+        PlanType effectivePlan = subscriptionService.getEffectivePlan(planType, status, expiry);
+        boolean allowElevenLabs = isElevenLabsSttEntitled(effectivePlan);
+        String authorizedProvider = resolveAuthorizedSttProvider(preferredProvider, effectivePlan, userId);
+
+        // 7. Orchestrate Transcription (refund pre-reserved quota if transcription fails)
+        SpeechToTextResult result = runWithSttQuotaRefund(userId, MIN_STT_RESERVATION_CHARS,
+                () -> sttService.transcribe(file, language, userId, authorizedProvider, mode, allowElevenLabs));
         settleExcessSttChars(userId, result != null ? result.getTranscript() : null, MIN_STT_RESERVATION_CHARS);
 
         return ResponseEntity.ok(result);
+    }
+
+    private boolean isElevenLabsSttEntitled(PlanType effectivePlan) {
+        return effectivePlan == PlanType.PRO_PLUS || effectivePlan == PlanType.ENTERPRISE;
+    }
+
+    private String resolveAuthorizedSttProvider(String preferredProvider, PlanType effectivePlan, Long userId) {
+        if ("ELEVEN_LABS".equalsIgnoreCase(preferredProvider) && !isElevenLabsSttEntitled(effectivePlan)) {
+            log.warn("User {} ({}) attempted to use ElevenLabs STT. Forcing Sarvam.", userId, effectivePlan);
+            return "SARVAM";
+        }
+        return preferredProvider;
     }
 
     /**
@@ -217,8 +225,9 @@ public class SttController {
         int requestedChars = request.getText() != null ? request.getText().trim().length() : 0;
         enforceMonthlyQuota(context, requestedChars);
 
-        // 3. Translate
-        TranslationResponse result = translationService.translate(request);
+        // 3. Translate (refund pre-reserved quota on provider failure)
+        TranslationResponse result = runWithSttQuotaRefund(context.userId(), requestedChars,
+                () -> translationService.translate(request));
 
         // 4. Settle any output characters beyond the pre-consumed request length
         settleExcessSttChars(context.userId(), result != null ? result.getTranslatedText() : null, requestedChars);
@@ -255,8 +264,9 @@ public class SttController {
         int requestedChars = request.getText() != null ? request.getText().trim().length() : 0;
         enforceMonthlyQuota(context, requestedChars);
 
-        // 3. Transliterate
-        TransliterationResponse result = translationService.transliterate(request);
+        // 3. Transliterate (refund pre-reserved quota on provider failure)
+        TransliterationResponse result = runWithSttQuotaRefund(context.userId(), requestedChars,
+                () -> translationService.transliterate(request));
         settleExcessSttChars(context.userId(), result != null ? result.getTransliteratedText() : null, requestedChars);
         return ResponseEntity.ok(result);
     }
@@ -527,6 +537,17 @@ public class SttController {
                         "Monthly character limit of " + monthlyLimit
                                 + " characters exceeded (" + usedChars + " used, " + remaining + " remaining). Please upgrade your plan.");
             }
+        }
+    }
+
+    private <T> T runWithSttQuotaRefund(Long userId, int reservedChars, java.util.function.Supplier<T> action) {
+        try {
+            return action.get();
+        } catch (RuntimeException ex) {
+            if (userId != null && reservedChars > 0) {
+                userRepository.refundSttCharsUsed(userId, reservedChars, java.time.LocalDate.now().withDayOfMonth(1));
+            }
+            throw ex;
         }
     }
 

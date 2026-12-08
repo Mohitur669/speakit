@@ -64,6 +64,14 @@ public class SttService {
     }
 
     public SpeechToTextResult transcribe(MultipartFile multipartFile, String language, Long userId, String preferredProvider, String mode) {
+        return transcribeInternal(multipartFile, language, userId, preferredProvider, mode, null);
+    }
+
+    public SpeechToTextResult transcribe(MultipartFile multipartFile, String language, Long userId, String preferredProvider, String mode, boolean allowElevenLabs) {
+        return transcribeInternal(multipartFile, language, userId, preferredProvider, mode, allowElevenLabs);
+    }
+
+    private SpeechToTextResult transcribeInternal(MultipartFile multipartFile, String language, Long userId, String preferredProvider, String mode, Boolean explicitElevenLabsAllowance) {
         Path tempFilePath = null;
         LocalDateTime startTime = LocalDateTime.now();
         
@@ -89,10 +97,10 @@ public class SttService {
             }
             messageFingerprints.put(fingerprint, now);
 
-            // 3. Determine Attempt Order
-            // Default to Sarvam (Indian dialects), fallback to ElevenLabs
-            String firstChoice = (preferredProvider != null && preferredProvider.equalsIgnoreCase("ELEVEN_LABS")) 
-                    ? "ELEVEN_LABS" 
+            // 3. Determine Attempt Order (fail-closed for ElevenLabs unless explicitly entitled)
+            boolean allowElevenLabs = isElevenLabsAllowed(userId, explicitElevenLabsAllowance);
+            String firstChoice = (preferredProvider != null && preferredProvider.equalsIgnoreCase("ELEVEN_LABS") && allowElevenLabs)
+                    ? "ELEVEN_LABS"
                     : "SARVAM";
 
             SpeechToTextResult result = null;
@@ -101,6 +109,10 @@ public class SttService {
                 result = attemptTranscription(firstChoice, audioFile, language, mode);
             } catch (Exception e) {
                 String fallback = firstChoice.equals("SARVAM") ? "ELEVEN_LABS" : "SARVAM";
+                if ("ELEVEN_LABS".equals(fallback) && !allowElevenLabs) {
+                    log.warn("{} failed and user {} is not entitled to ElevenLabs STT fallback", firstChoice, userId);
+                    throw e;
+                }
                 log.warn("{} failed, attempting fallback to {}: {}", firstChoice, fallback, e.getMessage());
                 result = attemptTranscription(fallback, audioFile, language, mode);
             }
@@ -115,7 +127,7 @@ public class SttService {
                     if (orig != null && orig.contains(".")) {
                         ext = orig.substring(orig.lastIndexOf('.') + 1);
                     }
-                    var stored = audioStorageService.storeTranscribeAudio(userId, multipartFile.getBytes(), ext);
+                    var stored = audioStorageService.storeTranscribeAudioFile(userId, tempFilePath, ext);
                     if (stored != null) {
                         audioUrl = stored.url();
                         storageKey = stored.storageKey();
@@ -153,6 +165,21 @@ public class SttService {
                 }
             }
         }
+    }
+
+    private boolean isElevenLabsAllowed(Long userId, Boolean explicitAllowance) {
+        if (explicitAllowance != null) {
+            return explicitAllowance;
+        }
+        if (userId == null) {
+            return false;
+        }
+        return userRepository.findById(userId)
+                .map(user -> (user.getPlanType() == com.speakit.billing.entity.PlanType.PRO_PLUS
+                        || user.getPlanType() == com.speakit.billing.entity.PlanType.ENTERPRISE)
+                        && user.getSubscriptionStatus() == com.speakit.billing.entity.SubscriptionStatus.ACTIVE
+                        && (user.getPlanExpiry() == null || user.getPlanExpiry().isAfter(LocalDateTime.now())))
+                .orElse(false);
     }
 
     private SpeechToTextResult attemptTranscription(String providerName, File file, String language, String mode) {

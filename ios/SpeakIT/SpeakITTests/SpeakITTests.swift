@@ -135,6 +135,36 @@ final class SpeakITTests: XCTestCase {
         )
         XCTAssertEqual(validCustom, "https://api.custom.example.com")
     }
+
+    func testSarvamPcmFrameCapacityGuardsZeroAndInvalidSampleRatesWithoutForceUnwrap() {
+        XCTAssertNil(SarvamLiveSTTService.computePcmFrameCapacity(frameLength: 2048, inputSampleRate: 0))
+        XCTAssertNil(SarvamLiveSTTService.computePcmFrameCapacity(frameLength: 2048, inputSampleRate: -48000))
+        XCTAssertNil(SarvamLiveSTTService.computePcmFrameCapacity(frameLength: 0, inputSampleRate: 48000))
+        XCTAssertEqual(SarvamLiveSTTService.computePcmFrameCapacity(frameLength: 2048, inputSampleRate: 48000), 683)
+    }
+
+    func testWebSocketURLBuildersUseShortLivedTicketAndNeverEmbedToken() {
+        let sttURL = SarvamLiveSTTService.buildWebSocketURL(
+            baseURL: "https://api.speakit.example.com",
+            ticket: "ws_tkt_abc123",
+            languageCode: "hi-IN",
+            mode: "translate"
+        )
+        XCTAssertNotNil(sttURL)
+        XCTAssertEqual(sttURL?.scheme, "wss")
+        XCTAssertTrue(sttURL?.query?.contains("ticket=ws_tkt_abc123") == true)
+        XCTAssertFalse(sttURL?.absoluteString.contains("token=") == true)
+
+        let ttsURL = ElevenLabsLiveStreamTTSService.buildWebSocketURL(
+            baseURL: "https://api.speakit.example.com",
+            ticket: "ws_tkt_xyz789",
+            voiceId: "voice 1"
+        )
+        XCTAssertNotNil(ttsURL)
+        XCTAssertEqual(ttsURL?.scheme, "wss")
+        XCTAssertTrue(ttsURL?.query?.contains("ticket=ws_tkt_xyz789") == true)
+        XCTAssertFalse(ttsURL?.absoluteString.contains("token=") == true)
+    }
 }
 
 private final class MockURLProtocol: URLProtocol, @unchecked Sendable {

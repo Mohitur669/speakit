@@ -141,4 +141,16 @@ class HistoryControllerPaginationTest {
             userRepository.hardDeleteById(userId);
         }
     }
+
+    @Test
+    void getHistory_clampsNegativePageAndExcessivePageSize() {
+        HttpServletRequest req = mock(HttpServletRequest.class);
+        when(req.getAttribute("userId")).thenReturn(99999999L);
+
+        ResponseEntity<PagedModel<TtsHistoryDto>> response = historyController.getHistory(req, -3, 10000, "TTS");
+
+        assertNotNull(response.getBody());
+        assertEquals(0, response.getBody().getMetadata().number(), "Negative page must clamp to 0");
+        assertTrue(response.getBody().getMetadata().size() <= 100, "Excessive page size must clamp to <= 100");
+    }
 }

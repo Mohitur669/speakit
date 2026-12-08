@@ -5,7 +5,7 @@ import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { NavbarComponent } from '../../../shared/components/navbar/navbar.component';
 import { ToastService } from '../../../core/services/toast.service';
-import { OtpInputComponent, runResendCooldown } from '../../../shared';
+import { OtpInputComponent, runResendCooldown, extractQueryEmail, subscribeOtpAction } from '../../../shared';
 
 @Component({
   selector: 'app-verify-email',
@@ -111,7 +111,7 @@ export class VerifyEmailComponent implements OnInit {
   private route = inject(ActivatedRoute);
 
   ngOnInit(): void {
-    const emailParam = this.route.snapshot.queryParams['email'] || '';
+    const emailParam = extractQueryEmail(this.route);
     this.email = emailParam;
     if (emailParam) {
       this.isEmailPrePopulated = true;
@@ -119,35 +119,29 @@ export class VerifyEmailComponent implements OnInit {
   }
 
   onSubmit(): void {
-    this.loading.set(true);
-    this.error.set('');
-    this.authService.verifyEmail(this.email, this.otp).subscribe({
-      next: () => {
-        this.loading.set(false);
+    subscribeOtpAction(
+      this.authService.verifyEmail(this.email, this.otp),
+      this.loading,
+      this.error,
+      'Invalid or expired verification code.',
+      () => {
         this.toastService.success('Email verified successfully! Welcome.');
         this.router.navigate(['/tts']);
-      },
-      error: (err) => {
-        this.error.set(err.error?.message || 'Invalid or expired verification code.');
-        this.loading.set(false);
       }
-    });
+    );
   }
 
   onResend(): void {
-    this.resending.set(true);
-    this.error.set('');
-    this.authService.resendOtp(this.email).subscribe({
-      next: () => {
-        this.resending.set(false);
+    subscribeOtpAction(
+      this.authService.resendOtp(this.email),
+      this.resending,
+      this.error,
+      'Failed to resend code. Please try again.',
+      () => {
         this.toastService.success('Verification code resent.');
         this.startCooldown();
-      },
-      error: (err) => {
-        this.error.set(err.error?.message || 'Failed to resend code. Please try again.');
-        this.resending.set(false);
       }
-    });
+    );
   }
 
   private startCooldown(): void {

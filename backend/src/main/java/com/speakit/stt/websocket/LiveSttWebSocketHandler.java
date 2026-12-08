@@ -20,6 +20,7 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
@@ -75,8 +76,13 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
         String language = "auto";
         String mode = "transcribe";
         long totalAudioBytes = 0;
+        int unbilledFinalChars = 0;
         final StringBuilder finalTranscripts = new StringBuilder();
         final Queue<byte[]> pendingAudioQueue = new ConcurrentLinkedQueue<>();
+    }
+
+    LiveSessionContext getSessionContext(String sessionId) {
+        return sessions.get(sessionId);
     }
 
     @Override
@@ -179,7 +185,11 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
                 if (ctx.effectivePlan == null || ctx.effectivePlan.getRank() < PlanType.PRO_PLUS.getRank()) {
                     log.warn("User {} attempted Live Translation on {} plan; requires PRO_PLUS+",
                             ctx.user.getUsername(), ctx.effectivePlan);
-                    session.sendMessage(new TextMessage("{\"type\": \"error\", \"code\": \"PLAN_UPGRADE_REQUIRED\", \"message\": \"Live Translation requires Pro Plus or Enterprise plan.\"}"));
+                    String errorJson = objectMapper.writeValueAsString(Map.of(
+                            "type", "error",
+                            "code", "PLAN_UPGRADE_REQUIRED",
+                            "message", "Live Translation requires Pro Plus or Enterprise plan."));
+                    session.sendMessage(new TextMessage(errorJson));
                     return;
                 }
             }
@@ -193,7 +203,10 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
             }
         } catch (Exception e) {
             log.error("Failed to parse/forward client text message for session {}: {}", session.getId(), e.getMessage());
-            session.sendMessage(new TextMessage("{\"type\": \"error\", \"message\": \"" + e.getMessage() + "\"}"));
+            String errorJson = objectMapper.writeValueAsString(Map.of(
+                    "type", "error",
+                    "message", "Invalid or malformed message payload."));
+            session.sendMessage(new TextMessage(errorJson));
         }
     }
 
@@ -203,13 +216,8 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
         if (ctx == null) return;
 
         ByteBuffer byteBuffer = message.getPayload();
-        byte[] bytes;
-        if (byteBuffer.hasArray()) {
-            bytes = byteBuffer.array();
-        } else {
-            bytes = new byte[byteBuffer.remaining()];
-            byteBuffer.get(bytes);
-        }
+        byte[] bytes = new byte[byteBuffer.remaining()];
+        byteBuffer.slice().get(bytes);
 
         ctx.totalAudioBytes += bytes.length;
 
@@ -256,22 +264,25 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
             log.info("Live STT client disconnected: user={}, audioBytes={}, status={}",
                     ctx.user.getUsername(), ctx.totalAudioBytes, status);
 
-            if (ctx.upstreamSession != null && ctx.upstreamSession.isOpen()) {
-                try {
-                    ctx.upstreamSession.close();
-                } catch (IOException ignored) {}
-            }
+            closeUpstream(ctx);
 
-            // Atomically increment the STT usage ledger immediately after each turn
-            int turnChars = ctx.finalTranscripts.length();
-            if (turnChars > 0 && ctx.user != null) {
-                userRepository.incrementSttCharsUsed(ctx.user.getId(), turnChars, java.time.LocalDate.now().withDayOfMonth(1));
-                log.info("Incremented STT usage ledger immediately after turn: user={}, chars={}", ctx.user.getUsername(), turnChars);
+            // Only flush unbilled chars when userId was absent during streaming; normal chunks are reserved mid-stream
+            if (ctx.unbilledFinalChars > 0 && ctx.user != null && ctx.user.getId() != null) {
+                userRepository.incrementSttCharsUsed(ctx.user.getId(), ctx.unbilledFinalChars, LocalDate.now().withDayOfMonth(1));
+                log.info("Incremented unbilled STT usage ledger on close: user={}, chars={}", ctx.user.getUsername(), ctx.unbilledFinalChars);
             }
 
             // Note: Full session history persistence is handled by POST /api/stt/live/session
             // once the user finishes their session, keeping a single cohesive history entry.
             log.debug("Live STT session closed for user {}: totalBytes={}", ctx.user.getUsername(), ctx.totalAudioBytes);
+        }
+    }
+
+    private void closeUpstream(LiveSessionContext ctx) {
+        if (ctx != null && ctx.upstreamSession != null && ctx.upstreamSession.isOpen()) {
+            try {
+                ctx.upstreamSession.close();
+            } catch (IOException ignored) {}
         }
     }
 
@@ -330,57 +341,7 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
                     if (!ctx.clientSession.isOpen()) return;
 
                     if (message instanceof TextMessage textMessage) {
-                        String payload = textMessage.getPayload();
-                        log.debug("Received from Sarvam upstream: {}", payload);
-
-                        try {
-                            JsonNode node = objectMapper.readTree(payload);
-                            String eventType = node.path("type").asText(node.path("event").asText(""));
-
-                            String extractedText = "";
-                            if (node.hasNonNull("text")) {
-                                extractedText = node.get("text").asText();
-                            } else if (node.hasNonNull("transcript")) {
-                                extractedText = node.get("transcript").asText();
-                            } else if (node.has("data")) {
-                                JsonNode data = node.get("data");
-                                if (data.hasNonNull("transcript")) {
-                                    extractedText = data.get("transcript").asText();
-                                } else if (data.hasNonNull("text")) {
-                                    extractedText = data.get("text").asText();
-                                }
-                            }
-
-                            boolean isPartial = eventType.contains("partial") || "transcript.partial".equalsIgnoreCase(eventType);
-                            boolean isFinal = eventType.contains("final") || "transcript.final".equalsIgnoreCase(eventType);
-
-                            if (isFinal && !extractedText.isBlank()) {
-                                if (ctx.finalTranscripts.length() > 0) ctx.finalTranscripts.append(" ");
-                                ctx.finalTranscripts.append(extractedText.trim());
-                            }
-
-                            // Construct clean normalized JSON event for the client
-                            Map<String, Object> responseMap = new HashMap<>();
-                            if (isFinal) {
-                                responseMap.put("type", "transcript.final");
-                                responseMap.put("is_final", true);
-                            } else if (isPartial) {
-                                responseMap.put("type", "transcript.partial");
-                                responseMap.put("is_final", false);
-                            } else {
-                                responseMap.put("type", eventType.isEmpty() ? "transcript.update" : eventType);
-                            }
-                            responseMap.put("text", extractedText);
-                            if (node.has("language_code")) {
-                                responseMap.put("language_code", node.get("language_code").asText());
-                            }
-
-                            String normalizedJson = objectMapper.writeValueAsString(responseMap);
-                            ctx.clientSession.sendMessage(new TextMessage(normalizedJson));
-                        } catch (Exception e) {
-                            log.warn("Error processing upstream message, forwarding raw: {}", e.getMessage());
-                            ctx.clientSession.sendMessage(message);
-                        }
+                        processUpstreamTextMessage(ctx, textMessage);
                     } else {
                         ctx.clientSession.sendMessage(message);
                     }
@@ -416,6 +377,81 @@ public class LiveSttWebSocketHandler extends AbstractWebSocketHandler {
             try {
                 ctx.clientSession.sendMessage(new TextMessage("{\"type\": \"error\", \"message\": \"Could not connect to Sarvam live service\"}"));
             } catch (IOException ignored) {}
+        }
+    }
+
+    void processUpstreamTextMessage(LiveSessionContext ctx, TextMessage textMessage) throws Exception {
+        String payload = textMessage.getPayload();
+        log.debug("Received from Sarvam upstream: {}", payload);
+
+        try {
+            JsonNode node = objectMapper.readTree(payload);
+            String eventType = node.path("type").asText(node.path("event").asText(""));
+
+            String extractedText = "";
+            if (node.hasNonNull("text")) {
+                extractedText = node.get("text").asText();
+            } else if (node.hasNonNull("transcript")) {
+                extractedText = node.get("transcript").asText();
+            } else if (node.has("data")) {
+                JsonNode data = node.get("data");
+                if (data.hasNonNull("transcript")) {
+                    extractedText = data.get("transcript").asText();
+                } else if (data.hasNonNull("text")) {
+                    extractedText = data.get("text").asText();
+                }
+            }
+
+            boolean isPartial = eventType.contains("partial") || "transcript.partial".equalsIgnoreCase(eventType);
+            boolean isFinal = eventType.contains("final") || "transcript.final".equalsIgnoreCase(eventType);
+
+            if (isFinal && !extractedText.isBlank()) {
+                String trimmed = extractedText.trim();
+                if (ctx.user != null && ctx.user.getId() != null) {
+                    int limit = subscriptionService != null
+                            ? subscriptionService.getMonthlyCharacterLimit(ctx.effectivePlan)
+                            : 0;
+                    int updated = userRepository.tryConsumeSttChars(
+                            ctx.user.getId(),
+                            trimmed.length(),
+                            limit,
+                            LocalDate.now().withDayOfMonth(1));
+                    if (updated == 0) {
+                        log.warn("Live STT monthly character quota exhausted mid-stream for user {}", ctx.user.getUsername());
+                        sessions.remove(ctx.clientSession.getId());
+                        closeUpstream(ctx);
+                        if (ctx.clientSession.isOpen()) {
+                            ctx.clientSession.close(CloseStatus.POLICY_VIOLATION.withReason("Monthly character quota exceeded"));
+                        }
+                        return;
+                    }
+                } else {
+                    ctx.unbilledFinalChars += trimmed.length();
+                }
+                if (ctx.finalTranscripts.length() > 0) ctx.finalTranscripts.append(" ");
+                ctx.finalTranscripts.append(trimmed);
+            }
+
+            Map<String, Object> responseMap = new HashMap<>();
+            if (isFinal) {
+                responseMap.put("type", "transcript.final");
+                responseMap.put("is_final", true);
+            } else if (isPartial) {
+                responseMap.put("type", "transcript.partial");
+                responseMap.put("is_final", false);
+            } else {
+                responseMap.put("type", eventType.isEmpty() ? "transcript.update" : eventType);
+            }
+            responseMap.put("text", extractedText);
+            if (node.has("language_code")) {
+                responseMap.put("language_code", node.get("language_code").asText());
+            }
+
+            String normalizedJson = objectMapper.writeValueAsString(responseMap);
+            ctx.clientSession.sendMessage(new TextMessage(normalizedJson));
+        } catch (Exception e) {
+            log.warn("Error processing upstream message, forwarding raw: {}", e.getMessage());
+            ctx.clientSession.sendMessage(textMessage);
         }
     }
 

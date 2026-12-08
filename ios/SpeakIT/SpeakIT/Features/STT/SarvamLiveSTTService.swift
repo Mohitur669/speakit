@@ -133,20 +133,38 @@ final class SarvamLiveSTTService {
     // MARK: - Internal Microphone & WebSocket Engine
     @MainActor
     private func connectAndRecord() {
-        // 1. Establish WebSocket Connection to SpeakIT backend proxy
-        let wsBase = APIEndpoint.baseURL
-            .replacingOccurrences(of: "https://", with: "wss://")
-            .replacingOccurrences(of: "http://", with: "ws://")
-        
-        let token = KeychainHelper.shared.getToken() ?? ""
-        let encodedLang = languageCode.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? languageCode
-        let encodedMode = mode.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? mode
-        guard let url = URL(string: "\(wsBase)/ws/live-stt?token=\(token)&language_code=\(encodedLang)&mode=\(encodedMode)") else {
-            self.isConnecting = false
-            self.errorMessage = "Invalid WebSocket connection URL."
-            return
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let ticket: String
+            do {
+                ticket = try await HTTPClient.shared.fetchWSTicket()
+            } catch {
+                self.isConnecting = false
+                self.errorMessage = "Unable to authenticate live speech session."
+                return
+            }
+
+            guard let url = Self.buildWebSocketURL(
+                baseURL: APIEndpoint.baseURL,
+                path: "/ws/live-stt",
+                queryItems: [
+                    URLQueryItem(name: "ticket", value: ticket),
+                    URLQueryItem(name: "language_code", value: self.languageCode),
+                    URLQueryItem(name: "mode", value: self.mode)
+                ]
+            ) else {
+                self.isConnecting = false
+                self.errorMessage = "Invalid WebSocket connection URL."
+                return
+            }
+
+            self.openWebSocketAndStartCapture(url: url)
         }
-        
+    }
+
+    @MainActor
+    private func openWebSocketAndStartCapture(url: URL) {
+        guard self.isConnecting else { return }
         let task = urlSession?.webSocketTask(with: url)
         self.webSocketTask = task
         task?.resume()
@@ -213,8 +231,8 @@ final class SarvamLiveSTTService {
             
             // Calculate Audio RMS Power Level for Waveform
             var level: Float = 0.0
-            if let channelData = buffer.floatChannelData?[0] {
-                let frameLength = Int(buffer.frameLength)
+            let frameLength = Int(buffer.frameLength)
+            if frameLength > 0, let channelData = buffer.floatChannelData?[0] {
                 var sum: Float = 0.0
                 for i in 0..<frameLength {
                     sum += channelData[i] * channelData[i]
@@ -227,11 +245,14 @@ final class SarvamLiveSTTService {
                 self.audioLevel = level
             }
             
-            // Convert to 16kHz mono 16-bit PCM
-            let pcmBuffer = AVAudioPCMBuffer(
-                pcmFormat: targetFormat,
-                frameCapacity: AVAudioFrameCount(Double(buffer.frameLength) * (16000.0 / inputFormat.sampleRate))
-            )!
+            // Convert to 16kHz mono 16-bit PCM without division by zero or force-unwrap
+            guard let frameCapacity = Self.computePcmFrameCapacity(
+                frameLength: buffer.frameLength,
+                inputSampleRate: inputFormat.sampleRate
+            ),
+                  let pcmBuffer = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: frameCapacity) else {
+                return
+            }
             
             var error: NSError?
             converter.convert(to: pcmBuffer, error: &error) { inNumPackets, outStatus in
@@ -344,6 +365,46 @@ final class SarvamLiveSTTService {
         }
     }
     
+    nonisolated static func buildWebSocketURL(
+        baseURL: String,
+        ticket: String,
+        languageCode: String,
+        mode: String
+    ) -> URL? {
+        HTTPClient.buildWebSocketURL(
+            baseURL: baseURL,
+            path: "/ws/live-stt",
+            queryItems: [
+                URLQueryItem(name: "ticket", value: ticket),
+                URLQueryItem(name: "language_code", value: languageCode),
+                URLQueryItem(name: "mode", value: mode)
+            ]
+        )
+    }
+
+    nonisolated static func buildWebSocketURL(
+        baseURL: String,
+        path: String,
+        queryItems: [URLQueryItem]
+    ) -> URL? {
+        HTTPClient.buildWebSocketURL(baseURL: baseURL, path: path, queryItems: queryItems)
+    }
+
+    nonisolated static func computePcmFrameCapacity(
+        frameLength: AVAudioFrameCount,
+        inputSampleRate: Double,
+        targetSampleRate: Double = 16000.0
+    ) -> AVAudioFrameCount? {
+        guard frameLength > 0, inputSampleRate > 0, targetSampleRate > 0 else {
+            return nil
+        }
+        let scaled = Double(frameLength) * (targetSampleRate / inputSampleRate)
+        guard scaled.isFinite, scaled > 0 else {
+            return nil
+        }
+        return max(1, AVAudioFrameCount(scaled.rounded(.up)))
+    }
+
     private func stopTimer() {
         timer?.invalidate()
         timer = nil

@@ -63,9 +63,33 @@ struct EmptyResponse: Codable {
     public init() {}
 }
 
+struct WSTicketResponse: Codable {
+    let ticket: String
+}
+
 final class HTTPClient {
     static let shared = HTTPClient()
     private let session: URLSession
+
+    func fetchWSTicket() async throws -> String {
+        let resp: WSTicketResponse = try await request(.wsTicket, method: "POST")
+        return resp.ticket
+    }
+
+    nonisolated static func buildWebSocketURL(
+        baseURL: String,
+        path: String,
+        queryItems: [URLQueryItem]
+    ) -> URL? {
+        let wsBase = baseURL
+            .replacingOccurrences(of: "https://", with: "wss://")
+            .replacingOccurrences(of: "http://", with: "ws://")
+        guard var components = URLComponents(string: wsBase + path) else {
+            return nil
+        }
+        components.queryItems = queryItems
+        return components.url
+    }
     
     init(configuration: URLSessionConfiguration = .default) {
         configuration.httpMaximumConnectionsPerHost = 6

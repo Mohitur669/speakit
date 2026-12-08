@@ -25,7 +25,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 
@@ -190,5 +192,135 @@ class WebhookServiceTest {
 
         verify(webhookEventRepository, never()).save(any());
         verify(paymentRepository, never()).findByRazorpayOrderId(any());
+    }
+
+    @Test
+    void handleSubscriptionCharged_month2SamePlanRenewal_extendsPlanExpiryAndPopulatesPaymentFields() throws Exception {
+        LocalDateTime initialExpiry = LocalDateTime.now().plusDays(1);
+        User user = User.builder()
+                .id(42L)
+                .username("monthly_pro")
+                .planType(PlanType.PRO)
+                .subscriptionStatus(com.speakit.billing.entity.SubscriptionStatus.ACTIVE)
+                .planExpiry(initialExpiry)
+                .build();
+        com.speakit.billing.entity.Subscription sub = com.speakit.billing.entity.Subscription.builder()
+                .id(9L)
+                .user(user)
+                .planType(PlanType.PRO)
+                .status(com.speakit.billing.entity.SubscriptionStatus.ACTIVE)
+                .razorpaySubscriptionId("sub_live_month1")
+                .currentPeriodEnd(initialExpiry)
+                .build();
+
+        SubscriptionManagementService realSubMgmt = new SubscriptionManagementService(
+                mock(com.speakit.user.repository.UserRepository.class),
+                subscriptionRepository,
+                null,
+                paymentRepository,
+                mock(com.speakit.parameter.service.SystemParameterService.class),
+                null
+        );
+        WebhookService serviceWithRealMgmt = new WebhookService(
+                webhookEventRepository,
+                paymentRepository,
+                subscriptionRepository,
+                realSubMgmt
+        );
+        ReflectionTestUtils.setField(serviceWithRealMgmt, "webhookSecret", TEST_SECRET);
+
+        String payload = new JSONObject()
+                .put("id", "evt_renewal_month2")
+                .put("event", "subscription.charged")
+                .put("payload", new JSONObject()
+                        .put("subscription", new JSONObject().put("entity", new JSONObject().put("id", "sub_live_month1")))
+                        .put("payment", new JSONObject().put("entity", new JSONObject()
+                                .put("id", "pay_month2_001")
+                                .put("order_id", "order_month2_001")
+                                .put("amount", 79950)
+                                .put("currency", "INR"))))
+                .toString();
+
+        when(webhookEventRepository.findByEventId("evt_renewal_month2")).thenReturn(Optional.empty());
+        when(subscriptionRepository.findByRazorpaySubscriptionId("sub_live_month1")).thenReturn(Optional.of(sub));
+        when(paymentRepository.findByRazorpayOrderId("order_month2_001")).thenReturn(Optional.empty());
+        when(paymentRepository.findByRazorpayOrderId("sub_live_month1")).thenReturn(Optional.empty());
+
+        serviceWithRealMgmt.processWebhook(payload, signPayload(payload));
+
+        assertTrue(user.getPlanExpiry().isAfter(initialExpiry.plusDays(25)),
+                "Month-2 renewal must extend user.planExpiry by one month, was: " + user.getPlanExpiry());
+        assertTrue(sub.getCurrentPeriodEnd().isAfter(initialExpiry.plusDays(25)),
+                "Month-2 renewal must extend subscription.currentPeriodEnd by one month");
+        assertEquals(com.speakit.billing.entity.SubscriptionStatus.ACTIVE, sub.getStatus());
+
+        ArgumentCaptor<Payment> paymentCaptor = ArgumentCaptor.forClass(Payment.class);
+        verify(paymentRepository).save(paymentCaptor.capture());
+        Payment saved = paymentCaptor.getValue();
+        assertEquals(PlanType.PRO, saved.getPlanType());
+        assertEquals("RAZORPAY", saved.getPaymentProvider());
+        assertEquals(new BigDecimal("799.50"), saved.getAmount());
+    }
+
+    @Test
+    void handlePaymentFailed_whenPaymentAlreadySucceeded_doesNotClobberSuccessOrDowngradeSub() throws Exception {
+        User user = User.builder().id(88L).username("paid_user").planType(PlanType.PRO).build();
+        com.speakit.billing.entity.Subscription sub = com.speakit.billing.entity.Subscription.builder()
+                .id(12L)
+                .user(user)
+                .planType(PlanType.PRO)
+                .status(com.speakit.billing.entity.SubscriptionStatus.ACTIVE)
+                .build();
+        Payment payment = Payment.builder()
+                .id(77L)
+                .user(user)
+                .subscription(sub)
+                .razorpayOrderId("order_already_paid")
+                .status(PaymentStatus.SUCCESS)
+                .build();
+
+        String payload = new JSONObject()
+                .put("id", "evt_late_failed")
+                .put("event", "payment.failed")
+                .put("payload", new JSONObject().put("payment", new JSONObject()
+                        .put("entity", new JSONObject().put("order_id", "order_already_paid"))))
+                .toString();
+
+        when(webhookEventRepository.findByEventId("evt_late_failed")).thenReturn(Optional.empty());
+        when(paymentRepository.findByRazorpayOrderId("order_already_paid")).thenReturn(Optional.of(payment));
+
+        webhookService.processWebhook(payload, signPayload(payload));
+
+        assertEquals(PaymentStatus.SUCCESS, payment.getStatus(), "Late payment.failed must never overwrite SUCCESS");
+        assertEquals(com.speakit.billing.entity.SubscriptionStatus.ACTIVE, sub.getStatus(),
+                "Late payment.failed must not demote active subscription of succeeded payment");
+        verify(subscriptionRepository, never()).save(any());
+    }
+
+    @Test
+    void processWebhook_concurrentDuplicateInsert_handlesDataIntegrityViolationWithout500() throws Exception {
+        String payload = new JSONObject()
+                .put("id", "evt_race_dup")
+                .put("event", "payment.failed")
+                .put("payload", new JSONObject().put("payment", new JSONObject()
+                        .put("entity", new JSONObject().put("order_id", "order_race"))))
+                .toString();
+        String sig = signPayload(payload);
+
+        WebhookEvent existingProcessed = WebhookEvent.builder()
+                .id(99L)
+                .eventId("evt_race_dup")
+                .status(WebhookEventStatus.PROCESSED)
+                .build();
+
+        when(webhookEventRepository.findByEventId("evt_race_dup"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(existingProcessed));
+        when(webhookEventRepository.saveAndFlush(any(WebhookEvent.class)))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("duplicate key uk_webhook_event_id"));
+
+        webhookService.processWebhook(payload, sig);
+
+        verify(paymentRepository, never()).findByRazorpayOrderId(anyString());
     }
 }

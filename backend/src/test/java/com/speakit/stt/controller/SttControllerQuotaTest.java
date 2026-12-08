@@ -75,6 +75,8 @@ class SttControllerQuotaTest {
         lenient().when(httpRequest.getAttribute("subscriptionStatus")).thenReturn(SubscriptionStatus.ACTIVE);
         lenient().when(httpRequest.getAttribute("planExpiry")).thenReturn(LocalDateTime.now().plusDays(10));
         lenient().when(subscriptionService.hasSpeechToText(any(), any(), any())).thenReturn(true);
+        lenient().when(subscriptionService.getEffectivePlan(any(), any(), any())).thenReturn(PlanType.PRO_PLUS);
+        lenient().when(subscriptionService.getSttUploadLimitBytes(any(), any(), any())).thenReturn(10_000_000L);
     }
 
     @Test
@@ -204,7 +206,7 @@ class SttControllerQuotaTest {
         when(subscriptionService.getMonthlyCharacterLimit(PlanType.PRO_PLUS)).thenReturn(10000);
         when(subscriptionService.getSttUploadLimitBytes(any(), any(), any())).thenReturn(5_000_000L);
         when(userRepository.tryConsumeSttChars(eq(1L), eq(2L), eq(10000L), any(LocalDate.class))).thenReturn(1);
-        when(sttService.transcribe(any(), any(), eq(1L), any(), any()))
+        when(sttService.transcribe(any(), any(), eq(1L), any(), any(), eq(true)))
                 .thenReturn(SpeechToTextResult.builder().transcript("Hello world!").provider("SARVAM").build());
 
         MockMultipartFile file = new MockMultipartFile("file", "clip.wav", "audio/wav", new byte[]{1, 2, 3});
@@ -291,6 +293,54 @@ class SttControllerQuotaTest {
 
         assertEquals(1, succeeded, "Exactly 1 concurrent translate call of 3 chars should fit within 5 remaining chars");
         assertTrue(ledgerUsed.get() <= cap, "Ledger must never exceed monthly cap under concurrent calls");
+    }
+
+    @Test
+    void transcribeLive_expiredProPlusPlan_usesEffectivePlanForProviderEntitlement() {
+        when(systemParameterService.isFeatureEnabled("LIVE_RECORDING_ENABLED", true)).thenReturn(true);
+        when(subscriptionService.hasLiveRecording(any(), any(), any())).thenReturn(true);
+        when(subscriptionService.getEffectivePlan(eq(PlanType.PRO_PLUS), eq(SubscriptionStatus.ACTIVE), any()))
+                .thenReturn(PlanType.PRO);
+        when(subscriptionService.getMonthlyCharacterLimit(PlanType.PRO)).thenReturn(10000);
+        when(userRepository.tryConsumeSttChars(eq(1L), eq(2L), eq(10000L), any(LocalDate.class))).thenReturn(1);
+        when(sttService.transcribe(any(), any(), eq(1L), eq("SARVAM"), anyString(), eq(false)))
+                .thenReturn(SpeechToTextResult.builder().transcript("ok").provider("SARVAM").build());
+
+        MockMultipartFile file = new MockMultipartFile("file", "live.webm", "audio/webm", new byte[]{1, 2, 3});
+        var response = controller.transcribeLive(file, "en-IN", "ELEVEN_LABS", "dictation", httpRequest);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(sttService).transcribe(any(), eq("en-IN"), eq(1L), eq("SARVAM"), eq("dictation"), eq(false));
+    }
+
+    @Test
+    void transcribe_invalidFile_rejectsBeforeConsumingMonthlyQuota() {
+        doThrow(new com.speakit.shared.exception.BusinessException("Invalid audio type"))
+                .when(fileValidator).validate(any());
+
+        MockMultipartFile file = new MockMultipartFile("file", "bad.exe", "application/octet-stream", new byte[]{1, 2, 3});
+        assertThrows(com.speakit.shared.exception.BusinessException.class, () ->
+                controller.transcribe(file, "en-IN", "SARVAM", "transcribe", httpRequest));
+
+        verify(userRepository, never()).tryConsumeSttChars(anyLong(), anyLong(), anyLong(), any());
+        verifyNoInteractions(sttService);
+    }
+
+    @Test
+    void transcribe_whenProviderFails_refundsReservedMonthlyQuota() {
+        when(subscriptionService.getEffectivePlan(PlanType.PRO_PLUS, SubscriptionStatus.ACTIVE,
+                (LocalDateTime) httpRequest.getAttribute("planExpiry"))).thenReturn(PlanType.PRO_PLUS);
+        when(subscriptionService.getMonthlyCharacterLimit(PlanType.PRO_PLUS)).thenReturn(10000);
+        when(subscriptionService.getSttUploadLimitBytes(any(), any(), any())).thenReturn(5_000_000L);
+        when(userRepository.tryConsumeSttChars(eq(1L), eq(2L), eq(10000L), any(LocalDate.class))).thenReturn(1);
+        when(sttService.transcribe(any(), any(), eq(1L), any(), any(), eq(true)))
+                .thenThrow(new com.speakit.stt.exception.SttException("Upstream down"));
+
+        MockMultipartFile file = new MockMultipartFile("file", "clip.wav", "audio/wav", new byte[]{1, 2, 3});
+        assertThrows(com.speakit.stt.exception.SttException.class, () ->
+                controller.transcribe(file, "en-IN", "SARVAM", "transcribe", httpRequest));
+
+        verify(userRepository, times(1)).refundSttCharsUsed(eq(1L), eq(2L), any(LocalDate.class));
     }
 
     @Test

@@ -26,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -286,5 +287,58 @@ class PaymentControllerTest {
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         verify(paymentRepository, never()).markStalePendingPaymentsAsFailed(any());
+    }
+
+    @Test
+    void downgradePlan_toPaidLowerTier_recordsActualRazorpayGatewayInAuditInsteadOfHardcodedApple() {
+        UserRepository realFlowUserRepo = mock(UserRepository.class);
+        SubscriptionManagementService realSubMgmt = new SubscriptionManagementService(
+                realFlowUserRepo,
+                subscriptionRepository,
+                null,
+                paymentRepository,
+                mock(SystemParameterService.class),
+                mock(UserSessionCacheService.class)
+        );
+        PaymentController controllerWithRealMgmt = new PaymentController(
+                razorpayService, userService, paymentRepository, subscriptionRepository, realSubMgmt);
+
+        testUser.setPlanType(PlanType.PRO_PLUS);
+        testUser.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
+        testUser.setPlanExpiry(java.time.LocalDateTime.now().plusDays(10));
+
+        com.speakit.billing.entity.Subscription rzpSub = com.speakit.billing.entity.Subscription.builder()
+                .id(55L)
+                .user(testUser)
+                .planType(PlanType.PRO_PLUS)
+                .status(SubscriptionStatus.ACTIVE)
+                .razorpaySubscriptionId("sub_real_rzp_999")
+                .build();
+
+        when(httpRequest.getAttribute("userId")).thenReturn(100L);
+        when(userService.getUserById(100L)).thenReturn(testUser);
+        when(subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(testUser, SubscriptionStatus.ACTIVE))
+                .thenReturn(Optional.of(rzpSub));
+
+        controllerWithRealMgmt.downgradePlan(PlanType.PRO, null, httpRequest);
+
+        ArgumentCaptor<Payment> paymentCaptor = ArgumentCaptor.forClass(Payment.class);
+        verify(paymentRepository).save(paymentCaptor.capture());
+        assertEquals("RAZORPAY", paymentCaptor.getValue().getPaymentProvider());
+    }
+
+    @Test
+    void getPaymentHistory_clampsNegativePageAndOversizedPageRequest() {
+        when(httpRequest.getAttribute("userId")).thenReturn(100L);
+        when(paymentRepository.findByUserIdOrderByCreatedAtDesc(eq(100L), any()))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 100), 0));
+
+        paymentController.getPaymentHistory(httpRequest, -2, 5000);
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(paymentRepository).findByUserIdOrderByCreatedAtDesc(eq(100L), pageableCaptor.capture());
+        Pageable captured = pageableCaptor.getValue();
+        assertEquals(0, captured.getPageNumber());
+        assertEquals(100, captured.getPageSize());
     }
 }

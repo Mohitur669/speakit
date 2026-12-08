@@ -114,6 +114,18 @@ public class AudioStorageService {
      * without buffering the entire file in heap memory.
      */
     public StoredAudio storePdfAudioFile(Long userId, Path audioFile, String format) throws IOException {
+        return storeAudioFile(userId, audioFile, format, "pdf-audio");
+    }
+
+    /**
+     * Streams an uploaded Speech-to-Text audio file from disk to Cloudflare R2 (or local storage)
+     * without loading the full multipart payload into heap memory.
+     */
+    public StoredAudio storeTranscribeAudioFile(Long userId, Path audioFile, String format) throws IOException {
+        return storeAudioFile(userId, audioFile, format, "transcribe-audio");
+    }
+
+    public StoredAudio storeAudioFile(Long userId, Path audioFile, String format, String folderPrefix) throws IOException {
         if (audioFile == null || !Files.exists(audioFile) || Files.size(audioFile) == 0) {
             throw new IllegalArgumentException("Audio file must not be empty");
         }
@@ -124,7 +136,7 @@ public class AudioStorageService {
                 () -> RequestBody.fromFile(audioFile),
                 targetPath -> Files.copy(audioFile, targetPath, StandardCopyOption.REPLACE_EXISTING),
                 format,
-                "pdf-audio"
+                folderPrefix
         );
     }
 
@@ -171,14 +183,14 @@ public class AudioStorageService {
 
         if (r2Enabled && s3Client != null) {
             try {
-                PutObjectRequest putRequest = PutObjectRequest.builder()
-                        .bucket(bucketName.trim())
-                        .key(key)
-                        .contentType(mimeType)
-                        .cacheControl("public, max-age=31536000, immutable")
-                        .build();
-
-                s3Client.putObject(putRequest, r2BodySupplier.get());
+                R2ClientFactory.putObject(
+                        s3Client,
+                        bucketName,
+                        key,
+                        mimeType,
+                        "private, no-store",
+                        r2BodySupplier.get()
+                );
                 log.info("Successfully uploaded audio to Cloudflare R2: {} ({} bytes)", key, contentLength);
 
                 return new StoredAudio(
@@ -215,18 +227,8 @@ public class AudioStorageService {
      * Retrieves an input stream for audio stored in R2 or local disk fallback.
      */
     public @Nullable InputStream getAudioInputStream(String storageKey, String audioUrl) throws IOException {
-        String key = storageKey;
-        if ((key == null || key.isBlank()) && audioUrl != null && !audioUrl.isBlank()) {
-            for (String p : new String[]{"translate-audio/", "transcribe-audio/", "pdf-audio/", "audio/"}) {
-                if (audioUrl.contains(p)) {
-                    key = audioUrl.substring(audioUrl.indexOf(p));
-                    if (key.contains("?")) {
-                        key = key.substring(0, key.indexOf("?"));
-                    }
-                    break;
-                }
-            }
-        }
+        String key = R2ClientFactory.extractStorageKey(
+                storageKey, audioUrl, "translate-audio/", "transcribe-audio/", "pdf-audio/", "audio/");
 
         if (r2Enabled && s3Client != null && key != null && !key.isBlank()) {
             try {
@@ -274,25 +276,12 @@ public class AudioStorageService {
      * Deletes audio from Cloudflare R2 or local filesystem.
      */
     public void deleteAudio(String storageKey, String audioUrl) {
-        String key = storageKey;
-        if ((key == null || key.isBlank()) && audioUrl != null && !audioUrl.isBlank()) {
-            for (String p : new String[]{"translate-audio/", "transcribe-audio/", "pdf-audio/", "audio/"}) {
-                if (audioUrl.contains(p)) {
-                    key = audioUrl.substring(audioUrl.indexOf(p));
-                    if (key.contains("?")) {
-                        key = key.substring(0, key.indexOf("?"));
-                    }
-                    break;
-                }
-            }
-        }
+        String key = R2ClientFactory.extractStorageKey(
+                storageKey, audioUrl, "translate-audio/", "transcribe-audio/", "pdf-audio/", "audio/");
 
         try {
             if (r2Enabled && s3Client != null && key != null && !key.isBlank()) {
-                s3Client.deleteObject(DeleteObjectRequest.builder()
-                        .bucket(bucketName.trim())
-                        .key(key)
-                        .build());
+                R2ClientFactory.deleteObject(s3Client, bucketName, key);
                 log.info("Deleted audio from Cloudflare R2: {}", key);
             } else if (key != null && (key.startsWith("translate-audio/") || key.startsWith("transcribe-audio/") || key.startsWith("pdf-audio/") || key.startsWith("audio/"))) {
                 String prefixPart = key.substring(0, key.indexOf('/'));
@@ -328,14 +317,7 @@ public class AudioStorageService {
     }
 
     public String buildPublicUrl(String key) {
-        if (publicUrl != null && !publicUrl.trim().isEmpty()) {
-            String base = publicUrl.trim();
-            if (base.endsWith("/")) {
-                base = base.substring(0, base.length() - 1);
-            }
-            return base + "/" + key;
-        }
-        return String.format("https://%s.r2.cloudflarestorage.com/%s/%s", accountId.trim(), bucketName.trim(), key);
+        return R2ClientFactory.buildPublicUrl(publicUrl, accountId, bucketName, key);
     }
 
     private String getExtension(String format) {

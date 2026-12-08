@@ -9,6 +9,7 @@ import com.speakit.billing.entity.Payment;
 import com.speakit.billing.entity.PaymentStatus;
 import com.speakit.billing.repository.PaymentRepository;
 import com.speakit.parameter.service.SystemParameterService;
+import com.speakit.shared.exception.BusinessException;
 import com.speakit.billing.repository.SubscriptionRepository;
 import com.speakit.user.repository.UserRepository;
 import com.speakit.user.service.UserSessionCacheService;
@@ -87,6 +88,40 @@ public class SubscriptionManagementService {
     }
 
     /**
+     * Extends an active same-tier paid subscription by one billing month upon renewal webhook.
+     */
+    @Transactional
+    public void renewSubscription(User user, Subscription subscription, String gatewaySubscriptionId) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime baseExpiry = (user.getPlanExpiry() != null && user.getPlanExpiry().isAfter(now))
+                ? user.getPlanExpiry()
+                : now;
+        LocalDateTime newExpiry = baseExpiry.plusMonths(1);
+        PlanType renewedPlan = (subscription != null && subscription.getPlanType() != null)
+                ? subscription.getPlanType()
+                : user.getPlanType();
+
+        user.setPlanType(renewedPlan);
+        user.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
+        user.setPlanExpiry(newExpiry);
+        userRepository.save(user);
+
+        if (subscription != null) {
+            subscription.setPlanType(renewedPlan);
+            subscription.setStatus(SubscriptionStatus.ACTIVE);
+            if (gatewaySubscriptionId != null && !gatewaySubscriptionId.isBlank()) {
+                subscription.setRazorpaySubscriptionId(gatewaySubscriptionId);
+            }
+            subscription.setCurrentPeriodStart(now);
+            subscription.setCurrentPeriodEnd(newExpiry);
+            subscription.setNextBillingDate(newExpiry);
+            subscription.setCancelAtPeriodEnd(false);
+            subscriptionRepository.save(subscription);
+        }
+        evictUserSession(user);
+    }
+
+    /**
      * Upgrades a user to a new plan immediately.
      */
     @Transactional
@@ -161,12 +196,49 @@ public class SubscriptionManagementService {
                 continue;
             }
             log.info("Applying due scheduled downgrade for user {}: {} -> {}", user.getUsername(), user.getPlanType(), target);
+            if (target == PlanType.FREE) {
+                subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, SubscriptionStatus.ACTIVE)
+                        .ifPresent(sub -> {
+                            sub.setStatus(SubscriptionStatus.CANCELLED);
+                            sub.setCancelledAt(now);
+                            subscriptionRepository.save(sub);
+                        });
+                demoteUserToFree(user);
+                continue;
+            }
+
+            Subscription activeSub = subscriptionRepository
+                    .findFirstByUserAndStatusOrderByIdDesc(user, SubscriptionStatus.ACTIVE)
+                    .orElse(null);
+
             user.setPlanType(target);
             user.setPendingPlanType(null);
-            user.setPlanExpiry(target == PlanType.FREE ? null : now.plusMonths(1));
+            if (activeSub != null && !isExternalRazorpayScheduledCancel(activeSub)) {
+                LocalDateTime nextExpiry = now.plusMonths(1);
+                activeSub.setPlanType(target);
+                activeSub.setStatus(SubscriptionStatus.ACTIVE);
+                activeSub.setCancelAtPeriodEnd(false);
+                activeSub.setCurrentPeriodStart(now);
+                activeSub.setCurrentPeriodEnd(nextExpiry);
+                activeSub.setNextBillingDate(nextExpiry);
+                subscriptionRepository.save(activeSub);
+
+                user.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
+                user.setPlanExpiry(nextExpiry);
+            } else {
+                // No active underlying subscription remains to bill the downgraded tier; require checkout rather than granting a free month
+                user.setSubscriptionStatus(SubscriptionStatus.PAYMENT_PENDING);
+                user.setPlanExpiry(null);
+            }
             userRepository.save(user);
             evictUserSession(user);
         }
+    }
+
+    private boolean isExternalRazorpayScheduledCancel(Subscription sub) {
+        String subId = sub.getRazorpaySubscriptionId();
+        return subId != null && subId.startsWith("sub_") && !subId.startsWith("sub_sim_")
+                && Boolean.TRUE.equals(sub.getCancelAtPeriodEnd());
     }
 
     /**
@@ -177,7 +249,7 @@ public class SubscriptionManagementService {
         log.info("Cancelling subscription for user: {}", user.getUsername());
 
         Subscription activeSub = subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, SubscriptionStatus.ACTIVE)
-                .orElseThrow(() -> new RuntimeException("No active subscription found to cancel"));
+                .orElseThrow(() -> new BusinessException("No active subscription found to cancel"));
 
         scheduleRazorpayCycleEndCancel(user, activeSub);
 
@@ -216,17 +288,48 @@ public class SubscriptionManagementService {
             sub.setCancelledAt(LocalDateTime.now());
             subscriptionRepository.save(sub);
             
-            // 2. Only demote the user if they do not have a different active subscription
+            // 2. Preserve pending paid downgrade or switch active replacement subscription cleanly
             User user = sub.getUser();
             subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, SubscriptionStatus.ACTIVE)
                 .ifPresentOrElse(activeSub -> {
                     if (activeSub.getRazorpaySubscriptionId() == null || activeSub.getRazorpaySubscriptionId().equals(razorpaySubscriptionId)) {
-                        demoteUserToFree(user);
+                        applyCancelledFallback(user);
+                    } else if (user.getPendingPlanType() != null && user.getPendingPlanType() != PlanType.FREE) {
+                        LocalDateTime now = LocalDateTime.now();
+                        PlanType target = user.getPendingPlanType();
+                        LocalDateTime nextExpiry = activeSub.getCurrentPeriodEnd() != null && activeSub.getCurrentPeriodEnd().isAfter(now)
+                                ? activeSub.getCurrentPeriodEnd()
+                                : now.plusMonths(1);
+                        activeSub.setPlanType(target);
+                        activeSub.setCancelAtPeriodEnd(false);
+                        subscriptionRepository.save(activeSub);
+                        user.setPlanType(target);
+                        user.setPendingPlanType(null);
+                        user.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
+                        user.setPlanExpiry(nextExpiry);
+                        userRepository.save(user);
+                        evictUserSession(user);
                     }
-                }, () -> {
-                    demoteUserToFree(user);
-                });
+                }, () -> applyCancelledFallback(user));
         });
+    }
+
+    private void applyCancelledFallback(User user) {
+        PlanType pending = user.getPendingPlanType();
+        if (pending != null && pending != PlanType.FREE) {
+            user.setPlanType(pending);
+            user.setPendingPlanType(null);
+            user.setSubscriptionStatus(SubscriptionStatus.PAYMENT_PENDING);
+            user.setPlanExpiry(null);
+            userRepository.save(user);
+            evictUserSession(user);
+            return;
+        }
+        if (user.getSubscriptionStatus() == SubscriptionStatus.PAYMENT_PENDING && user.getPlanType() != PlanType.FREE) {
+            evictUserSession(user);
+            return;
+        }
+        demoteUserToFree(user);
     }
 
     /**
@@ -251,7 +354,7 @@ public class SubscriptionManagementService {
         log.info("Reactivating subscription for user: {}", user.getUsername());
 
         Subscription sub = subscriptionRepository.findFirstByUserAndStatusOrderByIdDesc(user, SubscriptionStatus.ACTIVE)
-                .orElseThrow(() -> new RuntimeException("No active (but cancelled) subscription found"));
+                .orElseThrow(() -> new BusinessException("No active (but cancelled) subscription found"));
 
         if (sub.getCancelAtPeriodEnd() == null || !sub.getCancelAtPeriodEnd()) {
             log.info("Subscription already active and set to renew.");
@@ -370,7 +473,7 @@ public class SubscriptionManagementService {
                 .razorpayOrderId(downgradeOrderId)
                 .amount(BigDecimal.ZERO)
                 .currency("INR")
-                .paymentProvider(provider != null ? provider : "INTERNAL")
+                .paymentProvider(resolveGatewayProvider(provider, activeSub, "INTERNAL"))
                 .paymentMethod("Plan Downgrade")
                 .status(PaymentStatus.SUCCESS)
                 .notes(note)
@@ -380,6 +483,22 @@ public class SubscriptionManagementService {
         log.info("Recorded downgrade audit in billing history: user={} prevPlan={} targetPlan={} orderId={}",
                 user.getUsername(), prevName, targetPlan.name(), downgradeOrderId);
         return paymentRepository.save(payment);
+    }
+
+    private String resolveGatewayProvider(String explicitProvider, Subscription activeSub, String defaultProvider) {
+        if (explicitProvider != null && !explicitProvider.isBlank()) {
+            return explicitProvider;
+        }
+        if (activeSub != null && activeSub.getRazorpaySubscriptionId() != null) {
+            String subId = activeSub.getRazorpaySubscriptionId();
+            if (subId.startsWith("apple_")) {
+                return "APPLE_STOREKIT";
+            }
+            if (subId.startsWith("sub_")) {
+                return "RAZORPAY";
+            }
+        }
+        return defaultProvider;
     }
 
     /**
@@ -392,7 +511,7 @@ public class SubscriptionManagementService {
         String expiryStr = user.getPlanExpiry() != null ? user.getPlanExpiry().toString() : "period end";
         String note = "Subscription auto-renewal cancelled. Plan benefits remain active until " + expiryStr + ".";
 
-        String finalProvider = provider != null ? provider : (activeSub != null && activeSub.getRazorpaySubscriptionId() != null && activeSub.getRazorpaySubscriptionId().startsWith("apple_") ? "APPLE_STOREKIT" : "RAZORPAY");
+        String finalProvider = resolveGatewayProvider(provider, activeSub, "RAZORPAY");
 
         Payment payment = Payment.builder()
                 .user(user)
