@@ -14,8 +14,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        String uploadPath = Paths.get("uploads").toAbsolutePath().toUri().toString();
-        registry.addResourceHandler("/uploads/**")
-                .addResourceLocations(uploadPath.endsWith("/") ? uploadPath : uploadPath + "/");
+        String avatarUploadPath = Paths.get("uploads", "avatars").toAbsolutePath().toUri().toString();
+        registry.addResourceHandler("/uploads/avatars/**")
+                .addResourceLocations(avatarUploadPath.endsWith("/") ? avatarUploadPath : avatarUploadPath + "/");
     }
 }
