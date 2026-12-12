@@ -22,9 +22,9 @@ import { CountrySelectorComponent } from '../../../../../shared/components/count
     CountrySelectorComponent
   ],
   template: `
-    <section class="space-y-6">
-      <div class="flex items-center gap-2 border-b border-primary-100 dark:border-primary-800 pb-2">
-        <svg class="w-5 h-5 text-brand-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <section class="space-y-5">
+      <div class="flex items-center gap-2 border-b border-[var(--m-border)] pb-3">
+        <svg class="w-4 h-4 text-[var(--m-cobalt-text)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path
             stroke-linecap="round"
             stroke-linejoin="round"
@@ -32,14 +32,14 @@ import { CountrySelectorComponent } from '../../../../../shared/components/count
             d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
           ></path>
         </svg>
-        <h2 class="text-lg font-semibold text-primary-800 dark:text-primary-200">
+        <h2 class="font-display text-sm font-bold text-[var(--m-ink)]">
           Basic Information
         </h2>
       </div>
 
-      <div class="grid grid-cols-1 gap-6">
+      <div class="grid grid-cols-1 gap-4">
         <div>
-          <label for="prof-username" class="block text-sm font-semibold text-primary-700 dark:text-primary-300 mb-2"
+          <label for="prof-username" class="block text-xs font-semibold text-[var(--m-muted)] mb-1.5"
             >Username</label
           >
           <input
@@ -50,16 +50,16 @@ import { CountrySelectorComponent } from '../../../../../shared/components/count
             type="text"
             autocomplete="username"
             required
-            class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
-            [ngClass]="{ 'border-red-500': usernameTaken }"
+            class="w-full min-h-[42px] px-3.5 py-2.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors"
+            [ngClass]="{ 'border-[var(--m-danger-text)]': usernameTaken }"
           />
           @if (usernameTaken) {
-            <p class="text-xs text-red-600 dark:text-red-400 mt-1">Username is already taken</p>
+            <p class="text-xs text-[var(--m-danger-text)] mt-1">Username is already taken</p>
           }
         </div>
 
         <div>
-          <label for="prof-email" class="block text-sm font-semibold text-primary-700 dark:text-primary-300 mb-2"
+          <label for="prof-email" class="block text-xs font-semibold text-[var(--m-muted)] mb-1.5"
             >Email Address</label
           >
           <input
@@ -70,20 +70,20 @@ import { CountrySelectorComponent } from '../../../../../shared/components/count
             type="email"
             autocomplete="email"
             required
-            class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors lowercase"
-            [ngClass]="{ 'border-red-500': emailTaken }"
+            class="w-full min-h-[42px] px-3.5 py-2.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors lowercase"
+            [ngClass]="{ 'border-[var(--m-danger-text)]': emailTaken }"
           />
           @if (emailTaken) {
-            <p class="text-xs text-red-600 dark:text-red-400 mt-1">Email is already taken</p>
+            <p class="text-xs text-[var(--m-danger-text)] mt-1">Email is already taken</p>
           }
         </div>
 
         <div class="md:col-span-2">
-          <div class="flex items-center justify-between mb-2">
-            <label for="prof-phone" class="block text-sm font-semibold text-primary-700 dark:text-primary-300">
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="prof-phone" class="block text-xs font-semibold text-[var(--m-muted)]">
               Phone Number
             </label>
-            <span class="text-xs text-primary-500 dark:text-primary-400 font-normal">
+            <span class="text-xs text-[var(--m-muted)] font-normal">
               Optional
             </span>
           </div>
@@ -107,12 +107,12 @@ import { CountrySelectorComponent } from '../../../../../shared/components/count
               inputmode="numeric"
               pattern="[0-9]*"
               placeholder="9876543210"
-              class="flex-1 min-w-0 min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white text-sm placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
-              [ngClass]="{ 'border-red-500': phoneTaken }"
+              class="flex-1 min-w-0 min-h-[42px] px-3.5 py-2.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors"
+              [ngClass]="{ 'border-[var(--m-danger-text)]': phoneTaken }"
             />
           </div>
           @if (phoneTaken) {
-            <p class="text-xs text-red-600 dark:text-red-400 mt-1">Phone number is already taken</p>
+            <p class="text-xs text-[var(--m-danger-text)] mt-1">Phone number is already taken</p>
           }
         </div>
       </div>

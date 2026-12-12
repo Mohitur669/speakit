@@ -11,92 +11,87 @@ import { loadPagedHistory } from '../../../shared';
   standalone: true,
   imports: [CommonModule, RouterLink, NavbarComponent],
   template: `
-    <div class="min-h-screen bg-primary-50 dark:bg-primary-950">
-      <app-navbar></app-navbar>
+    <div class="min-h-screen bg-[var(--m-sheet)] text-[var(--m-ink)] flex flex-col font-sans antialiased">
+      <app-navbar mode="studio"></app-navbar>
 
       <div
-        class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 flex flex-col gap-2 md:gap-8"
+        class="max-w-[1440px] w-full mx-auto px-4 sm:px-8 lg:px-[72px] py-8 md:py-9 flex flex-col gap-6"
       >
         <!-- Page Header -->
-        <div class="mb-4 flex items-start justify-between">
-          <div>
-            <h1 class="text-3xl font-bold text-primary-900 dark:text-white mb-2">
-              Payment History
-            </h1>
-            <p class="text-base text-primary-500 dark:text-primary-400">
-              View your past subscription payments
-            </p>
-          </div>
-          <a
-            routerLink="/tts"
-            aria-label="Back to Studio"
-            class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center p-2 -mt-2 rounded-xl text-primary-400 hover:text-primary-600 dark:hover:text-primary-200 hover:bg-white dark:hover:bg-primary-900 border border-transparent hover:border-primary-200 dark:hover:border-primary-700 transition-colors shadow-sm shrink-0"
-            title="Back to Studio"
-          >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M6 18L18 6M6 6l12 12"
-              ></path>
-            </svg>
-          </a>
+        <div class="flex flex-col gap-1.5">
+          <h1 class="font-display text-[28px] sm:text-[32px] font-bold tracking-[-0.8px] text-[var(--m-ink)]">
+            Payment History
+          </h1>
+          <p class="text-[15px] text-[var(--m-muted)]">
+            Audit Razorpay UPI/Card orders, Apple StoreKit in-app purchases, and subscription invoices.
+          </p>
         </div>
 
-        <!-- Navigation Tabs -->
-        <div class="flex border-b border-primary-200 dark:border-primary-800 gap-6 mb-4">
+        <!-- 4-Tab Account Subnav -->
+        <nav aria-label="Account Navigation" class="flex overflow-x-auto border-b border-[var(--m-border)] gap-7">
+          <a
+            routerLink="/settings/history"
+            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
+          >
+            Activity History
+          </a>
           <a
             routerLink="/settings/plan"
-            class="pb-3 min-h-[44px] inline-flex items-center text-sm font-medium text-primary-500 hover:text-primary-800 dark:text-primary-400 dark:hover:text-white transition-colors"
+            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
           >
-            Plan & Tiers
+            Billing and Plans
           </a>
           <a
             routerLink="/settings/payments"
-            class="pb-3 min-h-[44px] inline-flex items-center text-sm font-bold border-b-2 border-[#6366F1] text-[#6366F1] dark:text-indigo-400 transition-colors"
+            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-semibold border-b-2 border-[var(--m-cobalt)] text-[var(--m-ink)] -mb-px whitespace-nowrap"
           >
             Payment History
           </a>
-        </div>
+          <a
+            routerLink="/settings/profile"
+            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
+          >
+            Profile Settings
+          </a>
+        </nav>
 
         <!-- History Table -->
         <div
-          class="bg-white dark:bg-primary-900 rounded-xl border border-primary-200 dark:border-primary-700 shadow-xl overflow-hidden motion-safe:animate-slide-up"
+          class="bg-[var(--m-card)] rounded-[8px] border border-[var(--m-border)] overflow-hidden motion-safe:animate-slide-up"
         >
           <div class="overflow-x-auto max-h-150 custom-scrollbar">
             <table class="w-full text-left border-separate border-spacing-0">
               <thead class="sticky top-0 z-10">
                 <tr
-                  class="bg-primary-50/95 dark:bg-primary-800/95 backdrop-blur-sm border-t border-primary-100 dark:border-primary-800"
+                  class="bg-[var(--m-table-head)]"
                 >
                   <th
-                    class="px-4 py-4 text-[10px] sm:text-xs font-bold text-primary-500 tracking-wider border-b border-r border-primary-100 dark:border-primary-800 whitespace-nowrap"
+                    class="px-4 py-3.5 font-display text-xs font-semibold text-[var(--m-muted)] border-b border-r border-[var(--m-border)] whitespace-nowrap"
                   >
                     Plan
                   </th>
                   <th
-                    class="px-4 py-4 text-[10px] sm:text-xs font-bold text-primary-500 tracking-wider border-b border-r border-primary-100 dark:border-primary-800 whitespace-nowrap"
+                    class="px-4 py-3.5 font-display text-xs font-semibold text-[var(--m-muted)] border-b border-r border-[var(--m-border)] whitespace-nowrap"
                   >
                     Amount
                   </th>
                   <th
-                    class="px-4 py-4 text-[10px] sm:text-xs font-bold text-primary-500 tracking-wider border-b border-r border-primary-100 dark:border-primary-800 whitespace-nowrap"
+                    class="px-4 py-3.5 font-display text-xs font-semibold text-[var(--m-muted)] border-b border-r border-[var(--m-border)] whitespace-nowrap"
                   >
                     Method
                   </th>
                   <th
-                    class="px-4 py-4 text-[10px] sm:text-xs font-bold text-primary-500 tracking-wider border-b border-r border-primary-100 dark:border-primary-800 whitespace-nowrap"
+                    class="px-4 py-3.5 font-display text-xs font-semibold text-[var(--m-muted)] border-b border-r border-[var(--m-border)] whitespace-nowrap"
                   >
                     Status
                   </th>
                   <th
-                    class="px-4 py-4 text-[10px] sm:text-xs font-bold text-primary-500 tracking-wider border-b border-r border-primary-100 dark:border-primary-800 whitespace-nowrap"
+                    class="px-4 py-3.5 font-display text-xs font-semibold text-[var(--m-muted)] border-b border-r border-[var(--m-border)] whitespace-nowrap"
                   >
-                    Date & Time
+                    Date &amp; Time
                   </th>
                   <th
-                    class="px-4 py-4 text-[10px] sm:text-xs font-bold text-primary-500 tracking-wider border-b border-primary-100 dark:border-primary-800 whitespace-nowrap"
+                    class="px-4 py-3.5 font-display text-xs font-semibold text-[var(--m-muted)] border-b border-[var(--m-border)] whitespace-nowrap"
                   >
                     Invoice / Receipt
                   </th>
@@ -106,50 +101,50 @@ import { loadPagedHistory } from '../../../shared';
                 @if (!loading()) {
                   @for (item of history(); track item) {
                     <tr
-                      class="hover:bg-primary-50/50 dark:hover:bg-primary-800/30 transition-colors group"
+                      class="hover:bg-[var(--m-control)] transition-colors group"
                     >
                       <td
-                        class="px-4 py-2.5 md:py-5 border-b border-r border-primary-100 dark:border-primary-800 whitespace-nowrap"
+                        class="px-4 py-3.5 border-b border-r border-[var(--m-border)] whitespace-nowrap"
                       >
-                        <span class="text-xs sm:text-sm font-bold text-brand-blue">{{
+                        <span class="text-xs sm:text-sm font-semibold text-[var(--m-cobalt-text)]">{{
                           item.planName === 'FREE' ? 'Basic' : item.planName.replace('_', ' ')
                         }}</span>
                       </td>
                       <td
-                        class="px-4 py-2.5 md:py-5 border-b border-r border-primary-100 dark:border-primary-800 whitespace-nowrap"
+                        class="px-4 py-3.5 border-b border-r border-[var(--m-border)] whitespace-nowrap"
                       >
                         <span
-                          class="text-xs sm:text-sm font-medium text-primary-900 dark:text-white"
+                          class="text-xs sm:text-sm font-semibold tabular-nums text-[var(--m-ink)]"
                           >{{ item.amount | currency: item.currency : 'symbol' : '1.2-2' }}</span
                         >
                       </td>
                       <td
-                        class="px-4 py-2.5 md:py-5 border-b border-r border-primary-100 dark:border-primary-800 whitespace-nowrap"
+                        class="px-4 py-3.5 border-b border-r border-[var(--m-border)] whitespace-nowrap"
                       >
                         @if (item.paymentProvider === 'APPLE_STOREKIT' || item.razorpayOrderId.startsWith('apple_')) {
                           <div class="flex items-center gap-1.5" title="Purchased via Apple App Store In-App Purchase">
-                            <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-primary-100 dark:bg-primary-800 text-primary-800 dark:text-primary-200">
+                            <span class="px-2 py-0.5 rounded-[4px] text-[11px] font-semibold bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)]">
                               Apple StoreKit
                             </span>
                           </div>
                         } @else {
                           <div class="flex items-center gap-1.5">
-                            <span class="text-xs text-primary-700 dark:text-primary-300">
+                            <span class="text-xs text-[var(--m-muted)]">
                               {{ item.paymentMethod || 'Razorpay Gateway' }}
                             </span>
                           </div>
                         }
                       </td>
                       <td
-                        class="px-4 py-2.5 md:py-5 border-b border-r border-primary-100 dark:border-primary-800 whitespace-nowrap"
+                        class="px-4 py-3.5 border-b border-r border-[var(--m-border)] whitespace-nowrap"
                       >
                         <span
-                          class="px-2 py-1 rounded text-[10px] sm:text-xs font-bold capitalize"
+                          class="px-2 py-0.5 rounded-[4px] text-[10px] sm:text-xs font-semibold capitalize"
                           [ngClass]="{
-                            'bg-green-500/10 text-green-600':
+                            'bg-[var(--m-tint-emerald)] text-[var(--m-emerald-text)]':
                               item.status === 'SUCCESS' || item.status === 'CAPTURED',
-                            'bg-red-500/10 text-red-600': item.status === 'FAILED',
-                            'bg-yellow-500/10 text-yellow-600':
+                            'bg-[var(--m-tint-danger)] text-[var(--m-danger-text)]': item.status === 'FAILED',
+                            'bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)]':
                               item.status === 'PENDING' ||
                               item.status === 'CREATED' ||
                               item.status === 'INITIATED',
@@ -159,33 +154,33 @@ import { loadPagedHistory } from '../../../shared';
                         </span>
                       </td>
                       <td
-                        class="px-4 py-2.5 md:py-5 border-b border-r border-primary-100 dark:border-primary-800 whitespace-nowrap"
+                        class="px-4 py-3.5 border-b border-r border-[var(--m-border)] whitespace-nowrap"
                       >
                         <div class="flex items-baseline gap-2">
                           <span
-                            class="text-xs sm:text-sm font-medium text-primary-900 dark:text-white"
+                            class="text-xs sm:text-sm font-medium text-[var(--m-ink)]"
                             >{{ item.createdAt | date: 'mediumDate' }}</span
                           >
-                          <span class="text-[10px] sm:text-xs text-primary-400 font-mono">{{
+                          <span class="text-[10px] sm:text-xs text-[var(--m-muted)] font-mono">{{
                             item.createdAt | date: 'shortTime'
                           }}</span>
                         </div>
                       </td>
                       <td
-                        class="px-4 py-2.5 md:py-5 border-b border-primary-100 dark:border-primary-800 whitespace-nowrap"
+                        class="px-4 py-3.5 border-b border-[var(--m-border)] whitespace-nowrap"
                       >
                         @if (item.paymentProvider === 'APPLE_STOREKIT' || item.razorpayOrderId.startsWith('apple_')) {
-                          <div class="group/tip relative inline-flex items-center gap-1 text-[11px] font-medium text-primary-600 dark:text-primary-300 bg-primary-100 dark:bg-primary-800/80 px-2 py-1 rounded-md cursor-help">
-                            <svg class="w-3.5 h-3.5 text-primary-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <div class="group/tip relative inline-flex items-center gap-1 text-[11px] font-medium text-[var(--m-ink)] bg-[var(--m-control)] border border-[var(--m-border)] px-2 py-1 rounded-[4px] cursor-help">
+                            <svg class="w-3.5 h-3.5 text-[var(--m-muted)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                             </svg>
                             <span>Apple ID Receipt</span>
-                            <div class="hidden group-hover/tip:block absolute right-0 top-full mt-1.5 w-64 p-2.5 bg-primary-900 text-white text-[11px] leading-relaxed rounded-lg shadow-xl z-20 pointer-events-none">
+                            <div class="hidden group-hover/tip:block absolute right-0 top-full mt-1.5 w-64 p-2.5 bg-[var(--m-dark-surface)] border border-[var(--m-border)] text-[#F3F5F9] text-[11px] leading-relaxed rounded-[6px] shadow-[var(--shadow-elevated)] z-20 pointer-events-none">
                               {{ item.invoiceNote || 'Invoices for App Store purchases are sent to your Apple ID email. You can view your purchase history in your Apple account settings.' }}
                             </div>
                           </div>
                         } @else {
-                          <span class="text-[11px] font-mono text-primary-500" [title]="item.razorpayOrderId">
+                          <span class="text-[11px] font-mono text-[var(--m-muted)]" [title]="item.razorpayOrderId">
                             {{ item.transactionId || item.razorpayOrderId }}
                           </span>
                         }
@@ -195,13 +190,13 @@ import { loadPagedHistory } from '../../../shared';
                   <!-- Empty State -->
                   @if (history().length === 0) {
                     <tr>
-                      <td colspan="6" class="p-20 text-center">
+                      <td colspan="6" class="p-16 text-center">
                         <div class="flex flex-col items-center gap-4">
                           <div
-                            class="w-16 h-16 rounded-full bg-primary-100 dark:bg-primary-800 flex items-center justify-center text-primary-400"
+                            class="w-14 h-14 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] flex items-center justify-center text-[var(--m-muted)]"
                           >
                             <svg
-                              class="w-8 h-8"
+                              class="w-6 h-6"
                               fill="none"
                               stroke="currentColor"
                               viewBox="0 0 24 24"
@@ -215,10 +210,10 @@ import { loadPagedHistory } from '../../../shared';
                             </svg>
                           </div>
                           <div>
-                            <h3 class="text-lg font-bold text-primary-900 dark:text-white">
+                            <h3 class="font-display text-base font-bold text-[var(--m-ink)]">
                               No payments yet
                             </h3>
-                            <p class="text-sm text-primary-500">
+                            <p class="text-sm text-[var(--m-muted)] mt-1">
                               Your subscription payments will appear here.
                             </p>
                           </div>
@@ -230,36 +225,34 @@ import { loadPagedHistory } from '../../../shared';
                   @for (i of [1, 2, 3, 4, 5]; track i) {
                     <tr class="motion-safe:animate-pulse">
                       <td
-                        class="px-4 py-5 border-b border-r border-primary-100 dark:border-primary-800"
+                        class="px-4 py-4 border-b border-r border-[var(--m-border)]"
                       >
-                        <div class="w-20 h-4 bg-primary-200 dark:bg-primary-700 rounded"></div>
+                        <div class="w-20 h-4 bg-[var(--m-control)] rounded"></div>
                       </td>
                       <td
-                        class="px-4 py-5 border-b border-r border-primary-100 dark:border-primary-800"
+                        class="px-4 py-4 border-b border-r border-[var(--m-border)]"
                       >
-                        <div class="w-16 h-4 bg-primary-100 dark:bg-primary-800 rounded"></div>
+                        <div class="w-16 h-4 bg-[var(--m-control)] rounded"></div>
                       </td>
                       <td
-                        class="px-4 py-5 border-b border-r border-primary-100 dark:border-primary-800"
+                        class="px-4 py-4 border-b border-r border-[var(--m-border)]"
                       >
-                        <div class="w-16 h-4 bg-primary-100 dark:bg-primary-800 rounded"></div>
+                        <div class="w-16 h-4 bg-[var(--m-control)] rounded"></div>
                       </td>
                       <td
-                        class="px-4 py-5 border-b border-r border-primary-100 dark:border-primary-800"
+                        class="px-4 py-4 border-b border-r border-[var(--m-border)]"
                       >
-                        <div class="w-12 h-4 bg-primary-100 dark:bg-primary-800 rounded"></div>
+                        <div class="w-12 h-4 bg-[var(--m-control)] rounded"></div>
                       </td>
-                      <td class="px-4 py-5 border-b border-r border-primary-100 dark:border-primary-800">
-                        <div class="w-32 h-4 bg-primary-100 dark:bg-primary-800 rounded"></div>
+                      <td class="px-4 py-4 border-b border-r border-[var(--m-border)]">
+                        <div class="w-32 h-4 bg-[var(--m-control)] rounded"></div>
                       </td>
-                      <td class="px-4 py-5 border-b border-primary-100 dark:border-primary-800">
-                        <div class="w-24 h-4 bg-primary-100 dark:bg-primary-800 rounded"></div>
+                      <td class="px-4 py-4 border-b border-[var(--m-border)]">
+                        <div class="w-24 h-4 bg-[var(--m-control)] rounded"></div>
                       </td>
                     </tr>
                   }
                 }
-
-                <!-- Skeleton Loader -->
               </tbody>
             </table>
           </div>
@@ -267,18 +260,18 @@ import { loadPagedHistory } from '../../../shared';
           <!-- Pagination -->
           @if (totalPages() > 1) {
             <div
-              class="py-2 px-4 bg-white dark:bg-primary-900 border-t border-primary-100 dark:border-primary-800 flex items-center justify-between"
+              class="py-2.5 px-4 bg-[var(--m-card)] border-t border-[var(--m-border)] flex items-center justify-between"
             >
-              <span class="text-xs text-primary-500 dark:text-primary-400 font-medium">
+              <span class="text-xs text-[var(--m-muted)] font-medium tabular-nums">
                 Showing {{ history().length }} of {{ totalElements() }} entries
               </span>
               <div class="flex items-center gap-2">
                 <button
                   (click)="changePage(currentPage() - 1)"
                   [disabled]="currentPage() === 0 || loading()"
-                  class="p-2 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800 disabled:opacity-30 transition-colors text-primary-600 dark:text-primary-300"
+                  class="p-2 rounded-[6px] hover:bg-[var(--m-control)] disabled:opacity-30 transition-colors text-[var(--m-ink)]"
                 >
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path
                       stroke-linecap="round"
                       stroke-linejoin="round"
@@ -287,15 +280,15 @@ import { loadPagedHistory } from '../../../shared';
                     ></path>
                   </svg>
                 </button>
-                <span class="text-sm font-bold text-primary-700 dark:text-primary-200"
+                <span class="text-xs font-semibold text-[var(--m-ink)] tabular-nums"
                   >{{ currentPage() + 1 }} / {{ totalPages() }}</span
                 >
                 <button
                   (click)="changePage(currentPage() + 1)"
                   [disabled]="currentPage() >= totalPages() - 1 || loading()"
-                  class="p-2 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800 disabled:opacity-30 transition-colors text-primary-600 dark:text-primary-300"
+                  class="p-2 rounded-[6px] hover:bg-[var(--m-control)] disabled:opacity-30 transition-colors text-[var(--m-ink)]"
                 >
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path
                       stroke-linecap="round"
                       stroke-linejoin="round"

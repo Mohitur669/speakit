@@ -14,7 +14,7 @@ import {
 } from '../../../../shared/components/custom-dropdown/custom-dropdown.component';
 import { SttResult, INDIC_CORE_LANGUAGES } from '../../models/stt.models';
 import { ToastService } from '../../../../core/services/toast.service';
-import { RouterLink, ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { RazorpayService } from '../../../../core/services/razorpay.service';
 import { FeatureFlagService } from '../../../../core/services/feature-flag.service';
 import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-voices.config';
@@ -30,280 +30,205 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
     TranscriptCardComponent,
     LockedFeatureCardComponent,
     CustomDropdownComponent,
-    RouterLink,
   ],
   template: `
-    <div class="min-h-screen bg-primary-50 dark:bg-primary-950 flex flex-col">
-      <app-navbar></app-navbar>
+    <div class="min-h-screen md:h-screen flex flex-col bg-[var(--m-bg)] text-[var(--m-ink)] font-sans antialiased">
+      <app-navbar mode="studio"></app-navbar>
 
-      <main class="flex-1 py-3 sm:py-6 md:py-8">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="flex justify-center mb-4 sm:mb-6">
-            <nav
-              aria-label="Workspace Switcher"
-              class="inline-flex p-1 bg-primary-100 dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-800 relative select-none"
-            >
-              <!-- Text to Speech (Inactive) -->
-              <a
-                routerLink="/tts"
-                class="relative z-10 flex items-center justify-center gap-2.5 w-[160px] sm:w-[180px] min-h-[44px] py-2.5 rounded-xl text-sm font-bold transition-colors text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-white group"
-              >
-                <svg class="w-4 h-4 text-primary-500 dark:text-primary-400 group-hover:text-[#6366F1] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
-                </svg>
-                Text to Speech
-              </a>
-
-              <!-- Speech to Text (Active) -->
-              <button
-                type="button"
-                class="relative z-10 flex items-center justify-center gap-2.5 w-[160px] sm:w-[180px] min-h-[44px] py-2.5 rounded-xl text-sm font-bold bg-white dark:bg-primary-800 shadow-sm text-[#6366F1] dark:text-indigo-400 transition-colors"
-              >
-                <svg class="w-4 h-4 text-[#6366F1] dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z M19 10v1a7 7 0 01-14 0v-1 M12 18v4 M8 22h8"></path>
-                </svg>
-                Speech to Text
-              </button>
-            </nav>
-          </div>
-
-          <div class="mb-4 sm:mb-6 motion-safe:animate-slide-up">
-            <h1
-              class="text-4xl md:text-5xl font-bold text-primary-900 dark:text-white tracking-tight mb-4"
-            >
-              Speech to
-              <span
-                class="text-[#6366F1] dark:text-indigo-400"
-                >Text</span
-              >
-            </h1>
-            <p class="text-lg text-primary-600 dark:text-primary-400">
-              Transform your audio files and recorded voice into accurate text instantly.
-            </p>
-          </div>
-
-          <!-- Feature Locked State -->
-          @if (!hasAccess()) {
-            <app-locked-feature-card></app-locked-feature-card>
-          } @else {
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-              <!-- Sidebar: Configuration -->
-              <div class="hidden md:block md:col-span-1 space-y-6">
-                <div
-                  class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-300 dark:border-primary-700 p-6 shadow-lg"
-                >
-                  <h3
-                    class="text-sm font-bold text-primary-900 dark:text-white tracking-wider mb-4"
-                  >
-                    Settings
-                  </h3>
-                  <div class="grid grid-cols-2 lg:grid-cols-1 gap-6">
-                    <div>
-                      <label
-                        class="block text-xs font-semibold text-primary-500 mb-2 tracking-widest"
-                        >Engine</label
-                      >
-                      <app-custom-dropdown
-                        [options]="engines"
-                        [value]="selectedProvider"
-                        (valueChange)="onProviderChange($event)"
-                        [disabled]="isProviderLocked() || isRecording()"
-                        placeholder="Sarvam (Default)"
-                        direction="up"
-                      >
-                      </app-custom-dropdown>
-                      @if (isProviderLocked()) {
-                        <p class="mt-2 text-[10px] text-primary-400 font-medium italic">
-                          * Pro Plus required.
-                        </p>
-                      }
-                    </div>
-                    <div>
-                      <label
-                        class="block text-xs font-semibold text-primary-500 mb-2 tracking-widest"
-                        >Language</label
-                      >
-                      <app-custom-dropdown
-                        [options]="languages"
-                        [value]="selectedLanguage"
-                        (valueChange)="onLanguageChange($event)"
-                        [disabled]="isRecording()"
-                        placeholder="English (IN)"
-                        direction="up"
-                      >
-                      </app-custom-dropdown>
-                    </div>
-                    <div>
-                      <label
-                        class="block text-xs font-semibold text-primary-500 mb-2 tracking-widest"
-                        >Processing Mode</label
-                      >
-                      <app-custom-dropdown
-                        [options]="modes"
-                        [value]="selectedMode"
-                        (valueChange)="selectedMode = $event"
-                        [disabled]="isRecording()"
-                        placeholder="Standard (Transcribe)"
-                        direction="up"
-                      >
-                      </app-custom-dropdown>
-                    </div>
-                    @if (isSarvamSupported()) {
-                      <div class="col-span-2 lg:col-span-1 motion-safe:animate-slide-up">
-                        <label
-                          class="block text-xs font-semibold text-primary-500 mb-2 tracking-widest"
-                          >Narrator Voice</label
-                        >
-                        <app-custom-dropdown
-                          [options]="narratorOptions()"
-                          [value]="selectedNarrator()"
-                          (valueChange)="selectedNarrator.set($event)"
-                          [disabled]="isRecording()"
-                          placeholder="Select Speaker..."
-                          direction="up"
-                        >
-                        </app-custom-dropdown>
-                      </div>
-                    }
-                    <div
-                      class="col-span-2 lg:col-span-1 p-4 bg-primary-50 dark:bg-primary-800/50 rounded-xl border border-primary-200 dark:border-primary-700/50"
-                    >
-                      <div class="flex items-center gap-3 text-brand-blue mb-2">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                          ></path>
-                        </svg>
-                        <span class="text-sm font-bold">Plan Quota</span>
-                      </div>
-                      <p class="text-xs text-primary-600 dark:text-primary-400 leading-relaxed">
-                        Your plan allows files up to {{ maxFileSize }}MB and
-                        {{ maxDuration }} minutes.
-                      </p>
-                    </div>
-                  </div>
+      @if (!hasAccess()) {
+        <main class="flex-1 flex items-center justify-center p-6 bg-[var(--m-sheet)]">
+          <app-locked-feature-card></app-locked-feature-card>
+        </main>
+      } @else {
+        <!-- Two-Pane Speech to Text Studio -->
+        <div class="flex-1 flex flex-col md:flex-row min-h-0 md:overflow-hidden">
+          <!-- Left Capture Setup Rail (340px Desktop) -->
+          <aside class="w-full md:w-[340px] shrink-0 bg-[var(--m-bg)] md:border-r border-b md:border-b-0 border-[var(--m-border)] flex flex-col justify-between p-4 sm:p-6 gap-5 md:overflow-y-auto">
+            <!-- Mobile Compact Bar -->
+            <div class="flex md:hidden items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-[11px] font-semibold text-[var(--m-muted)]">Capture Engine</div>
+                <div class="text-[14px] font-semibold text-[var(--m-ink)] truncate">
+                  {{ selectedProvider === 'SARVAM' ? 'Indian Regional' : 'International' }} · {{ selectedLanguage }}
                 </div>
               </div>
-              <!-- Main: Upload & Results -->
-              <div class="md:col-span-2 flex flex-col gap-6">
-                <!-- Navigation Tabs & Settings Gear (Mobile Only) -->
-                <div class="flex items-center justify-between border-b border-primary-200 dark:border-primary-800 pb-2">
-                  <div class="flex items-center gap-4">
-                    <button
-                      type="button"
-                      (click)="selectRecordTab()"
-                      [disabled]="isRecording() || loading()"
-                      [class]="activeTab() === 'record' ? 'text-[#6366F1] dark:text-indigo-400 border-b-2 border-[#6366F1] font-bold' : 'text-primary-500 dark:text-primary-400 font-medium hover:text-primary-700 dark:hover:text-primary-200'"
-                      class="px-4 py-2 min-h-[44px] text-sm transition-colors flex items-center gap-1.5 disabled:opacity-50"
-                    >
-                      @if (!isProPlusOrAbove()) {
-                        <svg class="w-3.5 h-3.5 text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
-                        </svg>
-                      }
-                      <span>Record Voice</span>
-                      @if (isRecording()) {
-                        <span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">REC</span>
-                      } @else if (recordedBlob()) {
-                        <span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-[#6366F1]/10 text-[#6366F1] dark:text-indigo-400">Ready</span>
-                      }
-                    </button>
-                    <button
-                      type="button"
-                      (click)="activeTab.set('upload')"
-                      [disabled]="isRecording() || loading()"
-                      [class]="activeTab() === 'upload' ? 'text-[#6366F1] dark:text-indigo-400 border-b-2 border-[#6366F1] font-bold' : 'text-primary-500 dark:text-primary-400 font-medium hover:text-primary-700 dark:hover:text-primary-200'"
-                      class="px-4 py-2 min-h-[44px] text-sm transition-colors disabled:opacity-50 flex items-center gap-1.5"
-                    >
-                      <span>Upload File</span>
-                      @if (selectedFile()) {
-                        <span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-[#6366F1]/10 text-[#6366F1] dark:text-indigo-400">Selected</span>
-                      }
-                    </button>
-                  </div>
+              <button
+                type="button"
+                (click)="showSettings.set(true)"
+                class="h-[38px] px-3.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[13px] font-semibold text-[var(--m-cobalt-text)] shrink-0"
+              >
+                Configure Capture
+              </button>
+            </div>
 
-                  <!-- Gear Icon (Visible only on mobile, hidden on tablet/desktop md:) -->
-                  <button
-                    type="button"
-                    (click)="showSettings.set(true)"
-                    aria-label="Open speech to text settings"
-                    class="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center p-2 text-primary-500 hover:text-[#6366F1] dark:text-primary-400 dark:hover:text-white rounded-xl bg-primary-100 hover:bg-primary-200 dark:bg-primary-800 dark:hover:bg-primary-700/80 transition-colors border border-primary-300 dark:border-primary-700/50"
-                    title="Speech to Text Settings"
-                  >
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                    </svg>
-                  </button>
+            <!-- Desktop Configuration Stack -->
+            <div class="hidden md:flex flex-col justify-between flex-1 gap-6 min-h-0">
+              <div class="flex flex-col gap-3.5">
+                <div class="flex items-center justify-between gap-2 pb-1 border-b border-[var(--m-border)]">
+                  <h2 class="font-display text-[16px] font-bold text-[var(--m-ink)] tracking-[-0.2px]">
+                    Capture Setup
+                  </h2>
+                  <span class="text-[12px] font-medium text-[var(--m-cobalt-text)]">
+                    {{ selectedMode }}
+                  </span>
                 </div>
 
+                <div>
+                  <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-1.5">Engine</label>
+                  <app-custom-dropdown
+                    [options]="engines"
+                    [value]="selectedProvider"
+                    (valueChange)="onProviderChange($event)"
+                    [disabled]="isProviderLocked() || isRecording()"
+                    placeholder="Sarvam (Default)"
+                    direction="down"
+                  ></app-custom-dropdown>
+                  @if (isProviderLocked()) {
+                    <p class="mt-1.5 text-[11px] text-[var(--m-muted)] font-medium">
+                      Pro Plus required for additional engines.
+                    </p>
+                  }
+                </div>
+
+                <div>
+                  <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-1.5">Language</label>
+                  <app-custom-dropdown
+                    [options]="languages"
+                    [value]="selectedLanguage"
+                    (valueChange)="onLanguageChange($event)"
+                    [disabled]="isRecording()"
+                    placeholder="English (IN)"
+                    direction="down"
+                  ></app-custom-dropdown>
+                </div>
+
+                <div>
+                  <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-1.5">Processing Mode</label>
+                  <app-custom-dropdown
+                    [options]="modes"
+                    [value]="selectedMode"
+                    (valueChange)="selectedMode = $event"
+                    [disabled]="isRecording()"
+                    placeholder="Standard (Transcribe)"
+                    direction="down"
+                  ></app-custom-dropdown>
+                </div>
+
+                @if (isSarvamSupported()) {
+                  <div class="motion-safe:animate-slide-up">
+                    <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-1.5">Narrator Voice</label>
+                    <app-custom-dropdown
+                      [options]="narratorOptions()"
+                      [value]="selectedNarrator()"
+                      (valueChange)="selectedNarrator.set($event)"
+                      [disabled]="isRecording()"
+                      placeholder="Select Speaker..."
+                      direction="down"
+                    ></app-custom-dropdown>
+                  </div>
+                }
+              </div>
+
+              <!-- STT Session Quota Footer -->
+              <div class="pt-5 border-t border-[var(--m-border)] w-full flex flex-col gap-2">
+                <div class="text-[13px] font-semibold text-[var(--m-ink)] mb-0.5">Session Limits</div>
+                <div class="flex items-center justify-between py-1.5 border-b border-[var(--m-border)] text-[12px]">
+                  <span class="text-[var(--m-muted)]">Max File Size</span>
+                  <span class="font-semibold text-[var(--m-ink)] tabular-nums">{{ maxFileSize }} MB</span>
+                </div>
+                <div class="flex items-center justify-between py-1.5 text-[12px]">
+                  <span class="text-[var(--m-muted)]">Max Audio Length</span>
+                  <span class="font-semibold text-[var(--m-cobalt-text)] tabular-nums">{{ maxDuration }} minutes</span>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Right Main Stage -->
+          <main class="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--m-bg)]">
+            <!-- 52px Mode Bar -->
+            <div class="h-[52px] shrink-0 px-5 sm:px-9 bg-[var(--m-bg)] border-b border-[var(--m-border)] flex items-center justify-between gap-4">
+              <div class="flex items-center gap-6 h-full">
+                <button
+                  type="button"
+                  (click)="selectRecordTab()"
+                  [disabled]="isRecording() || loading()"
+                  [class]="activeTab() === 'record'
+                    ? 'h-full inline-flex items-center gap-2 text-[14px] text-[var(--m-ink)] font-semibold border-b-2 border-[var(--m-cobalt)] -mb-px cursor-pointer whitespace-nowrap disabled:opacity-50'
+                    : 'h-full inline-flex items-center gap-2 text-[14px] text-[var(--m-muted)] hover:text-[var(--m-ink)] font-medium border-b-2 border-transparent -mb-px cursor-pointer whitespace-nowrap disabled:opacity-50'"
+                >
+                  @if (!isProPlusOrAbove()) {
+                    <svg class="w-3.5 h-3.5 text-[var(--m-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                    </svg>
+                  }
+                  <span>Record Voice</span>
+                  @if (isRecording()) {
+                    <span class="px-1.5 py-0.5 text-[10px] font-semibold rounded-[4px] bg-[var(--m-tint-danger)] text-[var(--m-danger-text)]">REC</span>
+                  } @else if (recordedBlob()) {
+                    <span class="px-1.5 py-0.5 text-[10px] font-semibold rounded-[4px] bg-[var(--m-tint-emerald)] text-[var(--m-emerald-text)]">Ready</span>
+                  }
+                </button>
+
+                <button
+                  type="button"
+                  (click)="activeTab.set('upload')"
+                  [disabled]="isRecording() || loading()"
+                  [class]="activeTab() === 'upload'
+                    ? 'h-full inline-flex items-center gap-2 text-[14px] text-[var(--m-ink)] font-semibold border-b-2 border-[var(--m-cobalt)] -mb-px cursor-pointer whitespace-nowrap disabled:opacity-50'
+                    : 'h-full inline-flex items-center gap-2 text-[14px] text-[var(--m-muted)] hover:text-[var(--m-ink)] font-medium border-b-2 border-transparent -mb-px cursor-pointer whitespace-nowrap disabled:opacity-50'"
+                >
+                  <span>Upload Audio File</span>
+                  @if (selectedFile()) {
+                    <span class="px-1.5 py-0.5 text-[10px] font-semibold rounded-[4px] bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)]">Selected</span>
+                  }
+                </button>
+              </div>
+
+              <span class="hidden sm:inline text-[12px] text-[var(--m-muted)]">
+                {{ selectedProvider === 'SARVAM' ? 'Indian Engine' : 'International Engine' }}
+              </span>
+            </div>
+
+            <!-- Scrollable Stage -->
+            <div class="flex-1 overflow-y-auto px-5 sm:px-10 md:px-12 py-6 md:py-9 flex flex-col gap-5 min-h-0">
+              <div class="flex flex-col gap-1.5 max-w-[1000px]">
+                <h1 class="font-display text-[26px] sm:text-[28px] font-bold tracking-[-0.6px] text-[var(--m-ink)] leading-tight">
+                  Speech to Text Workbench
+                </h1>
+                <p class="text-[14px]/[22px] text-[var(--m-muted)] max-w-[660px]">
+                  Record live audio or upload media files to generate accurate transcripts, regional translations, and audio playback.
+                </p>
+              </div>
+
+              <div class="flex flex-col gap-5 max-w-[1000px] w-full">
                 @if (activeTab() === 'upload') {
                   <app-upload-area (fileChange)="onFileSelected($event)"></app-upload-area>
-                  <button
-                    type="button"
-                    (click)="onTranscribe()"
-                    [disabled]="loading() || !selectedFile()"
-                    class="w-full min-h-[48px] py-4 px-6 rounded-2xl font-bold text-white bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed shadow-sm active:scale-[0.98] transition-colors flex items-center justify-center gap-3"
-                  >
-                    @if (loading()) {
-                      <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                        <circle
-                          class="opacity-25"
-                          cx="12"
-                          cy="12"
-                          r="10"
-                          stroke="currentColor"
-                          stroke-width="4"
-                        ></circle>
-                        <path
-                          class="opacity-75"
-                          fill="currentColor"
-                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                        ></path>
-                      </svg>
-                    }
-                    @if (!loading()) {
-                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z M19 10v1a7 7 0 01-14 0v-1 M12 18v4 M8 22h8"
-                        ></path>
-                      </svg>
-                    }
-                    <span>{{ loading() ? 'Transcribing...' : 'Start Transcription' }}</span>
-                  </button>
                 } @else {
                   @if (recordedBlob()) {
                     <!-- Recorded Audio Review State -->
-                    <div class="flex flex-col items-center justify-center p-8 bg-primary-50/50 dark:bg-primary-900/20 border-2 border-dashed border-primary-300 dark:border-primary-700/80 rounded-2xl motion-safe:animate-slide-up gap-6 w-full">
-                      <div class="w-16 h-16 rounded-full bg-[#6366F1]/10 text-[#6366F1] dark:text-indigo-400 flex items-center justify-center">
-                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div class="flex flex-col items-center justify-center p-8 bg-[var(--m-card)] border border-[var(--m-border)] rounded-[8px] motion-safe:animate-slide-up gap-5 w-full">
+                      <div class="w-12 h-12 rounded-[6px] bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] border border-[var(--m-border)] flex items-center justify-center">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
                         </svg>
                       </div>
-                      
+
                       <div class="text-center">
-                        <h4 class="text-base font-bold text-primary-900 dark:text-white">Voice Recording Ready</h4>
-                        <p class="text-xs text-primary-500 mt-1">Review your audio recording before starting transcription</p>
+                        <h4 class="font-display text-base font-bold text-[var(--m-ink)]">Voice Recording Ready</h4>
+                        <p class="text-xs text-[var(--m-muted)] mt-1">Review your captured audio before starting transcription</p>
                       </div>
 
-                      <!-- Custom Playback -->
-                      <div class="w-full max-w-md bg-white dark:bg-primary-900 rounded-xl border border-primary-300 dark:border-primary-700 p-6 shadow-md">
+                      <div class="w-full max-w-md bg-[#111318] rounded-[8px] border border-[#2E3440] p-4 text-[#F3F5F9]">
                         <div class="flex items-center gap-4 w-full">
-                          <!-- Play/Pause Button -->
                           <button
                             type="button"
                             [attr.aria-label]="isPlaying() ? 'Pause recorded audio' : 'Play recorded audio'"
                             (click)="togglePlayback(audioPlayer)"
-                            class="w-12 h-12 rounded-full bg-[#6366F1] hover:bg-[#4F46E5] text-white flex items-center justify-center active:scale-95 transition-colors shadow-sm shrink-0"
+                            class="w-10 h-10 rounded-full bg-[#0F52BA] hover:bg-[#1967D2] text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
                           >
                             @if (!isPlaying()) {
-                              <svg class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                              <svg class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
                                 <path d="M8 5v14l11-7z" />
                               </svg>
                             } @else {
@@ -313,9 +238,8 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                             }
                           </button>
 
-                          <!-- Progress & Times -->
                           <div class="flex-1 min-w-0">
-                            <div class="flex justify-between text-xs text-primary-500 mb-1">
+                            <div class="flex justify-between text-xs text-[#9EA6B3] tabular-nums mb-1">
                               <span>{{ formatTime(currentTime()) }}</span>
                               <span>{{ formatTime(duration()) }}</span>
                             </div>
@@ -327,11 +251,11 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                               [attr.aria-valuemax]="duration()"
                               [attr.aria-valuenow]="currentTime()"
                               (click)="seekAudio(audioPlayer, $event)"
-                              class="w-full h-11 flex items-center cursor-pointer group relative"
+                              class="w-full h-8 flex items-center cursor-pointer relative"
                             >
-                              <span class="w-full h-2 bg-primary-100 dark:bg-primary-800 rounded-full overflow-hidden block">
+                              <span class="w-full h-1.5 bg-[#2E3440] rounded-full overflow-hidden block">
                                 <span
-                                  class="block h-full bg-[#6366F1] rounded-full"
+                                  class="block h-full bg-[#3B82F6] rounded-full"
                                   [style.width.%]="(currentTime() / (duration() || 1)) * 100"
                                 ></span>
                               </span>
@@ -339,7 +263,6 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                           </div>
                         </div>
 
-                        <!-- Hidden Audio Element -->
                         <audio
                           #audioPlayer
                           [src]="audioUrl()"
@@ -350,41 +273,6 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                           (ended)="isPlaying.set(false)"
                           class="hidden"
                         ></audio>
-                      </div>
-
-                      <!-- Action Buttons -->
-                      <div class="flex flex-col sm:flex-row items-center gap-4 w-full max-w-md">
-                        <button
-                          type="button"
-                          (click)="discardRecording()"
-                          [disabled]="loading()"
-                          class="w-full sm:flex-1 min-h-[44px] py-3.5 px-5 rounded-xl font-bold text-primary-700 dark:text-primary-200 bg-primary-100 hover:bg-primary-200 dark:bg-primary-800 dark:hover:bg-primary-700 disabled:opacity-50 transition-colors active:scale-[0.98] flex items-center justify-center gap-2"
-                        >
-                          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                          </svg>
-                          <span>Record Again</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          (click)="transcribeRecordedAudio()"
-                          [disabled]="loading()"
-                          class="w-full sm:flex-1 min-h-[44px] py-3.5 px-5 rounded-xl font-bold text-white bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 transition-colors active:scale-[0.98] flex items-center justify-center gap-2 shadow-sm"
-                        >
-                          @if (loading()) {
-                            <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                            </svg>
-                            <span>Transcribing...</span>
-                          } @else {
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                            </svg>
-                            <span>Transcribe</span>
-                          }
-                        </button>
                       </div>
                     </div>
                   } @else {
@@ -397,26 +285,14 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                   }
                 }
 
-                <!-- Minimal Progress Bar
-                @if (loading()) {
-                  <div class="w-full bg-primary-100 dark:bg-primary-800/50 rounded-full h-1.5 overflow-hidden mb-4 border border-primary-200/30 dark:border-primary-700/20">
-                    <div
-                      class="bg-gradient-to-r from-brand-blue to-brand-purple h-1.5 rounded-full transition-all duration-300 ease-out"
-                      [style.width.%]="transcribeProgress()"
-                    ></div>
-                  </div>
-                }
-                -->
-
                 @if (error()) {
-                  <div
-                    class="p-4 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-xl text-sm font-medium border border-red-200 dark:border-red-800/30 motion-safe:animate-shake"
-                  >
+                  <div class="px-4 py-3 bg-[var(--m-tint-danger)] text-[var(--m-danger-text)] rounded-[6px] text-[13px] font-medium border border-[var(--m-border-danger)]">
                     {{ error() }}
                   </div>
                 }
+
                 @if (result()) {
-                  <app-transcript-card 
+                  <app-transcript-card
                     [result]="result()!"
                     [defaultNarratorVoice]="selectedNarrator()"
                     [defaultNarratorLanguage]="selectedLanguage"
@@ -424,135 +300,189 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                 }
               </div>
             </div>
-          }
 
-          <!-- STT Settings Modal (Mobile Only) -->
-          @if (showSettings()) {
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="stt-settings-title"
-              class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4"
-            >
-              <button
-                type="button"
-                aria-label="Close speech to text settings dialog"
-                class="fixed inset-0 z-0 w-full h-full cursor-default"
-                (click)="showSettings.set(false)"
-              ></button>
-              <div
-                class="relative z-10 bg-white dark:bg-primary-900 rounded-2xl border border-primary-300 dark:border-primary-700 shadow-2xl w-full max-w-md overflow-hidden motion-safe:animate-slide-up flex flex-col max-h-[85vh]"
-              >
-                <!-- Header -->
-                <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 flex items-center justify-between bg-primary-50 dark:bg-primary-800/40">
-                  <div class="flex items-center gap-2">
-                    <svg class="w-5 h-5 text-[#6366F1] dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                    </svg>
-                    <h3 id="stt-settings-title" class="text-base font-bold text-primary-900 dark:text-white">Speech to Text Settings</h3>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Close settings"
-                    (click)="showSettings.set(false)"
-                    class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center -mr-2 text-primary-500 hover:text-primary-700 dark:text-primary-400 dark:hover:text-white rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800 transition-colors"
-                  >
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                    </svg>
-                  </button>
+            <!-- Docked #111318 Bottom Transport Deck -->
+            <footer class="bg-[#111318] border-t border-[#2E3440] px-5 sm:px-9 py-4 flex flex-wrap items-center justify-between gap-4 shrink-0 text-white">
+              @if (activeTab() === 'upload') {
+                <div class="flex items-center gap-3 text-[13px] text-[#9EA6B3]">
+                  <span
+                    class="w-2 h-2 rounded-full shrink-0"
+                    [class.bg-[#10B981]]="!!selectedFile()"
+                    [class.bg-[#555B66]]="!selectedFile()"
+                  ></span>
+                  <span class="truncate max-w-[340px]">
+                    {{ selectedFile()?.name || 'Select an MP3, WAV, M4A, or OGG file above' }}
+                  </span>
                 </div>
 
-                <!-- Body -->
-                <div class="p-6 overflow-y-auto space-y-6 flex-1">
-                  <div>
-                    <label class="block text-xs font-bold text-primary-500 mb-2 tracking-wider">ENGINE</label>
-                    <app-custom-dropdown
-                      [options]="engines"
-                      [value]="selectedProvider"
-                      (valueChange)="onProviderChange($event)"
-                      [disabled]="isProviderLocked() || isRecording()"
-                      placeholder="Sarvam (Default)"
-                      direction="down"
-                    >
-                    </app-custom-dropdown>
-                    @if (isProviderLocked()) {
-                      <p class="mt-2 text-xs text-primary-500 font-medium italic">
-                        * Pro Plus required.
-                      </p>
-                    }
-                  </div>
-
-                  <div>
-                    <label class="block text-xs font-bold text-primary-500 mb-2 tracking-wider">LANGUAGE</label>
-                    <app-custom-dropdown
-                      [options]="languages"
-                      [value]="selectedLanguage"
-                      (valueChange)="onLanguageChange($event)"
-                      [disabled]="isRecording()"
-                      placeholder="English (IN)"
-                      direction="down"
-                    >
-                    </app-custom-dropdown>
-                  </div>
-
-                  <div>
-                    <label class="block text-xs font-bold text-primary-500 mb-2 tracking-wider">PROCESSING MODE</label>
-                    <app-custom-dropdown
-                      [options]="modes"
-                      [value]="selectedMode"
-                      (valueChange)="selectedMode = $event"
-                      [disabled]="isRecording()"
-                      placeholder="Standard (Transcribe)"
-                      direction="down"
-                    >
-                    </app-custom-dropdown>
-                  </div>
-
-                  @if (isSarvamSupported()) {
-                    <div class="motion-safe:animate-slide-up">
-                      <label class="block text-xs font-bold text-primary-500 mb-2 tracking-wider">NARRATOR VOICE</label>
-                      <app-custom-dropdown
-                        [options]="narratorOptions()"
-                        [value]="selectedNarrator()"
-                        (valueChange)="selectedNarrator.set($event)"
-                        [disabled]="isRecording()"
-                        placeholder="Select Speaker..."
-                        direction="down"
-                      >
-                      </app-custom-dropdown>
-                    </div>
+                <button
+                  type="button"
+                  (click)="onTranscribe()"
+                  [disabled]="loading() || !selectedFile()"
+                  class="h-[44px] px-5 rounded-[6px] bg-[#0F52BA] hover:bg-[#1967D2] disabled:opacity-45 disabled:cursor-not-allowed text-white text-[14px] font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0"
+                >
+                  @if (loading()) {
+                    <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                    </svg>
+                    <span>Transcribing...</span>
+                  } @else {
+                    <span>Start Transcription</span>
                   }
-
-                  <div class="p-4 bg-primary-50 dark:bg-primary-800/50 rounded-xl border border-primary-200 dark:border-primary-700/50">
-                    <div class="flex items-center gap-3 text-[#6366F1] dark:text-indigo-400 mb-2">
-                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                      </svg>
-                      <span class="text-sm font-bold">Plan Quota</span>
-                    </div>
-                    <p class="text-xs text-primary-600 dark:text-primary-400 leading-relaxed">
-                      Your plan allows files up to {{ maxFileSize }}MB and {{ maxDuration }} minutes.
-                    </p>
-                  </div>
+                </button>
+              } @else if (recordedBlob()) {
+                <div class="flex items-center gap-3 text-[13px] text-[#9EA6B3]">
+                  <span class="w-2 h-2 rounded-full bg-[#10B981] shrink-0"></span>
+                  <span>Recording ready for transcription</span>
                 </div>
 
-                <!-- Footer -->
-                <div class="px-6 py-4 border-t border-primary-200 dark:border-primary-800 flex justify-end bg-primary-50 dark:bg-primary-800/20">
+                <div class="flex items-center gap-3">
                   <button
                     type="button"
-                    (click)="showSettings.set(false)"
-                    class="min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#6366F1] hover:bg-[#4F46E5] shadow-sm active:scale-[0.98] transition-colors"
+                    (click)="discardRecording()"
+                    [disabled]="loading()"
+                    class="h-[42px] px-4 rounded-[6px] bg-[#181B22] hover:bg-[#222732] border border-[#2E3440] text-white text-[13px] font-semibold disabled:opacity-45 transition-colors cursor-pointer"
                   >
-                    Apply Settings
+                    Record Again
                   </button>
+                  <button
+                    type="button"
+                    (click)="transcribeRecordedAudio()"
+                    [disabled]="loading()"
+                    class="h-[42px] px-5 rounded-[6px] bg-[#0F52BA] hover:bg-[#1967D2] text-white text-[13.5px] font-semibold disabled:opacity-45 transition-colors inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    @if (loading()) {
+                      <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                      </svg>
+                      <span>Transcribing...</span>
+                    } @else {
+                      <span>Transcribe Recording</span>
+                    }
+                  </button>
+                </div>
+              } @else {
+                <div class="flex items-center gap-3 text-[13px] text-[#9EA6B3]">
+                  <span
+                    class="w-2 h-2 rounded-full shrink-0"
+                    [class.bg-[#10B981]]="isRecording()"
+                    [class.animate-pulse]="isRecording()"
+                    [class.bg-[#555B66]]="!isRecording()"
+                  ></span>
+                  <span>
+                    {{ isRecording() ? 'Recording live microphone audio...' : 'Ready for live capture (up to ' + maxDuration + ' minutes per recording)' }}
+                  </span>
+                </div>
+              }
+            </footer>
+          </main>
+        </div>
+
+        <!-- STT Settings Modal (Mobile Only) -->
+        @if (showSettings()) {
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="stt-settings-title"
+            class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          >
+            <button
+              type="button"
+              aria-label="Close speech to text settings dialog"
+              class="fixed inset-0 z-0 w-full h-full cursor-default"
+              (click)="showSettings.set(false)"
+            ></button>
+            <div
+              class="relative z-10 bg-[var(--m-card)] rounded-t-[12px] sm:rounded-[10px] border border-[var(--m-border)] shadow-[var(--shadow-elevated)] w-full max-w-md overflow-hidden motion-safe:animate-slide-up flex flex-col max-h-[85vh]"
+            >
+              <div class="px-5 py-4 border-b border-[var(--m-border)] flex items-center justify-between bg-[var(--m-sheet)]">
+                <h3 id="stt-settings-title" class="font-display text-sm font-bold text-[var(--m-ink)]">Speech to Text Settings</h3>
+                <button
+                  type="button"
+                  aria-label="Close settings"
+                  (click)="showSettings.set(false)"
+                  class="min-w-[36px] min-h-[36px] inline-flex items-center justify-center -mr-1 text-[var(--m-muted)] hover:text-[var(--m-ink)] rounded-[6px] hover:bg-[var(--m-control)] transition-colors"
+                >
+                  &times;
+                </button>
+              </div>
+
+              <div class="p-5 overflow-y-auto space-y-4 flex-1">
+                <div>
+                  <label class="block text-xs font-semibold text-[var(--m-muted)] mb-1.5">Engine</label>
+                  <app-custom-dropdown
+                    [options]="engines"
+                    [value]="selectedProvider"
+                    (valueChange)="onProviderChange($event)"
+                    [disabled]="isProviderLocked() || isRecording()"
+                    placeholder="Sarvam (Default)"
+                    direction="down"
+                  ></app-custom-dropdown>
+                  @if (isProviderLocked()) {
+                    <p class="mt-1.5 text-xs text-[var(--m-muted)] font-medium">
+                      Pro Plus required for additional engines.
+                    </p>
+                  }
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-[var(--m-muted)] mb-1.5">Language</label>
+                  <app-custom-dropdown
+                    [options]="languages"
+                    [value]="selectedLanguage"
+                    (valueChange)="onLanguageChange($event)"
+                    [disabled]="isRecording()"
+                    placeholder="English (IN)"
+                    direction="down"
+                  ></app-custom-dropdown>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-[var(--m-muted)] mb-1.5">Processing Mode</label>
+                  <app-custom-dropdown
+                    [options]="modes"
+                    [value]="selectedMode"
+                    (valueChange)="selectedMode = $event"
+                    [disabled]="isRecording()"
+                    placeholder="Standard (Transcribe)"
+                    direction="down"
+                  ></app-custom-dropdown>
+                </div>
+
+                @if (isSarvamSupported()) {
+                  <div>
+                    <label class="block text-xs font-semibold text-[var(--m-muted)] mb-1.5">Narrator Voice</label>
+                    <app-custom-dropdown
+                      [options]="narratorOptions()"
+                      [value]="selectedNarrator()"
+                      (valueChange)="selectedNarrator.set($event)"
+                      [disabled]="isRecording()"
+                      placeholder="Select Speaker..."
+                      direction="down"
+                    ></app-custom-dropdown>
+                  </div>
+                }
+
+                <div class="pt-3 border-t border-[var(--m-border)] text-xs text-[var(--m-muted)]">
+                  Plan limits: files up to {{ maxFileSize }} MB and {{ maxDuration }} minutes.
                 </div>
               </div>
+
+              <div class="px-5 py-3.5 border-t border-[var(--m-border)] flex justify-end bg-[var(--m-sheet)]">
+                <button
+                  type="button"
+                  (click)="showSettings.set(false)"
+                  class="min-h-[40px] px-5 py-2 rounded-[6px] text-sm font-semibold text-white bg-[#0F52BA] hover:bg-[#1967D2] transition-colors"
+                >
+                  Apply Settings
+                </button>
+              </div>
             </div>
-          }
-        </div>
-      </main>
+          </div>
+        }
+      }
     </div>
   `,
 })

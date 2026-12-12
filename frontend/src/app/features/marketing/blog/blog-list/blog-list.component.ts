@@ -10,133 +10,80 @@ import { BLOG_POSTS } from '../blog.data';
   standalone: true,
   imports: [CommonModule, RouterLink, NavbarComponent, FooterComponent],
   template: `
-    <div class="min-h-screen bg-primary-50 dark:bg-primary-950 flex flex-col">
-      <app-navbar></app-navbar>
+    <div class="min-h-screen bg-[var(--m-sheet)] text-[var(--m-ink)] flex flex-col">
+      <app-navbar mode="public"></app-navbar>
 
-      <main class="flex-1 pt-20 pb-16 md:pt-32 md:pb-24">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="max-w-3xl mb-16 motion-safe:animate-slide-up">
-            <h1
-              class="text-4xl sm:text-5xl font-bold text-primary-900 dark:text-white tracking-tight mb-6"
-            >
-              The
-              <span class="text-[#6366F1] dark:text-[#818CF8]">SpeakIT</span>
-              Blog
+      <main class="flex-1">
+        <!-- Centered Header matching n5JWk.png -->
+        <section class="bg-[var(--m-bg)] border-b border-[var(--m-border)] py-12 lg:py-[52px]">
+          <div class="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-[72px] flex flex-col items-center text-center gap-3">
+            <h1 class="font-display text-3xl sm:text-[38px] font-bold text-[var(--m-ink)] tracking-[-0.9px]">
+              From Mohitur’s Pen: Engineering Notes
             </h1>
-            <p class="text-xl text-primary-600 dark:text-primary-300 leading-relaxed">
-              Honest technical breakdowns, architectural decisions, and the lessons learned while
-              building SpeakIT.
+            <p class="text-[16px] leading-[25px] text-[var(--m-muted)] max-w-[760px]">
+              Production architecture write-ups and lessons learned while building SpeakIT on session security, rate limiting, latency optimization, webhooks, and container workflows.
             </p>
           </div>
+        </section>
 
-          <!-- Featured Article -->
-          @if (posts.length > 0) {
-            <article class="mb-16 motion-safe:animate-slide-up stagger-1">
-              <a
-                [routerLink]="['/blog', posts[0].slug]"
-                class="group block p-4 sm:p-6 -m-4 sm:-m-6 rounded-3xl hover:bg-white dark:hover:bg-primary-900 border border-transparent hover:border-primary-200 dark:hover:border-primary-700 hover:shadow-md transition-colors"
-              >
-                <div class="grid md:grid-cols-2 gap-8 items-center">
-                  <div
-                    class="aspect-[16/9] md:aspect-auto md:h-full w-full rounded-2xl bg-[#6366F1]/10 border border-primary-200 dark:border-primary-700 overflow-hidden flex items-center justify-center"
-                  >
-                    <svg
-                      class="w-20 h-20 text-[#6366F1]/60 dark:text-[#818CF8]/60"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="1.5"
-                        d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"
-                      ></path>
-                    </svg>
-                  </div>
-                  <div class="py-4">
-                    <div class="flex items-center gap-4 text-sm mb-4">
-                      <span
-                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#6366F1]/10 text-[#6366F1] dark:text-[#818CF8] font-semibold"
-                      >
-                        {{ posts[0].category }}
-                      </span>
-                      <time class="text-primary-500 dark:text-primary-400">{{ posts[0].date }}</time>
-                    </div>
-                    <h2
-                      class="text-3xl font-bold text-primary-900 dark:text-white mb-4 group-hover:text-[#6366F1] dark:group-hover:text-[#818CF8] transition-colors"
-                    >
-                      {{ posts[0].title }}
-                    </h2>
-                    <p class="text-lg text-primary-600 dark:text-primary-300 mb-6 line-clamp-3">
-                      {{ posts[0].excerpt }}
-                    </p>
-                    <div class="flex items-center gap-3">
-                      <div
-                        class="w-10 h-10 rounded-full bg-primary-200 dark:bg-primary-700 overflow-hidden"
-                      >
-                        <img
-                          src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='%23e2e8f0'/><circle cx='20' cy='15' r='8' fill='%2394a3b8'/><path d='M4 40c0-10 6-16 16-16s16 6 16 16' fill='%2394a3b8'/></svg>"
-                          alt="Author"
-                          class="w-full h-full object-cover"
-                        />
-                      </div>
-                      <div>
-                        <div class="text-sm font-semibold text-primary-900 dark:text-white">
-                          {{ posts[0].author }}
-                        </div>
-                        <div class="text-xs text-primary-500 dark:text-primary-400">{{ posts[0].authorRole }}</div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </a>
-            </article>
-          }
-
-          <!-- Article Grid -->
-          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-8 motion-safe:animate-slide-up stagger-2">
-            @for (post of posts.slice(1); track post) {
+        <section class="py-10 lg:pb-14">
+          <div class="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-[72px] flex flex-col gap-5">
+            <!-- Dark Featured Article Banner matching n5JWk.png -->
+            @if (posts.length > 0) {
               <article>
-                <a [routerLink]="['/blog', post.slug]" class="group block">
-                  <div
-                    class="aspect-[16/9] w-full rounded-2xl bg-primary-100 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 mb-6 overflow-hidden flex items-center justify-center"
-                  >
-                    <svg
-                      class="w-12 h-12 text-primary-400"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="1.5"
-                        d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"
-                      ></path>
-                    </svg>
+                <a
+                  [routerLink]="['/blog', posts[0].slug]"
+                  class="group block p-8 rounded-[8px] bg-[#111318] border border-[#272E3D] hover:border-[#3B82F6] transition-colors flex flex-col gap-3"
+                >
+                  <div class="text-xs font-semibold text-[#A6ADBB]">
+                    Featured Article &bull; {{ posts[0].category }} &bull; {{ posts[0].date }} ({{ posts[0].readTime }})
                   </div>
-                  <div class="flex items-center gap-4 text-sm mb-3">
-                    <span [ngClass]="'text-' + post.categoryColor" class="font-semibold">{{
-                      post.category
-                    }}</span>
-                    <time class="text-primary-500 dark:text-primary-400">{{ post.date }}</time>
-                  </div>
-                  <h3
-                    class="text-xl font-bold text-primary-900 dark:text-white mb-3 group-hover:text-[#6366F1] dark:group-hover:text-[#818CF8] transition-colors"
-                  >
-                    {{ post.title }}
-                  </h3>
-                  <p class="text-primary-600 dark:text-primary-300 line-clamp-2">
-                    {{ post.excerpt }}
+                  <h2 class="font-display text-[22px] font-bold text-white group-hover:text-[#60A5FA] transition-colors">
+                    {{ posts[0].title }}
+                  </h2>
+                  <p class="text-[14px] leading-[22px] text-[#DCE0E6] max-w-4xl">
+                    {{ posts[0].excerpt }}
                   </p>
+                  <div class="flex flex-wrap items-center gap-2 pt-1">
+                    @for (tag of posts[0].tags.slice(0, 4); track tag) {
+                      <span class="px-2.5 py-1 rounded-[4px] bg-[#222938] border border-[#343E52] text-[11.5px] font-semibold text-[#C7D7FE]">
+                        {{ tag }}
+                      </span>
+                    }
+                  </div>
                 </a>
               </article>
             }
+
+            <!-- 3x2 Clean Article Cards Grid matching n5JWk.png -->
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              @for (post of posts.slice(1); track post) {
+                <article class="bg-[var(--m-card)] rounded-[6px] border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] transition-colors min-h-[268px] p-6 flex flex-col justify-between gap-4">
+                  <a [routerLink]="['/blog', post.slug]" class="group flex flex-col flex-1 justify-between gap-4">
+                    <div class="flex flex-col gap-1.5">
+                      <h3 class="font-display text-[17px] leading-[1.35] font-semibold text-[var(--m-ink)] group-hover:text-[var(--m-cobalt-text)] transition-colors">
+                        {{ post.title }}
+                      </h3>
+                      <div class="text-xs font-medium text-[var(--m-muted)]">
+                        <time>{{ post.date }}</time> &bull; {{ post.readTime }}
+                      </div>
+                      <p class="text-[13.5px] leading-[20px] text-[var(--m-muted)] line-clamp-3 mt-1">
+                        {{ post.excerpt }}
+                      </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      @for (tag of post.tags.slice(0, 3); track tag) {
+                        <span class="px-2.5 py-1 rounded-[4px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border)] text-[11.5px] font-semibold text-[var(--m-cobalt-text)]">
+                          {{ tag }}
+                        </span>
+                      }
+                    </div>
+                  </a>
+                </article>
+              }
+            </div>
           </div>
-        </div>
+        </section>
       </main>
 
       <app-footer></app-footer>

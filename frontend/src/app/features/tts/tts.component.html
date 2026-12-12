@@ -1,98 +1,31 @@
-<div class="min-h-screen bg-primary-50 dark:bg-primary-950">
-  <app-navbar></app-navbar>
+<div class="min-h-screen md:h-screen flex flex-col bg-[var(--m-bg)] text-[var(--m-ink)] font-sans antialiased">
+  <app-navbar mode="studio"></app-navbar>
 
-  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-6 md:py-8">
-    <div class="flex justify-center mb-4 sm:mb-6">
-      <nav
-        aria-label="Workspace Switcher"
-        class="inline-flex p-1 bg-primary-100 dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-800 relative select-none"
-      >
-        <!-- Text to Speech (Active) -->
+  <!-- Two-Pane Studio Workbench -->
+  <div class="flex-1 flex flex-col md:flex-row min-h-0 md:overflow-hidden">
+    <!-- Left Configuration Rail (340px Desktop, Compact Strip Mobile) -->
+    <aside class="w-full md:w-[340px] shrink-0 bg-[var(--m-bg)] md:border-r border-b md:border-b-0 border-[var(--m-border)] flex flex-col justify-between p-4 sm:p-6 gap-5 md:overflow-y-auto">
+      <!-- Mobile Compact Voice Bar -->
+      <div class="flex md:hidden items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-[11px] font-semibold text-[var(--m-muted)]">Active Voice</div>
+          @if (selectedVoice) {
+            <div class="text-[14px] font-semibold text-[var(--m-ink)] truncate">{{ selectedVoice.name }}</div>
+          } @else {
+            <div class="text-[14px] text-[var(--m-muted)]">Select a voice</div>
+          }
+        </div>
         <button
           type="button"
-          class="relative z-10 flex items-center justify-center gap-2.5 w-[160px] sm:w-[180px] min-h-[44px] py-2.5 rounded-xl text-sm font-bold bg-white dark:bg-primary-800 shadow-sm text-[#6366F1] dark:text-indigo-400 transition-colors"
+          (click)="showSettings.set(true)"
+          class="h-[38px] px-3.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[13px] font-semibold text-[var(--m-cobalt-text)] shrink-0"
         >
-          <svg class="w-4 h-4 text-[#6366F1] dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
-          </svg>
-          Text to Speech
-        </button>
-
-        <!-- Speech to Text (Inactive) -->
-        <a
-          routerLink="/stt"
-          class="relative z-10 flex items-center justify-center gap-2.5 w-[160px] sm:w-[180px] min-h-[44px] py-2.5 rounded-xl text-sm font-bold transition-colors text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-white group"
-        >
-          <svg class="w-4 h-4 text-primary-500 dark:text-primary-400 group-hover:text-[#6366F1] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z M19 10v1a7 7 0 01-14 0v-1 M12 18v4 M8 22h8"></path>
-          </svg>
-          Speech to Text
-        </a>
-      </nav>
-    </div>
-
-    <!-- Page Header -->
-    <div class="mb-4 sm:mb-6 motion-safe:animate-fade-in text-center sm:text-left">
-      <h1
-        class="text-4xl md:text-5xl font-bold text-primary-900 dark:text-white tracking-tight mb-2"
-      >
-        @if (mode() === 'text') {
-          Text to
-          <span class="text-[#6366F1] dark:text-indigo-400">Speech</span>
-        } @else {
-          Document to
-          <span class="text-[#6366F1] dark:text-indigo-400">Audiobook</span>
-        }
-      </h1>
-      <p class="text-base sm:text-lg text-primary-600 dark:text-primary-400">
-        @if (mode() === 'text') {
-          Convert text into natural-sounding speech instantly.
-        } @else {
-          Upload PDF documents and synthesize long-form audiobooks asynchronously.
-        }
-      </p>
-    </div>
-
-    <!-- TTS Internal Mode Selector -->
-    <div class="flex justify-center mb-6">
-      <div
-        role="group"
-        aria-label="Synthesis mode"
-        class="inline-flex p-1 bg-primary-100 dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-800 relative select-none"
-      >
-        <button
-          type="button"
-          (click)="switchMode('text')"
-          [attr.aria-pressed]="mode() === 'text'"
-          [class]="mode() === 'text' ? 'bg-white dark:bg-primary-800 text-[#6366F1] dark:text-indigo-400 shadow-sm' : 'text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-white'"
-          class="flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl text-sm font-bold transition-colors"
-        >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
-          </svg>
-          Text to Speech
-        </button>
-
-        <button
-          type="button"
-          (click)="switchMode('document')"
-          [attr.aria-pressed]="mode() === 'document'"
-          [class]="mode() === 'document' ? 'bg-white dark:bg-primary-800 text-[#6366F1] dark:text-indigo-400 shadow-sm' : 'text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-white'"
-          class="flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl text-sm font-bold transition-colors"
-        >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-          </svg>
-          Document to Speech
+          Configure Voice
         </button>
       </div>
-    </div>
 
-    @if (mode() === 'text') {
-    <!-- Main Content Grid -->
-    <div class="grid md:grid-cols-3 gap-3 sm:gap-4 md:gap-6 items-start">
-      <!-- Left Column - Voice Selection & Stats (Desktop Only) -->
-      <div class="hidden md:flex md:col-span-1 flex-col gap-3 sm:gap-4 md:gap-6 motion-safe:animate-slide-up">
+      <!-- Desktop Full Voice Setup & Quota Footer -->
+      <div class="hidden md:flex flex-col justify-between flex-1 gap-6 min-h-0">
         <app-voice-selector
           [voices]="voices"
           [voiceId]="selectedVoiceId"
@@ -101,394 +34,386 @@
           (voiceChange)="handleVoiceChange($event)"
           (filterChanged)="selectedVoiceType = $event"
           (showNotification)="handleNotification($event)"
-        >
-        </app-voice-selector>
+        ></app-voice-selector>
 
-        <app-usage-stats
-          class="hidden md:block"
-          [planType]="authService.currentPlanType()"
-          [textLength]="text.length"
-          [maxChars]="maxChars()"
-        >
-        </app-usage-stats>
-      </div>
-
-      <!-- Right Column - Editor -->
-      <div class="md:col-span-2 flex flex-col gap-3 sm:gap-4 md:gap-6 motion-safe:animate-slide-up stagger-1">
-        <!-- Mobile Settings Header Bar (Mobile Only) -->
-        <div class="md:hidden flex items-center justify-between p-4 bg-white dark:bg-primary-900 border border-primary-300 dark:border-primary-700 rounded-2xl shadow-sm">
-          <div class="flex flex-col gap-0.5">
-            <span class="text-xs font-bold text-primary-500 tracking-wider">SELECTED VOICE</span>
-            <div class="flex items-center gap-1.5">
-              <span class="text-base font-extrabold text-primary-900 dark:text-white">{{ selectedVoice?.name || 'Select Voice' }}</span>
-              @if (selectedVoice) {
-                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary-100 dark:bg-primary-800 text-primary-600 dark:text-primary-400">
-                  {{ selectedVoice.gender }}
-                </span>
-              }
+        @if (mode() === 'text') {
+          <app-usage-stats
+            [planType]="authService.currentPlanType()"
+            [textLength]="text.length"
+            [maxChars]="maxChars()"
+          ></app-usage-stats>
+        } @else {
+          <div class="pt-5 border-t border-[var(--m-border)] w-full flex flex-col gap-2">
+            <div class="text-[13px] font-semibold text-[var(--m-ink)] mb-0.5">Audiobook Specs</div>
+            <div class="flex items-center justify-between py-1.5 border-b border-[var(--m-border)] text-[12px]">
+              <span class="text-[var(--m-muted)]">Source Format</span>
+              <span class="font-semibold text-[var(--m-ink)]">PDF (.pdf)</span>
+            </div>
+            <div class="flex items-center justify-between py-1.5 border-b border-[var(--m-border)] text-[12px]">
+              <span class="text-[var(--m-muted)]">Plan Tier</span>
+              <a routerLink="/settings/plan" class="font-semibold text-[var(--m-cobalt-text)] hover:underline">{{ authService.currentPlanType() }}</a>
+            </div>
+            <div class="flex items-center justify-between py-1.5 text-[12px]">
+              <span class="text-[var(--m-muted)]">Chunking Pipeline</span>
+              <span class="font-semibold text-[var(--m-emerald-text)]">Asynchronous</span>
             </div>
           </div>
+        }
+      </div>
+    </aside>
+
+    <!-- Right Main Stage -->
+    <main class="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--m-bg)]">
+      <!-- 52px Mode Tabs Bar -->
+      <div class="h-[52px] shrink-0 px-5 sm:px-9 bg-[var(--m-bg)] border-b border-[var(--m-border)] flex items-center justify-between gap-4">
+        <div class="flex items-center gap-6 h-full">
           <button
             type="button"
-            (click)="showSettings.set(true)"
-            aria-label="Open voice settings"
-            class="min-w-[44px] min-h-[44px] flex items-center justify-center p-2.5 text-primary-500 hover:text-[#6366F1] dark:text-primary-400 dark:hover:text-white rounded-xl bg-primary-100 hover:bg-primary-200 dark:bg-primary-800 dark:hover:bg-primary-700/80 transition-colors border border-primary-300 dark:border-primary-700/50"
-            title="Voice Settings"
+            (click)="switchMode('text')"
+            [attr.aria-pressed]="mode() === 'text'"
+            [class]="mode() === 'text'
+              ? 'h-full inline-flex items-center text-[14px] text-[var(--m-ink)] font-semibold border-b-2 border-[var(--m-cobalt)] -mb-px cursor-pointer whitespace-nowrap'
+              : 'h-full inline-flex items-center text-[14px] text-[var(--m-muted)] hover:text-[var(--m-ink)] font-medium border-b-2 border-transparent -mb-px cursor-pointer whitespace-nowrap'"
           >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-            </svg>
+            Text Script
+          </button>
+
+          <button
+            type="button"
+            (click)="switchMode('document')"
+            [attr.aria-pressed]="mode() === 'document'"
+            [class]="mode() === 'document'
+              ? 'h-full inline-flex items-center text-[14px] text-[var(--m-ink)] font-semibold border-b-2 border-[var(--m-cobalt)] -mb-px cursor-pointer whitespace-nowrap'
+              : 'h-full inline-flex items-center text-[14px] text-[var(--m-muted)] hover:text-[var(--m-ink)] font-medium border-b-2 border-transparent -mb-px cursor-pointer whitespace-nowrap'"
+          >
+            Document to Audiobook
           </button>
         </div>
-        <app-tts-input
-          [(text)]="text"
-          [maxChars]="maxChars()"
-          [usage]="usage()"
-        >
-        </app-tts-input>
 
-        <button
-          type="button"
-          (click)="convert()"
-          [disabled]="loading() || !text.trim() || !selectedVoiceId"
-          class="w-full min-h-[48px] py-4 px-6 rounded-2xl font-bold text-white bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed shadow-sm active:scale-[0.98] transition-colors flex items-center justify-center gap-3"
-        >
-          @if (loading()) {
-            <svg class="w-5 h-5 motion-safe:animate-spin" fill="none" viewBox="0 0 24 24">
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-              ></path>
-            </svg>
-          }
-          @if (!loading()) {
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"
-              ></path>
-            </svg>
-          }
-          <span>{{ loading() ? 'Generating...' : 'Generate Speech' }}</span>
-        </button>
-
-        <!-- Error Alert -->
-        @if (error()) {
-          <div
-            class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/30 rounded-xl p-4"
-          >
-            <p class="text-sm text-red-600 dark:text-red-400 flex items-center gap-2">
-              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                ></path>
-              </svg>
-              {{ error() }}
-            </p>
-          </div>
-        }
-
-        @if (audioUrl()) {
-          <app-tts-output [audioUrl]="audioUrl()" (download)="download()"> </app-tts-output>
-        }
-      </div>
-    </div>
-    } @else {
-    <!-- Main Content Grid: Document Mode -->
-    <div class="grid md:grid-cols-3 gap-4 md:gap-6 items-start">
-      <!-- Left Column - Voice Selection & Plan Limits -->
-      <div class="hidden md:flex md:col-span-1 flex-col gap-4 md:gap-6 motion-safe:animate-slide-up">
-        <app-voice-selector
-          [voices]="voices"
-          [voiceId]="selectedVoiceId"
-          [userCanUseGlobal]="userCanUseNatural"
-          [userCanUseSarvam]="userCanUseSarvam"
-          (voiceChange)="handleVoiceChange($event)"
-          (filterChanged)="selectedVoiceType = $event"
-          (showNotification)="handleNotification($event)"
-        >
-        </app-voice-selector>
-
-        <!-- Document Quota & Specs Card -->
-        <div class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-300 dark:border-primary-700 p-6 shadow-sm">
-          <div class="flex items-center gap-2.5 mb-3 text-[#6366F1] dark:text-indigo-400">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
-            <h3 class="text-sm font-bold text-primary-900 dark:text-white">Audiobook Specs</h3>
-          </div>
-          <div class="space-y-2 text-xs text-primary-600 dark:text-primary-400">
-            <div class="flex justify-between py-1 border-b border-primary-200 dark:border-primary-800">
-              <span>Plan Tier</span>
-              <span class="font-bold text-primary-900 dark:text-white">{{ authService.currentPlanType() }}</span>
-            </div>
-            <div class="flex justify-between py-1 border-b border-primary-200 dark:border-primary-800">
-              <span>Supported Format</span>
-              <span class="font-bold text-primary-900 dark:text-white">PDF (.pdf)</span>
-            </div>
-            <div class="flex justify-between py-1 border-b border-primary-200 dark:border-primary-800">
-              <span>Chunking Pipeline</span>
-              <span class="font-bold text-emerald-600 dark:text-emerald-400">Asynchronous</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right Column - Document Dropzone, Summary, Progress & Player -->
-      <div class="md:col-span-2 flex flex-col gap-4 md:gap-6 motion-safe:animate-slide-up stagger-1">
-        <!-- Error Banner -->
-        @if (documentError()) {
-          <div class="p-4 rounded-xl bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 flex items-start justify-between gap-3 text-red-700 dark:text-red-300">
-            <div class="flex items-center gap-2">
-              <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-              </svg>
-              <span class="text-sm font-medium">{{ documentError() }}</span>
-            </div>
-            <button type="button" (click)="documentError.set(null)" class="text-red-500 hover:text-red-800">&times;</button>
-          </div>
-        }
-
-        <!-- Upload Dropzone (when no file selected) -->
-        @if (!selectedFile() && !documentAnalysis()) {
-          <div
-            (dragover)="onDragOver($event)"
-            (dragleave)="onDragLeave($event)"
-            (drop)="onFileDropped($event)"
-            [class]="isDragging() ? 'border-[#6366F1] bg-[#6366F1]/5 dark:bg-[#6366F1]/10' : 'border-primary-300 dark:border-primary-700 hover:border-[#6366F1]/60'"
-            class="relative rounded-2xl border-2 border-dashed p-8 md:p-12 text-center transition-colors bg-white dark:bg-primary-900 cursor-pointer shadow-sm group"
-          >
-            <label for="pdf-document-upload" class="sr-only">Upload PDF document</label>
-            <input
-              type="file"
-              id="pdf-document-upload"
-              accept=".pdf,application/pdf"
-              (change)="onFileSelected($event)"
-              class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-              title="Select PDF document"
-            />
-            <div class="flex flex-col items-center justify-center gap-3">
-              <div class="w-16 h-16 rounded-2xl bg-primary-100 dark:bg-primary-800 flex items-center justify-center text-[#6366F1] dark:text-indigo-400">
-                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                </svg>
-              </div>
-              <div>
-                <h3 class="text-lg font-bold text-primary-900 dark:text-white mb-1">Upload PDF Document</h3>
-                <p class="text-sm text-primary-500 dark:text-primary-400">Drag & drop your PDF file here, or click to browse</p>
-              </div>
-              <div class="flex items-center gap-2 mt-2">
-                <span class="text-xs px-2.5 py-1 rounded-full bg-primary-100 dark:bg-primary-800 text-primary-600 dark:text-primary-300 font-semibold">PDF Only</span>
-                <span class="text-xs px-2.5 py-1 rounded-full bg-primary-100 dark:bg-primary-800 text-primary-600 dark:text-primary-300 font-semibold">10,000+ Words</span>
-                <span class="text-xs px-2.5 py-1 rounded-full bg-primary-100 dark:bg-primary-800 text-primary-600 dark:text-primary-300 font-semibold">No Timeouts</span>
-              </div>
-            </div>
-          </div>
-        }
-
-        <!-- Analyzing Indicator -->
-        @if (analyzingDocument()) {
-          <div class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-300 dark:border-primary-700 p-8 text-center shadow-sm">
-            <div class="inline-block motion-safe:animate-spin w-10 h-10 border-4 border-[#6366F1] border-t-transparent rounded-full mb-3"></div>
-            <h4 class="text-base font-bold text-primary-900 dark:text-white">Analyzing Document...</h4>
-            <p class="text-xs text-primary-500 dark:text-primary-400 mt-1">Verifying structure, extracting text, and computing word count</p>
-          </div>
-        }
-
-        <!-- Document Analysis Summary Card -->
-        @if (documentAnalysis(); as doc) {
-          <div class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-300 dark:border-primary-700 p-6 shadow-sm space-y-5">
-            <div class="flex items-start justify-between gap-4">
-              <div class="flex items-center gap-3">
-                <div class="w-12 h-12 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-600 flex items-center justify-center shrink-0">
-                  <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
-                  </svg>
-                </div>
-                <div>
-                  <h4 class="text-base font-bold text-primary-900 dark:text-white line-clamp-1">{{ doc.fileName }}</h4>
-                  <span class="text-xs text-primary-500">{{ (doc.fileSizeBytes / 1024 / 1024) | number:'1.1-2' }} MB</span>
-                </div>
-              </div>
+        <div class="flex items-center gap-4 text-[13px] shrink-0">
+          @if (mode() === 'text') {
+            <span class="hidden sm:inline text-[var(--m-muted)] tabular-nums">
+              {{ text.length | number }} / {{ maxChars() | number }} characters
+            </span>
+            @if (text.length > 0) {
+              <button
+                type="button"
+                (click)="text = ''"
+                class="font-medium text-[var(--m-cobalt-text)] hover:underline cursor-pointer"
+              >
+                Clear Script
+              </button>
+            }
+          } @else {
+            @if (selectedFile() || documentAnalysis()) {
               <button
                 type="button"
                 (click)="clearDocument()"
-                [disabled]="synthesizingJob()"
-                class="min-h-[44px] px-2 text-xs font-semibold text-primary-500 hover:text-red-600 transition-colors disabled:opacity-50"
+                class="font-medium text-[var(--m-cobalt-text)] hover:underline cursor-pointer"
               >
-                Change Document
+                Replace PDF
               </button>
+            }
+          }
+        </div>
+      </div>
+
+      <!-- Scrollable Paper Stage -->
+      <div class="flex-1 overflow-y-auto px-5 sm:px-10 md:px-12 py-6 md:py-9 flex flex-col gap-5 min-h-0">
+        @if (mode() === 'text') {
+          @if (error()) {
+            <div class="px-4 py-3 rounded-[6px] bg-[var(--m-tint-danger)] border border-[var(--m-border-danger)] text-[13px] text-[var(--m-danger-text)] flex items-center gap-2.5 max-w-[780px]">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+              </svg>
+              <span>{{ error() }}</span>
+            </div>
+          }
+
+          <app-tts-input
+            [text]="text"
+            [maxChars]="maxChars()"
+            [usage]="usage()"
+            (textChange)="text = $event"
+            class="flex-1 flex flex-col min-h-0"
+          ></app-tts-input>
+        } @else {
+          <!-- Document to Audiobook Stage -->
+          <div class="flex flex-col gap-4 max-w-[1000px] w-full">
+            <div class="flex flex-col gap-1.5">
+              <h1 class="font-display text-[26px] sm:text-[28px] font-bold tracking-[-0.6px] text-[var(--m-ink)] leading-tight">
+                Document to Audiobook
+              </h1>
+              <p class="text-[14px]/[22px] text-[var(--m-muted)] max-w-[660px]">
+                Analyze multi-page PDF manuscripts, verify character count before synthesis, and process long chapters asynchronously without browser timeouts.
+              </p>
             </div>
 
-            <!-- Stats Grid -->
-            <div class="grid grid-cols-3 gap-3 p-4 bg-primary-50 dark:bg-primary-800/40 rounded-xl border border-primary-200 dark:border-primary-800">
-              <div class="text-center">
-                <span class="block text-xs text-primary-500 font-semibold">Pages</span>
-                <span class="text-lg font-black text-primary-900 dark:text-white">{{ doc.pageCount }}</span>
-              </div>
-              <div class="text-center border-x border-primary-200 dark:border-primary-800">
-                <span class="block text-xs text-primary-500 font-semibold">Words</span>
-                <span class="text-lg font-black text-[#6366F1] dark:text-indigo-400">{{ doc.wordCount | number }}</span>
-              </div>
-              <div class="text-center">
-                <span class="block text-xs text-primary-500 font-semibold">Est. Duration</span>
-                <span class="text-lg font-black text-emerald-600 dark:text-emerald-400">{{ doc.estimatedDurationFormatted }}</span>
-              </div>
-            </div>
-
-            <!-- Synthesis Action or Progress -->
-            @if (synthesizingJob()) {
-              <div class="p-4 bg-[#6366F1]/5 dark:bg-[#6366F1]/10 rounded-xl border border-[#6366F1]/20 space-y-3">
-                <div class="flex items-center justify-between text-xs font-bold text-[#6366F1] dark:text-indigo-400">
-                  <span class="flex items-center gap-2">
-                    <svg class="w-4 h-4 motion-safe:animate-spin" fill="none" viewBox="0 0 24 24">
-                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                    </svg>
-                    Synthesizing Audiobook...
-                  </span>
-                  <span>{{ activeJob()?.progressPercent || 0 }}%</span>
-                </div>
-                <div class="w-full bg-primary-200 dark:bg-primary-800 rounded-full h-2.5 overflow-hidden">
-                  <div
-                    class="bg-[#6366F1] h-2.5 rounded-full transition-[width] duration-300"
-                    [style.width.%]="activeJob()?.progressPercent || 0"
-                  ></div>
-                </div>
-                <div class="flex justify-between text-xs text-primary-500">
-                  <span>Chunk {{ activeJob()?.completedChunks || 0 }} of {{ activeJob()?.totalChunks || 1 }}</span>
-                  <span>Audiobook chunks are combined automatically</span>
-                </div>
-              </div>
-            } @else if (jobComplete() && jobAudioUrl()) {
-              <div class="space-y-4 pt-2">
-                <div class="flex items-center gap-2 text-emerald-600 text-sm font-bold">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            @if (documentError()) {
+              <div class="px-4 py-3 rounded-[6px] bg-[var(--m-tint-danger)] border border-[var(--m-border-danger)] flex items-center justify-between gap-3 text-[13px] text-[var(--m-danger-text)]">
+                <div class="flex items-center gap-2.5">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                   </svg>
-                  <span>Audiobook Complete!</span>
+                  <span>{{ documentError() }}</span>
                 </div>
-                <audio [src]="jobAudioUrl()" controls class="w-full rounded-xl"></audio>
-                <div class="flex items-center gap-3">
-                  <button
-                    type="button"
-                    (click)="downloadAudiobook()"
-                    class="flex-1 min-h-[44px] py-3 px-4 rounded-xl font-bold text-white bg-[#6366F1] hover:bg-[#4F46E5] shadow-sm transition-colors flex items-center justify-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                <button
+                  type="button"
+                  (click)="documentError.set(null)"
+                  aria-label="Dismiss error"
+                  class="min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-[4px] hover:opacity-75 cursor-pointer"
+                >
+                  &times;
+                </button>
+              </div>
+            }
+
+            @if (!selectedFile() && !documentAnalysis()) {
+              <div
+                (dragover)="onDragOver($event)"
+                (dragleave)="onDragLeave($event)"
+                (drop)="onFileDropped($event)"
+                [class]="isDragging()
+                  ? 'w-full px-5 py-4.5 rounded-[8px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors'
+                  : 'w-full px-5 py-4.5 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors'"
+              >
+                <div class="flex items-center gap-3.5 min-w-0">
+                  <div class="w-[40px] h-[40px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] flex items-center justify-center shrink-0 text-[var(--m-cobalt-text)]">
+                    <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v11m0-11l-4 4m4-4l4 4"></path>
                     </svg>
-                    Download Audiobook (.mp3)
-                  </button>
-                  <button
-                    type="button"
-                    (click)="clearDocument()"
-                    class="min-h-[44px] py-3 px-4 rounded-xl font-semibold text-primary-700 dark:text-primary-300 bg-primary-100 dark:bg-primary-800 hover:bg-primary-200 transition-colors"
-                  >
-                    New Document
-                  </button>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-[15px] font-semibold text-[var(--m-ink)] truncate">
+                      Upload PDF Document
+                    </h3>
+                    <p class="text-[13px] text-[var(--m-muted)]">
+                      Drag and drop a manuscript (.pdf) or browse to analyze characters before generating.
+                    </p>
+                  </div>
+                </div>
+
+                <label class="h-[40px] px-4 rounded-[6px] bg-[#0F52BA] hover:bg-[#1967D2] text-white text-[13.5px] font-semibold inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors">
+                  <span>Upload PDF</span>
+                  <input
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    (change)="onFileSelected($event)"
+                    class="hidden"
+                  />
+                </label>
+              </div>
+            }
+
+            @if (analyzingDocument()) {
+              <div class="p-6 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] flex items-center gap-3.5">
+                <svg class="w-5 h-5 animate-spin text-[var(--m-cobalt-text)] shrink-0" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                </svg>
+                <div>
+                  <h4 class="text-[15px] font-semibold text-[var(--m-ink)]">Analyzing Document...</h4>
+                  <p class="text-[13px] text-[var(--m-muted)]">Extracting text layers and calculating chapter timing.</p>
                 </div>
               </div>
-            } @else {
-              <button
-                type="button"
-                (click)="synthesizeDocument()"
-                class="w-full min-h-[48px] py-4 px-6 rounded-2xl font-bold text-white bg-[#6366F1] hover:bg-[#4F46E5] shadow-sm active:scale-[0.98] transition-colors flex items-center justify-center gap-3"
-              >
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                </svg>
-                <span>Generate Audiobook with {{ selectedVoice?.name || 'Selected Voice' }}</span>
-              </button>
+            }
+
+            @if (documentAnalysis(); as doc) {
+              <div class="p-6 rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] flex flex-col gap-5">
+                <div class="pb-4 border-b border-[var(--m-border)] flex items-center justify-between gap-4 flex-wrap">
+                  <div class="min-w-0">
+                    <h4 class="text-[16px] font-semibold text-[var(--m-ink)] truncate">{{ doc.fileName }}</h4>
+                    <p class="text-[13px] text-[var(--m-muted)] mt-0.5">
+                      {{ (doc.fileSizeBytes / 1024 / 1024) | number:'1.1-2' }} MB staged for synthesis
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span class="px-2.5 py-1 rounded-[4px] bg-[var(--m-tint-emerald)] text-[12px] font-semibold text-[var(--m-emerald-text)]">
+                      READY
+                    </span>
+                    <button
+                      type="button"
+                      (click)="clearDocument()"
+                      class="text-[13px] font-medium text-[var(--m-cobalt-text)] hover:underline cursor-pointer"
+                    >
+                      Change Document
+                    </button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-5">
+                  <div class="flex flex-col gap-1">
+                    <span class="text-[12px] text-[var(--m-muted)]">Page Count</span>
+                    <span class="font-display text-[20px] font-bold text-[var(--m-ink)] tabular-nums">{{ doc.pageCount }} pages</span>
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <span class="text-[12px] text-[var(--m-muted)]">Word Count</span>
+                    <span class="font-display text-[20px] font-bold text-[var(--m-cobalt-text)] tabular-nums">{{ doc.wordCount | number }}</span>
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <span class="text-[12px] text-[var(--m-muted)]">Est. Runtime</span>
+                    <span class="font-display text-[20px] font-bold text-[var(--m-emerald-text)] tabular-nums">{{ doc.estimatedDurationFormatted }}</span>
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <span class="text-[12px] text-[var(--m-muted)]">Processing</span>
+                    <span class="font-display text-[17px] font-bold text-[var(--m-ink)]">Async Chunking</span>
+                  </div>
+                </div>
+
+                @if (synthesizingJob()) {
+                  <div class="pt-4 border-t border-[var(--m-border)] flex flex-col gap-2">
+                    <div class="flex items-center justify-between text-[13px]">
+                      <span class="font-semibold text-[var(--m-ink)]">Synthesizing Audiobook Chapters...</span>
+                      <span class="font-semibold text-[var(--m-cobalt-text)] tabular-nums">{{ activeJob()?.progressPercent || 0 }}%</span>
+                    </div>
+                    <div class="w-full h-[6px] bg-[var(--m-control)] rounded-[3px] overflow-hidden">
+                      <div
+                        class="bg-[var(--m-cobalt)] h-full rounded-[3px] transition-[width] duration-300"
+                        [style.width.%]="activeJob()?.progressPercent || 0"
+                      ></div>
+                    </div>
+                  </div>
+                } @else if (jobComplete() && jobAudioUrl()) {
+                  <div class="pt-4 border-t border-[var(--m-border)] flex flex-col gap-3">
+                    <div class="text-[13px] font-semibold text-[var(--m-emerald-text)]">Audiobook Ready for Playback</div>
+                    <audio [src]="jobAudioUrl()" controls class="w-full rounded-[6px]"></audio>
+                  </div>
+                }
+              </div>
             }
           </div>
         }
       </div>
-    </div>
-    }
+
+      <!-- Docked #111318 Bottom Transport Deck -->
+      <footer class="bg-[#111318] border-t border-[#2E3440] px-5 sm:px-9 py-4 flex flex-wrap items-center justify-between gap-4 shrink-0 text-white">
+        @if (mode() === 'text') {
+          <div class="flex items-center gap-4">
+            <button
+              type="button"
+              (click)="convert()"
+              [disabled]="loading() || !text.trim() || !selectedVoiceId"
+              class="h-[44px] px-5 rounded-[6px] bg-[#0F52BA] hover:bg-[#1967D2] disabled:opacity-45 disabled:cursor-not-allowed text-white text-[14px] font-semibold inline-flex items-center gap-2.5 transition-colors cursor-pointer shrink-0"
+            >
+              @if (loading()) {
+                <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                </svg>
+                <span>Synthesizing...</span>
+              } @else {
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"></path>
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"></path>
+                </svg>
+                <span>Synthesize Audio</span>
+              }
+            </button>
+
+            @if (!audioUrl() && selectedVoice) {
+              <span class="hidden sm:inline text-[13px] text-[#9EA6B3]">
+                Voice ready: <strong class="text-white font-medium">{{ selectedVoice.name }}</strong>
+              </span>
+            }
+          </div>
+
+          @if (audioUrl()) {
+            <app-tts-output [audioUrl]="audioUrl()" (download)="download()"></app-tts-output>
+          }
+        } @else {
+          <div class="flex flex-wrap items-center gap-3">
+            @if (jobComplete() && jobAudioUrl()) {
+              <button
+                type="button"
+                (click)="downloadAudiobook()"
+                class="h-[44px] px-5 rounded-[6px] bg-[#0F52BA] hover:bg-[#1967D2] text-white text-[14px] font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path>
+                </svg>
+                <span>Download Audiobook</span>
+              </button>
+              <button
+                type="button"
+                (click)="clearDocument()"
+                class="h-[44px] px-4 rounded-[6px] bg-[#181B22] hover:bg-[#222732] border border-[#2E3440] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+              >
+                New Document
+              </button>
+            } @else if (documentAnalysis()) {
+              <button
+                type="button"
+                (click)="synthesizeDocument()"
+                [disabled]="synthesizingJob() || !selectedVoiceId"
+                class="h-[44px] px-5 rounded-[6px] bg-[#0F52BA] hover:bg-[#1967D2] disabled:opacity-45 disabled:cursor-not-allowed text-white text-[14px] font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+              >
+                <span>{{ synthesizingJob() ? 'Synthesizing Chapters...' : 'Generate Audiobook' }}</span>
+              </button>
+            } @else {
+              <span class="text-[13px] text-[#9EA6B3]">
+                Upload a PDF manuscript above to inspect page count and start asynchronous narration.
+              </span>
+            }
+          </div>
+        }
+      </footer>
+    </main>
   </div>
 
-  <!-- Settings Modal (Mobile Only) -->
+  <!-- Mobile Voice Settings Modal -->
   @if (showSettings()) {
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="tts-settings-title"
-      class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4"
+      class="fixed inset-0 z-50 md:hidden bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
       <button
         type="button"
-        aria-label="Close voice settings dialog"
-        class="fixed inset-0 z-0 w-full h-full cursor-default"
+        aria-label="Close voice settings overlay"
         (click)="showSettings.set(false)"
+        class="fixed inset-0 z-0 w-full h-full cursor-default"
       ></button>
       <div
-        class="relative z-10 bg-white dark:bg-primary-950 rounded-2xl border border-primary-300 dark:border-primary-800 shadow-2xl w-full max-w-lg overflow-hidden motion-safe:animate-slide-up flex flex-col max-h-[85vh]"
+        class="relative z-10 w-full sm:max-w-md bg-[var(--m-card)] border-t sm:border border-[var(--m-border)] rounded-t-[12px] sm:rounded-[10px] p-5 max-h-[85vh] overflow-y-auto flex flex-col gap-5"
       >
-        <!-- Header -->
-        <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 flex items-center justify-between bg-primary-50 dark:bg-primary-900/50">
-          <div class="flex items-center gap-2">
-            <svg class="w-5 h-5 text-[#6366F1] dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-            </svg>
-            <h3 id="tts-settings-title" class="text-base font-bold text-primary-900 dark:text-white">Text to Speech Settings</h3>
-          </div>
+        <div class="flex items-center justify-between border-b border-[var(--m-border)] pb-3">
+          <h2 id="tts-settings-title" class="font-display text-[17px] font-bold text-[var(--m-ink)]">Voice Settings</h2>
           <button
             type="button"
+            (click)="showSettings.set(false)"
             aria-label="Close voice settings"
-            (click)="showSettings.set(false)"
-            class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center -mr-2 text-primary-500 hover:text-primary-700 dark:text-primary-400 dark:hover:text-white rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800 transition-colors"
+            class="w-8 h-8 rounded-[6px] flex items-center justify-center text-[var(--m-muted)] hover:bg-[var(--m-control)]"
           >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-            </svg>
+            &times;
           </button>
         </div>
 
-        <!-- Body with scroll area -->
-        <div class="p-6 overflow-y-auto space-y-6 flex-1">
-          <div>
-            <div class="block text-xs font-bold text-primary-500 mb-2">Voice Selection</div>
-            <app-voice-selector
-              [voices]="voices"
-              [voiceId]="selectedVoiceId"
-              [userCanUseGlobal]="userCanUseNatural"
-              [userCanUseSarvam]="userCanUseSarvam"
-              (voiceChange)="handleVoiceChange($event); showSettings.set(false)"
-              (filterChanged)="selectedVoiceType = $event"
-              (showNotification)="handleNotification($event)"
-            >
-            </app-voice-selector>
-          </div>
-        </div>
+        <app-voice-selector
+          [voices]="voices"
+          [voiceId]="selectedVoiceId"
+          [userCanUseGlobal]="userCanUseNatural"
+          [userCanUseSarvam]="userCanUseSarvam"
+          (voiceChange)="handleVoiceChange($event)"
+          (filterChanged)="selectedVoiceType = $event"
+          (showNotification)="handleNotification($event)"
+        ></app-voice-selector>
 
-        <!-- Footer -->
-        <div class="px-6 py-4 border-t border-primary-200 dark:border-primary-800 flex justify-end bg-primary-50 dark:bg-primary-900/30">
-          <button
-            type="button"
-            (click)="showSettings.set(false)"
-            class="min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#6366F1] hover:bg-[#4F46E5] shadow-sm active:scale-[0.98] transition-colors"
-          >
-            Apply Settings
-          </button>
-        </div>
+        @if (mode() === 'text') {
+          <app-usage-stats
+            [planType]="authService.currentPlanType()"
+            [textLength]="text.length"
+            [maxChars]="maxChars()"
+          ></app-usage-stats>
+        }
+
+        <button
+          type="button"
+          (click)="showSettings.set(false)"
+          class="w-full h-[42px] rounded-[6px] bg-[#0F52BA] text-white text-[14px] font-semibold"
+        >
+          Done
+        </button>
       </div>
     </div>
   }

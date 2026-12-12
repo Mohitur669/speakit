@@ -11,28 +11,22 @@ import { ToastService } from '../../../core/services/toast.service';
   standalone: true,
   imports: [CommonModule, FormsModule, NavbarComponent],
   template: `
-    <div class="min-h-screen bg-primary-50 dark:bg-primary-950 flex flex-col">
-      <app-navbar></app-navbar>
+    <div class="min-h-screen bg-[var(--m-sheet)] text-[var(--m-ink)] flex flex-col font-sans antialiased">
+      <app-navbar mode="studio"></app-navbar>
 
-      <div class="flex-1 flex items-center justify-center p-4">
-        <div class="w-full max-w-md bg-white dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-700 shadow-xl overflow-hidden p-8">
-          
-          <div class="text-center mb-8">
-            <div class="w-16 h-16 bg-brand-blue/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg class="w-8 h-8 text-brand-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
-              </svg>
-            </div>
-            <h2 class="text-2xl font-bold text-primary-900 dark:text-white">Security Verification</h2>
-            <p class="text-sm text-primary-500 dark:text-primary-400 mt-2">
-              Please enter your current password and the OTP sent to your current email to confirm these changes.
+      <div class="flex-1 flex items-center justify-center p-4 sm:p-8">
+        <div class="w-full max-w-[420px] bg-[var(--m-card)] rounded-[8px] border border-[var(--m-border)] p-[28px] flex flex-col gap-[18px]">
+          <div class="flex flex-col gap-1.5">
+            <h2 class="font-display text-[22px] font-bold text-[var(--m-ink)] leading-tight">Security Verification</h2>
+            <p class="text-[13px]/[20px] text-[var(--m-muted)]">
+              Enter your current password and the 6-digit OTP sent to verify profile or email updates.
             </p>
           </div>
 
-          <form (submit)="onSubmit()" class="space-y-6">
-            <div>
-              <label for="sec-current-pass" class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2">
-                Current Password <span class="text-red-500">*</span>
+          <form (submit)="onSubmit()" class="flex flex-col gap-[18px]">
+            <div class="flex flex-col gap-1.5">
+              <label for="sec-current-pass" class="text-[12px] font-semibold text-[var(--m-muted)]">
+                Current Password
               </label>
               <div class="relative">
                 <input
@@ -43,15 +37,15 @@ import { ToastService } from '../../../core/services/toast.service';
                   autocomplete="current-password"
                   required
                   placeholder="Enter current password"
-                  class="w-full min-h-[44px] pl-4 pr-12 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
+                  class="w-full h-[42px] pl-[14px] pr-11 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[14px] text-[var(--m-ink)] placeholder-[var(--m-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors"
                 />
                 <button
                   type="button"
                   (click)="showPass = !showPass"
                   [attr.aria-label]="showPass ? 'Hide password' : 'Show password'"
-                  class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-primary-400 hover:text-primary-600"
+                  class="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-[var(--m-muted)] hover:text-[var(--m-ink)]"
                 >
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     @if (!showPass) {
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
                     }
@@ -63,9 +57,9 @@ import { ToastService } from '../../../core/services/toast.service';
               </div>
             </div>
 
-            <div>
-              <label for="sec-otp" class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2">
-                Verification Code (OTP) <span class="text-red-500">*</span>
+            <div class="flex flex-col gap-1.5">
+              <label for="sec-otp" class="text-[12px] font-semibold text-[var(--m-muted)]">
+                Verification Code
               </label>
               <input
                 id="sec-otp"
@@ -76,36 +70,36 @@ import { ToastService } from '../../../core/services/toast.service';
                 autocomplete="one-time-code"
                 required
                 placeholder="Enter 6-digit OTP"
-                class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
+                class="w-full h-[46px] px-[14px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[16px] font-display font-semibold tracking-[0.25em] text-[var(--m-ink)] placeholder-[var(--m-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors tabular-nums"
               />
             </div>
 
             @if (error()) {
-              <div role="alert" class="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm">
+              <div role="alert" class="p-3 rounded-[6px] bg-[var(--m-tint-danger)] border border-[var(--m-border-danger)] text-[var(--m-danger-text)] text-sm">
                 {{ error() }}
               </div>
             }
 
-            <div class="flex gap-4">
+            <div class="flex gap-[10px] pt-1">
               <button
                 type="button"
                 (click)="goBack()"
-                class="flex-1 min-h-[44px] py-3 rounded-xl bg-primary-100 dark:bg-primary-800 text-primary-700 dark:text-primary-200 font-bold hover:bg-primary-200 dark:hover:bg-primary-700 transition-colors"
+                class="flex-1 h-[42px] px-[18px] rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] text-[14px] font-medium text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors"
               >
-                Cancel
+                Discard Updates
               </button>
               <button
                 type="submit"
                 [disabled]="loading() || !currentPassword || !otp"
-                class="flex-1 min-h-[44px] py-3 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold shadow-sm transition-colors flex justify-center items-center gap-2"
+                class="flex-1 h-[42px] px-[18px] rounded-[6px] bg-[#0F52BA] hover:bg-[#1967D2] disabled:opacity-50 disabled:cursor-not-allowed text-white text-[14px] font-semibold transition-colors flex justify-center items-center gap-2 cursor-pointer"
               >
                 @if (loading()) {
-                  <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                   </svg>
                 }
-                Confirm
+                Confirm Changes
               </button>
             </div>
           </form>

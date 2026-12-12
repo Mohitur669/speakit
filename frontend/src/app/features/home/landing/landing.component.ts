@@ -2,8 +2,19 @@
  * Landing page component displaying marketing content,
  * feature highlights, pricing, and trust indicators.
  */
-import { Component, inject, OnInit, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  Component,
+  inject,
+  OnInit,
+  OnDestroy,
+  AfterViewInit,
+  ViewChild,
+  ElementRef,
+  signal,
+  computed,
+  PLATFORM_ID,
+} from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink, Router } from '@angular/router';
 import { NavbarComponent } from '../../../shared/components/navbar/navbar.component';
 import { FooterComponent } from '../../../shared/components/footer/footer.component';
@@ -11,959 +22,656 @@ import { RazorpayService } from '../../../core/services/razorpay.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { FeatureFlagService } from '../../../core/services/feature-flag.service';
 
+interface HeroSample {
+  id: 'indian' | 'neural' | 'broadcast';
+  label: string;
+  voice: string;
+  spec: string;
+  quote: string;
+  status: string;
+}
+
 @Component({
   selector: 'app-landing',
   standalone: true,
   imports: [CommonModule, RouterLink, NavbarComponent, FooterComponent],
   template: `
-    <div class="min-h-screen bg-primary-50 dark:bg-primary-950 transition-colors duration-300">
-      <app-navbar></app-navbar>
+    <div class="min-h-screen bg-[var(--m-bg)] text-[var(--m-ink)] flex flex-col">
+      <app-navbar mode="public"></app-navbar>
 
-      <!-- Hero Section -->
+      <!-- Hero Split with Fluid Acoustic Wave Dot Matrix -->
       <section
         id="home"
-        class="relative pt-16 md:pt-24 pb-20 md:pb-28 overflow-hidden scroll-mt-16"
+        (mousemove)="onHeroMouseMove($event)"
+        (mouseleave)="onHeroMouseLeave()"
+        class="relative w-full min-h-[492px] bg-[var(--m-hero)] border-b border-[var(--m-border)] overflow-hidden scroll-mt-16 flex items-center"
       >
+        <!-- Fluid Halo Glows & Interactive Canvas Wave Matrix -->
         <div
-          class="absolute top-0 left-1/2 -translate-x-1/2 w-[720px] h-[480px] bg-[#6366F1]/5 dark:bg-[#6366F1]/10 rounded-full blur-[120px] -z-10"
+          class="pointer-events-none absolute left-[32%] top-[40px] w-[480px] h-[360px] rounded-full blur-[36px] bg-[var(--m-halo)]"
+          aria-hidden="true"
         ></div>
+        <div
+          class="pointer-events-none absolute left-[64%] top-[120px] w-[420px] h-[320px] rounded-full blur-[32px] bg-[#60A5FA]/10"
+          aria-hidden="true"
+        ></div>
+        <canvas
+          #waveCanvas
+          class="pointer-events-none absolute inset-0 w-full h-full"
+          aria-hidden="true"
+        ></canvas>
 
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="text-center max-w-3xl mx-auto">
-            <!-- Release Note Pill -->
-            <div
-              class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-800 shadow-sm mb-8 motion-safe:animate-fade-in"
-            >
-              <svg
-                class="w-4 h-4 text-[#6366F1] dark:text-[#818CF8]"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
+        <!-- Hero Content Row -->
+        <div class="relative z-10 w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-[72px] py-14 lg:py-16">
+          <div class="flex flex-col lg:flex-row items-center gap-10 lg:gap-[56px]">
+            <!-- Hero Copy Col -->
+            <div class="flex-1 w-full flex flex-col gap-[22px] items-start text-left">
+              <h1
+                class="font-display text-4xl sm:text-[48px] lg:text-[52px] lg:leading-[56px] font-bold text-[var(--m-ink)] tracking-[-1.4px]"
               >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5c1.738 0 3.147.162 4.249.448"
-                ></path>
-              </svg>
-              <span class="text-sm font-medium text-primary-700 dark:text-primary-200"
-                >Now supporting 10+ Indian Regional Languages</span
+                Voice synthesis and transcription built for regional scale.
+              </h1>
+              <p
+                class="text-[17px] sm:text-[18px] leading-[28px] text-[var(--m-muted)] max-w-[540px]"
               >
+                Produce broadcast narration in 30+ Indian and global languages, convert long PDFs into
+                audiobooks, and capture live speech with low-latency accuracy.
+              </p>
+              <div class="flex flex-wrap items-center gap-[14px] pt-[6px]">
+                <button
+                  type="button"
+                  (click)="onStartTrial()"
+                  class="h-[46px] px-[22px] inline-flex items-center justify-center rounded-[6px] bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] text-white text-[15px] font-semibold transition-colors whitespace-nowrap"
+                >
+                  Open Studio
+                </button>
+                <a
+                  routerLink="/"
+                  fragment="pricing"
+                  class="h-[46px] px-[22px] inline-flex items-center justify-center rounded-[6px] bg-[var(--m-control)] hover:bg-[var(--m-sheet)] border border-[var(--m-border)] text-[var(--m-ink)] text-[15px] font-medium transition-colors whitespace-nowrap"
+                >
+                  View Pricing
+                </a>
+              </div>
             </div>
 
-            <!-- Headline -->
-            <h1
-              class="text-4xl sm:text-5xl md:text-6xl font-bold text-primary-900 dark:text-white tracking-tight leading-[1.1] mb-6 motion-safe:animate-slide-up"
-            >
-              Transform text into
-              <span class="text-[#6366F1] dark:text-[#818CF8]"> lifelike speech</span>
-            </h1>
-
-            <!-- Subheadline -->
-            <p
-              class="text-lg sm:text-xl text-primary-600 dark:text-primary-300 max-w-2xl mx-auto mb-10 motion-safe:animate-slide-up stagger-1"
-            >
-              AI voice generation and transcription featuring Indian Regional, Natural AI, and
-              Neural voices for creators and teams.
-            </p>
-
-            <!-- CTAs -->
+            <!-- Acoustic Preview Deck -->
             <div
-              class="flex flex-col sm:flex-row items-center justify-center gap-4 motion-safe:animate-slide-up stagger-2"
+              class="w-full lg:w-[560px] shrink-0 bg-[#111318] border border-[#272E3D] rounded-[8px] p-6 flex flex-col gap-[18px] text-white"
             >
-              <button
-                (click)="onStartTrial()"
-                class="w-full sm:w-auto min-h-[48px] px-8 py-3 text-base font-semibold text-white bg-[#6366F1] hover:bg-[#4F46E5] rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2"
-              >
-                {{ authService.currentUser() ? 'Go to Studio' : 'Start Free Trial' }}
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M13 7l5 5m0 0l-5 5m5-5H6"
-                  ></path>
-                </svg>
-              </button>
-              <a
-                [routerLink]="authService.currentUser() ? '/tts' : '/login'"
-                class="w-full sm:w-auto min-h-[48px] px-8 py-3 text-base font-semibold text-primary-700 dark:text-primary-200 bg-white dark:bg-primary-900 hover:bg-primary-100 dark:hover:bg-primary-800 border border-primary-200 dark:border-primary-700 rounded-xl transition-colors flex items-center justify-center gap-2"
-              >
-                {{ authService.currentUser() ? 'Open App' : 'Sign In' }}
-              </a>
+              <!-- Engine Pills + Status -->
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-[14px] border-b border-[#2E3440]">
+                <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Sample voice modes">
+                  @for (sample of heroSamples; track sample.id) {
+                    <button
+                      type="button"
+                      role="tab"
+                      [attr.aria-selected]="activeSampleId() === sample.id"
+                      (click)="selectHeroSample(sample.id)"
+                      class="px-3 py-1.5 rounded-[4px] text-xs transition-colors"
+                      [class]="
+                        activeSampleId() === sample.id
+                          ? 'bg-[#0F52BA] text-white font-semibold'
+                          : 'bg-[#1C2029] text-[#A6ADBB] hover:text-white font-medium'
+                      "
+                    >
+                      {{ sample.label }}
+                    </button>
+                  }
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="w-[7px] h-[7px] rounded-full bg-[#0D9468]" aria-hidden="true"></span>
+                  <span class="text-xs font-medium text-[#D1D6DF]">{{ activeSample().status }}</span>
+                </div>
+              </div>
+
+              <!-- Deck Quote Box -->
+              <div class="bg-[#181B22] rounded-[6px] p-4 flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[13px] font-semibold text-white">{{ activeSample().voice }}</span>
+                  <span class="text-xs font-medium text-[#A6ADBB]">{{ activeSample().spec }}</span>
+                </div>
+                <p class="text-[15px] leading-[23px] text-[#DCE0E6]">
+                  {{ activeSample().quote }}
+                </p>
+              </div>
+
+              <!-- Deck Transport -->
+              <div class="bg-[#181B22] border border-[#2E3440] rounded-[6px] px-3.5 py-3 flex items-center gap-3.5">
+                <button
+                  type="button"
+                  (click)="toggleDeckPlay()"
+                  [attr.aria-label]="deckPlaying() ? 'Pause sample preview' : 'Play sample preview'"
+                  class="w-[34px] h-[34px] shrink-0 rounded-full bg-[#0F52BA] hover:bg-[#1D63D8] flex items-center justify-center transition-colors"
+                >
+                  @if (deckPlaying()) {
+                    <svg class="w-3.5 h-3.5 text-white" fill="currentColor" viewBox="0 0 16 16">
+                      <rect x="3" y="2" width="3.5" height="12" rx="1"></rect>
+                      <rect x="9.5" y="2" width="3.5" height="12" rx="1"></rect>
+                    </svg>
+                  } @else {
+                    <svg class="w-3.5 h-3.5 text-white ml-0.5" fill="currentColor" viewBox="0 0 16 16">
+                      <path d="M4 2.5v11l9-5.5-9-5.5z"></path>
+                    </svg>
+                  }
+                </button>
+                <div class="flex-1 h-[26px] flex items-center justify-between gap-1" aria-hidden="true">
+                  @for (bar of waveBars(); track $index) {
+                    <span
+                      class="w-[3px] rounded-[1px] transition-[height,background-color] duration-150"
+                      [style.height.px]="bar.height"
+                      [class]="bar.active ? 'bg-[#0F52BA]' : 'bg-[#3E4552]'"
+                    ></span>
+                  }
+                </div>
+                <span class="text-xs font-medium text-[#DCE0E6] tabular-nums shrink-0">{{ deckTimeLabel() }}</span>
+              </div>
+
+              <!-- Spectrum Metrics Bar -->
+              <div class="bg-[#13161D] border border-[#262A34] rounded-[6px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3.5 text-xs">
+                  <span class="font-semibold text-white">24 kHz PCM</span>
+                  <span class="text-[#9BA2B0]">Latency &lt;180ms</span>
+                  <span class="text-[#9BA2B0]">30+ Languages</span>
+                </div>
+                <div class="flex items-center gap-1" aria-hidden="true">
+                  <span class="w-[3px] h-2 bg-[#0D9468] rounded-[1px]"></span>
+                  <span class="w-[3px] h-3.5 bg-[#0D9468] rounded-[1px]"></span>
+                  <span class="w-[3px] h-2.5 bg-[#0D9468] rounded-[1px]"></span>
+                  <span class="w-[3px] h-4 bg-[#0D9468] rounded-[1px]"></span>
+                  <span class="text-[11px] font-semibold text-[#0D9468] ml-1">LIVE STREAM</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Supported Speech Engines Strip -->
-      <div
-        class="py-8 bg-white dark:bg-primary-900 border-y border-primary-100 dark:border-primary-800 transition-colors duration-300"
-      >
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <p
-            class="text-xs font-semibold text-primary-500 dark:text-primary-400 mb-5 text-center"
-          >
-            Integrated Speech &amp; Billing Infrastructure
-          </p>
-          <div class="flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-sm sm:text-base font-semibold text-primary-600 dark:text-primary-300">
-            <span>AWS Polly Neural</span>
-            <span class="text-primary-300 dark:text-primary-700" aria-hidden="true">•</span>
-            <span>Sarvam AI Regional</span>
-            <span class="text-primary-300 dark:text-primary-700" aria-hidden="true">•</span>
-            <span>ElevenLabs Natural</span>
-            <span class="text-primary-300 dark:text-primary-700" aria-hidden="true">•</span>
-            <span>Whisper / Speech-to-Text</span>
-            <span class="text-primary-300 dark:text-primary-700" aria-hidden="true">•</span>
-            <span>Razorpay Checkout</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Features Section -->
+      <!-- Capabilities Bento Section -->
       <section
         id="features"
-        class="py-12 sm:py-20 md:py-32 bg-primary-50 dark:bg-primary-950 scroll-mt-16 transition-colors duration-300"
+        class="w-full bg-[var(--m-sheet)] border-b border-[var(--m-border)] py-12 scroll-mt-16"
       >
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="text-center max-w-2xl mx-auto mb-8 sm:mb-16">
-            <h2 class="text-2xl sm:text-4xl font-bold text-primary-900 dark:text-white mb-4">
-              Everything you need for voice creation
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-[72px] flex flex-col gap-6">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <h2 class="font-display text-[28px] font-bold tracking-[-0.6px] text-[var(--m-ink)]">
+              Voice and transcription capabilities
             </h2>
-            <p class="text-sm sm:text-lg text-primary-600 dark:text-primary-400">
-              From podcasts to regional content, create studio-quality voiceovers in minutes.
+            <span class="text-[14px] font-medium text-[var(--m-muted)]">
+              Over 300 voices across 30 languages
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <!-- Card 1 -->
+            <div class="group min-h-[204px] p-6 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] hover:bg-[var(--m-tint-cobalt)]/35 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,82,186,0.08)] transition-[transform,border-color,background-color,box-shadow] motion-reduce:transition-none duration-200 flex flex-col justify-between gap-4">
+              <div class="flex flex-col gap-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="w-9 h-9 rounded-[6px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)]/30 text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
+                    <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5c1.738 0 3.147.162 4.249.448"></path>
+                    </svg>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-[4px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)]/25 text-[11.5px] font-semibold text-[var(--m-cobalt-text)]">10+ Hindi/Reg</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <h3 class="font-display text-[18px] font-semibold text-[var(--m-ink)] group-hover:text-[var(--m-cobalt-text)] transition-colors">Indian Regional Voices</h3>
+                  <p class="text-[14px] leading-[21px] text-[var(--m-muted)]">
+                    Conversational speech in Hindi, Bengali, Tamil, Telugu, and regional Indian languages with adjustable pace.
+                  </p>
+                </div>
+              </div>
+              <div class="pt-3 border-t border-[var(--m-border)] flex items-center justify-between text-xs font-medium text-[var(--m-muted)] group-hover:text-[var(--m-cobalt-text)] transition-colors">
+                <span>Sarvam AI Engine</span>
+                <svg class="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </div>
+            </div>
+
+            <!-- Card 2 -->
+            <div class="group min-h-[204px] p-6 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] hover:bg-[var(--m-tint-cobalt)]/35 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,82,186,0.08)] transition-[transform,border-color,background-color,box-shadow] motion-reduce:transition-none duration-200 flex flex-col justify-between gap-4">
+              <div class="flex flex-col gap-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="w-9 h-9 rounded-[6px] bg-[var(--m-tint-emerald)] border border-[var(--m-emerald-text)]/25 text-[var(--m-emerald-text)] flex items-center justify-center shrink-0">
+                    <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z M19 10v1a7 7 0 01-14 0v-1 M12 18v4 M8 22h8"></path>
+                    </svg>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-[4px] bg-[var(--m-tint-emerald)] border border-[var(--m-emerald-text)]/25 text-[11.5px] font-semibold text-[var(--m-emerald-text)]">Real-Time</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <h3 class="font-display text-[18px] font-semibold text-[var(--m-ink)] group-hover:text-[var(--m-cobalt-text)] transition-colors">Live Speech-to-Text</h3>
+                  <p class="text-[14px] leading-[21px] text-[var(--m-muted)]">
+                    Real-time microphone dictation, two-speaker turn translation, transliteration, and SRT, VTT, and MD exports.
+                  </p>
+                </div>
+              </div>
+              <div class="pt-3 border-t border-[var(--m-border)] flex items-center justify-between text-xs font-medium text-[var(--m-muted)] group-hover:text-[var(--m-emerald-text)] transition-colors">
+                <span>SRT, VTT &amp; MD Exports</span>
+                <svg class="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </div>
+            </div>
+
+            <!-- Card 3 -->
+            <div class="group min-h-[204px] p-6 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] hover:bg-[var(--m-tint-cobalt)]/35 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,82,186,0.08)] transition-[transform,border-color,background-color,box-shadow] motion-reduce:transition-none duration-200 flex flex-col justify-between gap-4">
+              <div class="flex flex-col gap-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="w-9 h-9 rounded-[6px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)]/30 text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
+                    <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-[4px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)]/25 text-[11.5px] font-semibold text-[var(--m-cobalt-text)]">Async PDF</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <h3 class="font-display text-[18px] font-semibold text-[var(--m-ink)] group-hover:text-[var(--m-cobalt-text)] transition-colors">Long-Form PDF Audiobook Jobs</h3>
+                  <p class="text-[14px] leading-[21px] text-[var(--m-muted)]">
+                    Analyze multi-page PDFs, preview character budgets upfront, and synthesize full audio asynchronously.
+                  </p>
+                </div>
+              </div>
+              <div class="pt-3 border-t border-[var(--m-border)] flex items-center justify-between text-xs font-medium text-[var(--m-muted)] group-hover:text-[var(--m-cobalt-text)] transition-colors">
+                <span>Up to 500 Pages</span>
+                <svg class="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </div>
+            </div>
+
+            <!-- Card 4 -->
+            <div class="group min-h-[204px] p-6 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] hover:bg-[var(--m-tint-cobalt)]/35 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,82,186,0.08)] transition-[transform,border-color,background-color,box-shadow] motion-reduce:transition-none duration-200 flex flex-col justify-between gap-4">
+              <div class="flex flex-col gap-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="w-9 h-9 rounded-[6px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)]/30 text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
+                    <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path>
+                    </svg>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-[4px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)]/25 text-[11.5px] font-semibold text-[var(--m-cobalt-text)]">Studio SFX</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <h3 class="font-display text-[18px] font-semibold text-[var(--m-ink)] group-hover:text-[var(--m-cobalt-text)] transition-colors">Audio Isolation and Voice Changer</h3>
+                  <p class="text-[14px] leading-[21px] text-[var(--m-muted)]">
+                    Strip ambient room noise from field recordings, re-voice tracks across natural speakers, and create sound effects.
+                  </p>
+                </div>
+              </div>
+              <div class="pt-3 border-t border-[var(--m-border)] flex items-center justify-between text-xs font-medium text-[var(--m-muted)] group-hover:text-[var(--m-cobalt-text)] transition-colors">
+                <span>Vocal &amp; Noise Gate</span>
+                <svg class="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </div>
+            </div>
+
+            <!-- Card 5 -->
+            <div class="group min-h-[204px] p-6 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] hover:bg-[var(--m-tint-cobalt)]/35 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,82,186,0.08)] transition-[transform,border-color,background-color,box-shadow] motion-reduce:transition-none duration-200 flex flex-col justify-between gap-4">
+              <div class="flex flex-col gap-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="w-9 h-9 rounded-[6px] bg-[var(--m-tint-emerald)] border border-[var(--m-emerald-text)]/25 text-[var(--m-emerald-text)] flex items-center justify-center shrink-0">
+                    <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                    </svg>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-[4px] bg-[var(--m-tint-emerald)] border border-[var(--m-emerald-text)]/25 text-[11.5px] font-semibold text-[var(--m-emerald-text)]">Unified Plan</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <h3 class="font-display text-[18px] font-semibold text-[var(--m-ink)] group-hover:text-[var(--m-cobalt-text)] transition-colors">Multi-Engine Speech Routing</h3>
+                  <p class="text-[14px] leading-[21px] text-[var(--m-muted)]">
+                    Switch smoothly between 30+ regional Indian languages and global studio voices inside one unified monthly plan.
+                  </p>
+                </div>
+              </div>
+              <div class="pt-3 border-t border-[var(--m-border)] flex items-center justify-between text-xs font-medium text-[var(--m-muted)] group-hover:text-[var(--m-emerald-text)] transition-colors">
+                <span>Global + Indian Neural</span>
+                <svg class="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </div>
+            </div>
+
+            <!-- Card 6 -->
+            <div class="group min-h-[204px] p-6 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] hover:bg-[var(--m-tint-cobalt)]/35 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,82,186,0.08)] transition-[transform,border-color,background-color,box-shadow] motion-reduce:transition-none duration-200 flex flex-col justify-between gap-4">
+              <div class="flex flex-col gap-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="w-9 h-9 rounded-[6px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)]/30 text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
+                    <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3"></path>
+                    </svg>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-[4px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)]/25 text-[11.5px] font-semibold text-[var(--m-cobalt-text)]">Vocal Clarity</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <h3 class="font-display text-[18px] font-semibold text-[var(--m-ink)] group-hover:text-[var(--m-cobalt-text)] transition-colors">Audio Cleanup &amp; Conversion</h3>
+                  <p class="text-[14px] leading-[21px] text-[var(--m-muted)]">
+                    Isolate clear vocals from noisy rooms, transform recorded speech cadence into studio voices, and generate custom sound effects.
+                  </p>
+                </div>
+              </div>
+              <div class="pt-3 border-t border-[var(--m-border)] flex items-center justify-between text-xs font-medium text-[var(--m-muted)] group-hover:text-[var(--m-cobalt-text)] transition-colors">
+                <span>Broadcast Mastering</span>
+                <svg class="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Regional Script Mosaic Band -->
+      <section class="w-full bg-[var(--m-bg)] border-b border-[var(--m-border)] py-14">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-[72px] flex flex-col lg:flex-row items-center gap-12">
+          <div class="w-full lg:w-[640px] shrink-0 flex flex-col gap-4">
+            <h2 class="font-display text-3xl sm:text-[44px] sm:leading-[1.1] font-bold tracking-[-1.1px] text-[var(--m-ink)]">
+              Clear digital speech across every regional language.
+            </h2>
+            <p class="text-[17px] leading-[27px] text-[var(--m-muted)]">
+              SpeakIT brings regional Indian voices and global neural speech together so creators, educators, and teams publish realistic audio from one workspace.
             </p>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 sm:gap-8">
-            <!-- Row 1: Top priority & unique features -->
-            <!-- Feature 1: Speech to Text -->
-            <div
-              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:border-primary-300 dark:hover:border-primary-600 transition-colors"
-            >
-              <div
-                class="w-11 h-11 rounded-xl bg-[#6366F1]/10 text-[#6366F1] dark:text-[#818CF8] flex items-center justify-center mb-6"
-              >
-                <svg
-                  class="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-8l4-4"
-                  ></path>
-                </svg>
-              </div>
-              <h3 class="text-xl font-semibold text-primary-900 dark:text-white mb-3">
-                Speech-to-Text AI
-              </h3>
-              <p class="text-primary-600 dark:text-primary-300 text-sm leading-relaxed">
-                Transcribe MP3, WAV, M4A, and OGG files up to 500MB with zero-persistence audio
-                privacy.
-              </p>
-            </div>
 
-            <!-- Feature 2: Indian Regional -->
-            <div
-              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:border-primary-300 dark:hover:border-primary-600 transition-colors"
-            >
-              <div
-                class="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-6"
-              >
-                <svg
-                  class="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5c1.738 0 3.147.162 4.249.448"
-                  ></path>
-                </svg>
-              </div>
-              <h3 class="text-xl font-semibold text-primary-900 dark:text-white mb-3">
-                Indian Regional Voices
+          <div class="flex-1 w-full bg-[var(--m-sheet)] border border-[var(--m-border)] rounded-[8px] p-6 flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display text-[16px] font-bold text-[var(--m-ink)]">
+                Regional and Global Script Studio
               </h3>
-              <p class="text-primary-600 dark:text-primary-300 text-sm leading-relaxed">
-                Authentic voices for Hindi, Bengali, Tamil, Telugu, and regional Indian languages
-                powered by Sarvam AI.
-              </p>
+              <span class="text-xs font-semibold text-[var(--m-cobalt-text)]">30+ Languages</span>
             </div>
-
-            <!-- Feature 3: Natural AI -->
-            <div
-              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:border-primary-300 dark:hover:border-primary-600 transition-colors"
-            >
-              <div
-                class="w-11 h-11 rounded-xl bg-[#6366F1]/10 text-[#6366F1] dark:text-[#818CF8] flex items-center justify-center mb-6"
-              >
-                <svg
-                  class="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"
-                  ></path>
-                </svg>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div class="px-3.5 py-3 rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] flex flex-col gap-0.5">
+                <span class="font-display text-[18px] font-bold text-[var(--m-cobalt-text)]">हिन्दी</span>
+                <span class="text-xs font-medium text-[var(--m-muted)]">Hindi (hi-IN)</span>
               </div>
-              <h3 class="text-xl font-semibold text-primary-900 dark:text-white mb-3">
-                Natural AI Quality
-              </h3>
-              <p class="text-primary-600 dark:text-primary-300 text-sm leading-relaxed">
-                Expressive intonation and realistic vocal delivery for scripts powered by ElevenLabs
-                integration.
-              </p>
-            </div>
-
-            <!-- Row 2: Important platform features -->
-            <!-- Feature 4: Neural Engine -->
-            <div
-              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:border-primary-300 dark:hover:border-primary-600 transition-colors"
-            >
-              <div
-                class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-6"
-              >
-                <svg
-                  class="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M13 10V3L4 14h7v7l9-11h-7z"
-                  ></path>
-                </svg>
+              <div class="px-3.5 py-3 rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] flex flex-col gap-0.5">
+                <span class="font-display text-[18px] font-bold text-[var(--m-ink)]">বাংলা</span>
+                <span class="text-xs font-medium text-[var(--m-muted)]">Bengali (bn-IN)</span>
               </div>
-              <h3 class="text-xl font-semibold text-primary-900 dark:text-white mb-3">
-                High-Speed Neural Engine
-              </h3>
-              <p class="text-primary-600 dark:text-primary-300 text-sm leading-relaxed">
-                Generate global voices reliably through a low-latency AWS Polly neural synthesis
-                pipeline.
-              </p>
-            </div>
-
-            <!-- Feature 5: Developer API -->
-            <div
-              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:border-primary-300 dark:hover:border-primary-600 transition-colors"
-            >
-              <div
-                class="w-11 h-11 rounded-xl bg-[#6366F1]/10 text-[#6366F1] dark:text-[#818CF8] flex items-center justify-center mb-6"
-              >
-                <svg
-                  class="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"
-                  ></path>
-                </svg>
+              <div class="px-3.5 py-3 rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] flex flex-col gap-0.5">
+                <span class="font-display text-[18px] font-bold text-[var(--m-cobalt-text)]">தமிழ்</span>
+                <span class="text-xs font-medium text-[var(--m-muted)]">Tamil (ta-IN)</span>
               </div>
-              <h3 class="text-xl font-semibold text-primary-900 dark:text-white mb-3">
-                Developer API Access
-              </h3>
-              <p class="text-primary-600 dark:text-primary-300 text-sm leading-relaxed">
-                Integrate SpeakIT voice generation and transcription workflows directly into custom
-                software and automations.
-              </p>
-            </div>
-
-            <!-- Feature 6: Customization Studio -->
-            <div
-              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 hover:border-primary-300 dark:hover:border-primary-600 transition-colors"
-            >
-              <div
-                class="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-6"
-              >
-                <svg
-                  class="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"
-                  ></path>
-                </svg>
+              <div class="px-3.5 py-3 rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] flex flex-col gap-0.5">
+                <span class="font-display text-[18px] font-bold text-[var(--m-ink)]">తెలుగు</span>
+                <span class="text-xs font-medium text-[var(--m-muted)]">Telugu (te-IN)</span>
               </div>
-              <h3 class="text-xl font-semibold text-primary-900 dark:text-white mb-3">
-                Audio Customization
-              </h3>
-              <p class="text-primary-600 dark:text-primary-300 text-sm leading-relaxed">
-                Adjust speech settings, preview audio before downloading, and export clean MP3
-                files from the studio.
-              </p>
+              <div class="px-3.5 py-3 rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] flex flex-col gap-0.5">
+                <span class="font-display text-[18px] font-bold text-[var(--m-cobalt-text)]">मराठी</span>
+                <span class="text-xs font-medium text-[var(--m-muted)]">Marathi (mr-IN)</span>
+              </div>
+              <div class="px-3.5 py-3 rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] flex flex-col gap-0.5">
+                <span class="font-display text-[18px] font-bold text-[var(--m-ink)]">Aa</span>
+                <span class="text-xs font-medium text-[var(--m-muted)]">Global English</span>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Platform Highlights Strip -->
-      <section class="py-10 sm:py-14 bg-[#6366F1]">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8">
-            <div class="text-center">
-              <div class="text-xl sm:text-3xl font-bold text-white mb-1">3 Engines</div>
-              <div class="text-xs sm:text-sm text-white/85">Polly, Sarvam &amp; ElevenLabs</div>
-            </div>
-            <div class="text-center">
-              <div class="text-xl sm:text-3xl font-bold text-white mb-1">500 MB</div>
-              <div class="text-xs sm:text-sm text-white/85">Max Audio Upload Size</div>
-            </div>
-            <div class="text-center">
-              <div class="text-xl sm:text-3xl font-bold text-white mb-1">
-                Up to {{ enterpriseChars() }}
-              </div>
-              <div class="text-xs sm:text-sm text-white/85">Characters Per Request</div>
-            </div>
-            <div class="text-center">
-              <div class="text-xl sm:text-3xl font-bold text-white mb-1">MP3 Export</div>
-              <div class="text-xs sm:text-sm text-white/85">Included Across All Plans</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Pricing Section -->
+      <!-- Connected Pricing Tier Ledger Section -->
       <section
         id="pricing"
-        class="pt-12 sm:pt-20 md:pt-32 pb-6 sm:pb-10 bg-primary-50 dark:bg-primary-950 scroll-mt-16 transition-colors duration-300"
+        class="w-full bg-[var(--m-bg)] border-b border-[var(--m-border)] py-12 scroll-mt-16"
       >
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="text-center max-w-2xl mx-auto mb-10 sm:mb-16">
-            <h2 class="text-2xl sm:text-4xl font-bold text-primary-900 dark:text-white mb-4">
-              Simple, transparent pricing
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-[72px] flex flex-col gap-6">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <h2 class="font-display text-[28px] font-bold tracking-[-0.6px] text-[var(--m-ink)]">
+              Plans built around monthly character quotas
             </h2>
-            <p class="text-sm sm:text-lg text-primary-600 dark:text-primary-400">
-              Start free, upgrade when you need more.
-            </p>
+            <span class="text-[14px] font-medium text-[var(--m-muted)]">
+              Upgrade or schedule changes at billing cycle end
+            </span>
           </div>
-          <div
-            class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 max-w-7xl mx-auto"
-          >
-            <!-- Free Plan -->
-            <div
-              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 flex flex-col"
-            >
-              <div class="text-sm font-medium text-primary-600 dark:text-primary-300 mb-2">Basic</div>
-              <div class="flex items-baseline gap-1 mb-6">
-                <span class="text-4xl font-bold text-primary-900 dark:text-white">Free</span>
+
+          <div class="w-full rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 items-stretch">
+            <!-- Basic Tier -->
+            <div class="p-6 flex flex-col justify-between gap-5 border-b md:border-r border-[var(--m-border)] lg:border-b-0">
+              <div class="flex flex-col gap-2">
+                <span class="text-[14px] font-semibold text-[var(--m-muted)]">Basic</span>
+                <div class="font-display text-[32px] font-bold text-[var(--m-ink)]">Free</div>
+                <ul class="flex flex-col gap-2 pt-1.5">
+                  @for (feature of freeFeatures(); track $index) {
+                    <li class="flex items-center gap-2 text-[13px] leading-[18px] text-[var(--m-muted)]">
+                      <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-muted)] shrink-0"></span>
+                      <span>{{ feature }}</span>
+                    </li>
+                  }
+                </ul>
               </div>
-              <ul class="space-y-4 mb-8 flex-grow text-left">
-                @for (feature of freeFeatures(); track feature) {
-                  <li class="flex items-center gap-3 text-primary-600 dark:text-primary-300">
-                    <svg
-                      class="w-5 h-5 text-accent-500 shrink-0"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                    {{ feature }}
-                  </li>
-                }
-              </ul>
               <button
+                type="button"
                 (click)="onStartTrial()"
-                [disabled]="authService.currentPlanType() === 'FREE' && authService.isLoggedIn()"
-                [ngClass]="
-                  authService.currentPlanType() === 'FREE' && authService.isLoggedIn()
-                    ? 'bg-primary-100 dark:bg-primary-800 text-primary-500 cursor-not-allowed'
-                    : 'bg-primary-900 dark:bg-white text-white dark:text-primary-900 hover:bg-primary-800 dark:hover:bg-primary-100'
+                [disabled]="authService.currentPlanType() === 'FREE'"
+                class="w-full h-[38px] rounded-[6px] border border-[var(--m-border)] text-[13px] font-semibold transition-colors flex items-center justify-center"
+                [class]="
+                  authService.currentPlanType() === 'FREE'
+                    ? 'bg-[var(--m-control)] text-[var(--m-muted)] cursor-not-allowed'
+                    : 'bg-[var(--m-card)] hover:bg-[var(--m-control)] text-[var(--m-ink)]'
                 "
-                class="w-full min-h-[44px] py-3 text-center font-semibold rounded-xl transition-colors text-sm flex items-center justify-center"
               >
-                {{
-                  authService.currentPlanType() === 'FREE' && authService.isLoggedIn()
-                    ? 'Current Plan'
-                    : authService.currentUser()
-                      ? 'Go to App'
-                      : 'Get Started'
-                }}
+                {{ authService.currentPlanType() === 'FREE' ? 'Current Plan' : 'Start Free' }}
               </button>
             </div>
 
-            <!-- PRO Plan -->
-            <div
-              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 flex flex-col"
-            >
-              <div class="text-sm font-medium text-amber-700 dark:text-amber-400 mb-2">PRO</div>
-              <div class="flex items-baseline gap-1 mb-6">
-                <span class="text-4xl font-bold text-primary-900 dark:text-white"
-                  >₹{{ proPrice() }}</span
-                >
-                <span class="text-primary-500 dark:text-primary-400">/mo</span>
+            <!-- Pro Tier -->
+            <div class="p-6 flex flex-col justify-between gap-5 border-b lg:border-r border-[var(--m-border)] lg:border-b-0">
+              <div class="flex flex-col gap-2">
+                <span class="text-[14px] font-semibold text-[var(--m-muted)]">Pro</span>
+                <div class="font-display text-[32px] font-bold text-[var(--m-ink)] tabular-nums">₹{{ proPrice() }} / mo</div>
+                <ul class="flex flex-col gap-2 pt-1.5">
+                  @for (feature of proFeatures(); track $index) {
+                    <li class="flex items-center gap-2 text-[13px] leading-[18px] text-[var(--m-muted)]">
+                      <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-cobalt-text)] shrink-0"></span>
+                      <span>{{ feature }}</span>
+                    </li>
+                  }
+                </ul>
               </div>
-              <ul class="space-y-4 mb-8 flex-grow text-left">
-                @for (feature of proFeatures(); track feature) {
-                  <li class="flex items-center gap-3 text-primary-600 dark:text-primary-300">
-                    <svg
-                      class="w-5 h-5 text-accent-500 shrink-0"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                    {{ feature }}
-                  </li>
-                }
-              </ul>
               <button
+                type="button"
                 (click)="buyPlan('PRO', proPrice())"
                 [disabled]="authService.currentPlanType() === 'PRO'"
-                [ngClass]="
+                class="w-full h-[38px] rounded-[6px] border border-[var(--m-border)] text-[13px] font-semibold transition-colors flex items-center justify-center"
+                [class]="
                   authService.currentPlanType() === 'PRO'
-                    ? 'bg-primary-100 dark:bg-primary-800 text-primary-500 cursor-not-allowed'
-                    : 'bg-[#6366F1] text-white hover:bg-[#4F46E5]'
+                    ? 'bg-[var(--m-control)] text-[var(--m-muted)] cursor-not-allowed'
+                    : 'bg-[var(--m-card)] hover:bg-[var(--m-control)] text-[var(--m-ink)]'
                 "
-                class="w-full min-h-[44px] py-3 text-center font-semibold rounded-xl shadow-sm transition-colors text-sm flex items-center justify-center"
               >
-                {{ authService.currentPlanType() === 'PRO' ? 'Current Plan' : 'Go PRO' }}
+                {{ authService.currentPlanType() === 'PRO' ? 'Current Plan' : 'Select Pro' }}
               </button>
             </div>
 
-            <!-- Pro Plus Plan -->
-            <div
-              class="relative p-8 rounded-2xl bg-white dark:bg-primary-900 border-2 border-[#6366F1] flex flex-col shadow-sm"
-            >
-              <div
-                class="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 bg-[#6366F1] text-white text-xs font-semibold rounded-full shadow-sm"
-              >
-                Recommended
+            <!-- Pro Plus Tier (Recommended elevated focal card matching .pen) -->
+            <div class="relative z-10 lg:-my-[2px] p-6 bg-[var(--m-proplus)] border-t-[3px] border-x-[1.5px] border-b-[1.5px] border-[var(--m-border-cobalt)] rounded-[6px] shadow-[0_12px_28px_rgba(21,94,239,0.14),0_2px_8px_rgba(11,14,20,0.07)] flex flex-col justify-between gap-5">
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[14px] font-semibold text-[var(--m-cobalt-text)]">Pro Plus</span>
+                  <span class="px-2 py-[3px] rounded-[4px] bg-[var(--m-cobalt)] text-white text-[11px] font-semibold">Recommended</span>
+                </div>
+                <div class="font-display text-[32px] font-bold text-[var(--m-ink)] tabular-nums">₹{{ proPlusPrice() }} / mo</div>
+                <ul class="flex flex-col gap-2 pt-1.5">
+                  @for (feature of proPlusFeatures(); track $index) {
+                    <li class="flex items-center gap-2 text-[13px] leading-[18px] text-[var(--m-ink)] font-medium">
+                      <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-cobalt-text)] shrink-0"></span>
+                      <span>{{ feature }}</span>
+                    </li>
+                  }
+                </ul>
               </div>
-              <div class="text-sm font-medium text-[#6366F1] dark:text-[#818CF8] mb-2">Pro Plus</div>
-              <div class="flex items-baseline gap-1 mb-6">
-                <span class="text-4xl font-bold text-primary-900 dark:text-white"
-                  >₹{{ proPlusPrice() }}</span
-                >
-                <span class="text-primary-500 dark:text-primary-400">/mo</span>
-              </div>
-              <ul class="space-y-4 mb-8 flex-grow text-left">
-                @for (feature of proPlusFeatures(); track feature) {
-                  <li class="flex items-center gap-3 text-primary-600 dark:text-primary-300">
-                    <svg
-                      class="w-5 h-5 text-accent-500 shrink-0"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                    {{ feature }}
-                  </li>
-                }
-              </ul>
               <button
+                type="button"
                 (click)="buyPlan('PRO_PLUS', proPlusPrice())"
                 [disabled]="authService.currentPlanType() === 'PRO_PLUS'"
-                [ngClass]="
+                class="w-full h-[38px] rounded-[6px] text-[13px] font-semibold text-white transition-colors flex items-center justify-center"
+                [class]="
                   authService.currentPlanType() === 'PRO_PLUS'
-                    ? 'bg-primary-100 dark:bg-primary-800 text-primary-500 cursor-not-allowed'
-                    : 'bg-[#6366F1] text-white hover:bg-[#4F46E5]'
+                    ? 'bg-[var(--m-cobalt)] opacity-60 cursor-not-allowed'
+                    : 'bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)]'
                 "
-                class="w-full min-h-[44px] py-3 text-center font-semibold rounded-xl shadow-sm transition-colors text-sm flex items-center justify-center"
               >
-                {{ authService.currentPlanType() === 'PRO_PLUS' ? 'Current Plan' : 'Go Pro Plus' }}
+                {{ authService.currentPlanType() === 'PRO_PLUS' ? 'Current Plan' : 'Upgrade to Pro Plus' }}
               </button>
             </div>
 
-            <!-- Enterprise Plan -->
-            <div
-              class="p-8 rounded-2xl bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-700 flex flex-col"
-            >
-              <div class="text-sm font-medium text-primary-600 dark:text-primary-300 mb-2">Enterprise</div>
-              <div class="flex items-baseline gap-1 mb-6">
-                <span class="text-4xl font-bold text-primary-900 dark:text-white">Custom</span>
+            <!-- Enterprise Tier -->
+            <div class="p-6 flex flex-col justify-between gap-5 border-t md:border-t-0 lg:border-t-0 border-[var(--m-border)]">
+              <div class="flex flex-col gap-2">
+                <span class="text-[14px] font-semibold text-[var(--m-muted)]">Enterprise</span>
+                <div class="font-display text-[32px] font-bold text-[var(--m-ink)]">Custom</div>
+                <ul class="flex flex-col gap-2 pt-1.5">
+                  @for (feature of enterpriseFeatures(); track $index) {
+                    <li class="flex items-center gap-2 text-[13px] leading-[18px] text-[var(--m-muted)]">
+                      <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-muted)] shrink-0"></span>
+                      <span>{{ feature }}</span>
+                    </li>
+                  }
+                </ul>
               </div>
-              <ul class="space-y-4 mb-8 flex-grow text-left">
-                @for (feature of enterpriseFeatures(); track feature) {
-                  <li class="flex items-center gap-3 text-primary-600 dark:text-primary-300">
-                    <svg
-                      class="w-5 h-5 text-accent-500 shrink-0"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                    {{ feature }}
-                  </li>
-                }
-              </ul>
               <a
                 [routerLink]="authService.currentPlanType() === 'ENTERPRISE' ? null : '/contact'"
                 [queryParams]="{ topic: 'enterprise' }"
-                [ngClass]="
+                class="w-full h-[38px] rounded-[6px] border border-[var(--m-border)] text-[13px] font-semibold transition-colors flex items-center justify-center"
+                [class]="
                   authService.currentPlanType() === 'ENTERPRISE'
-                    ? 'bg-primary-100 dark:bg-primary-800 text-primary-500 cursor-not-allowed pointer-events-none'
-                    : 'bg-primary-900 dark:bg-white text-white dark:text-primary-900 hover:bg-primary-800 dark:hover:bg-primary-100'
+                    ? 'bg-[var(--m-control)] text-[var(--m-muted)] cursor-not-allowed pointer-events-none'
+                    : 'bg-[var(--m-card)] hover:bg-[var(--m-control)] text-[var(--m-ink)]'
                 "
-                class="w-full min-h-[44px] py-3 text-center font-semibold rounded-xl transition-colors text-sm flex items-center justify-center"
               >
-                {{
-                  authService.currentPlanType() === 'ENTERPRISE' ? 'Current Plan' : 'Contact Sales'
-                }}
+                {{ authService.currentPlanType() === 'ENTERPRISE' ? 'Current Plan' : 'Contact Sales' }}
               </a>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Plan Comparison Table Section -->
+      <!-- Compare Plans Matrix Section -->
       <section
         id="compare"
-        class="pt-6 sm:pt-10 pb-12 sm:pb-20 bg-primary-50 dark:bg-primary-950 scroll-mt-16 transition-colors duration-300"
+        class="w-full bg-[var(--m-sheet)] border-b border-[var(--m-border)] py-14 scroll-mt-16"
       >
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="text-center mb-10 sm:mb-16">
-            <h2 class="text-2xl sm:text-3xl font-bold text-primary-900 dark:text-white mb-4">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-[72px] flex flex-col gap-6">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <h2 class="font-display text-[28px] font-bold tracking-[-0.6px] text-[var(--m-ink)]">
               Compare Plans
             </h2>
-            <p class="text-primary-700 dark:text-primary-400 text-sm sm:text-base">
+            <span class="text-[14px] font-medium text-[var(--m-muted)]">
               Find the perfect plan for your voice creation needs.
-            </p>
+            </span>
           </div>
 
-          <div
-            class="overflow-x-auto rounded-2xl border border-primary-200 dark:border-primary-800 shadow-xl bg-white dark:bg-primary-900"
-          >
-            <table class="w-full text-left border-collapse min-w-[800px]">
+          <div class="overflow-x-auto rounded-[8px] border border-[var(--m-border)] bg-[var(--m-card)]">
+            <table class="w-full text-left border-collapse min-w-[780px]">
               <thead>
-                <tr class="bg-primary-50 dark:bg-primary-800/50">
-                  <th
-                    class="p-6 text-sm font-bold text-primary-900 dark:text-white tracking-wider border-b border-primary-100 dark:border-primary-800"
-                  >
-                    Feature
-                  </th>
-                  <th
-                    class="p-6 text-sm font-bold text-primary-900 dark:text-white tracking-wider text-center border-b border-primary-100 dark:border-primary-800"
-                  >
-                    Basic (Free)
-                  </th>
-                  <th
-                    class="p-6 text-sm font-bold text-orange-500 tracking-wider text-center border-b border-primary-100 dark:border-primary-800"
-                  >
-                    Pro
-                  </th>
-                  <th
-                    class="p-6 text-sm font-bold text-brand-blue tracking-wider text-center border-b border-primary-100 dark:border-primary-800"
-                  >
-                    Pro Plus
-                  </th>
-                  <th
-                    class="p-6 text-sm font-bold text-primary-500 tracking-wider text-center border-b border-primary-100 dark:border-primary-800"
-                  >
-                    Enterprise
-                  </th>
+                <tr class="bg-[var(--m-table-head)] border-b border-[var(--m-border)]">
+                  <th class="px-6 py-4 text-[13px] font-bold text-[var(--m-ink)] w-[300px]">Feature</th>
+                  <th class="px-6 py-4 text-[13px] font-bold text-[var(--m-ink)] text-center">Basic (Free)</th>
+                  <th class="px-6 py-4 text-[13px] font-bold text-[var(--m-ink)] text-center">Pro</th>
+                  <th class="px-6 py-4 text-[13px] font-bold text-[var(--m-cobalt-text)] text-center">Pro Plus</th>
+                  <th class="px-6 py-4 text-[13px] font-bold text-[var(--m-muted)] text-center">Enterprise</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-primary-100 dark:divide-primary-800">
-                <!-- Voice Engines -->
+              <tbody class="divide-y divide-[var(--m-border)]">
                 <tr>
-                  <td class="p-6 text-sm font-medium text-primary-700 dark:text-primary-200">
-                    Global AWS Voices
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
+                  <td class="px-6 py-[15px] text-[14px] font-medium text-[var(--m-ink)]">Global Neural Voices</td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
                 </tr>
                 <tr>
-                  <td class="p-6 text-sm font-medium text-primary-700 dark:text-primary-200">
-                    Indian Voices (Sarvam AI)
-                  </td>
-                  <td class="p-6 text-center">
-                    <span class="text-primary-300 dark:text-primary-700">—</span>
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
+                  <td class="px-6 py-[15px] text-[14px] font-medium text-[var(--m-ink)]">Indian Regional Voices</td>
+                  <td class="px-6 py-[15px] text-center text-[var(--m-dash)]">—</td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
                 </tr>
                 <tr>
-                  <td class="p-6 text-sm font-medium text-primary-700 dark:text-primary-200">
-                    Natural AI (ElevenLabs)
-                  </td>
-                  <td class="p-6 text-center">
-                    <span class="text-primary-300 dark:text-primary-700">—</span>
-                  </td>
-                  <td class="p-6 text-center">
-                    <span class="text-primary-300 dark:text-primary-700">—</span>
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
+                  <td class="px-6 py-[15px] text-[14px] font-medium text-[var(--m-ink)]">International Studio Voices</td>
+                  <td class="px-6 py-[15px] text-center text-[var(--m-dash)]">—</td>
+                  <td class="px-6 py-[15px] text-center text-[var(--m-dash)]">—</td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
                 </tr>
                 <tr>
-                  <td class="p-6 text-sm font-medium text-primary-700 dark:text-primary-200">
-                    Speech-to-Text AI
-                  </td>
-                  <td class="p-6 text-center">
-                    <span class="text-primary-300 dark:text-primary-700">—</span>
-                  </td>
-                  <td class="p-6 text-center">
-                    <span class="text-primary-300 dark:text-primary-700">—</span>
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
-                </tr>
-
-                <!-- Limits -->
-                <tr>
-                  <td class="p-6 text-sm font-medium text-primary-700 dark:text-primary-200">
-                    Characters per request
-                  </td>
-                  <td
-                    class="p-6 text-center text-sm font-bold text-primary-600 dark:text-primary-300"
-                  >
-                    {{ freeChars() }}
-                  </td>
-                  <td
-                    class="p-6 text-center text-sm font-bold text-primary-600 dark:text-primary-300"
-                  >
-                    {{ proChars() }}
-                  </td>
-                  <td
-                    class="p-6 text-center text-sm font-bold text-primary-600 dark:text-primary-300"
-                  >
-                    {{ proPlusChars() }}
-                  </td>
-                  <td
-                    class="p-6 text-center text-sm font-bold text-primary-600 dark:text-primary-300"
-                  >
-                    {{ enterpriseChars() }}+
-                  </td>
+                  <td class="px-6 py-[15px] text-[14px] font-medium text-[var(--m-ink)]">Live Speech-to-Text &amp; Translation</td>
+                  <td class="px-6 py-[15px] text-center text-[var(--m-dash)]">—</td>
+                  <td class="px-6 py-[15px] text-center text-[var(--m-dash)]">—</td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
                 </tr>
                 <tr>
-                  <td class="p-6 text-sm font-medium text-primary-700 dark:text-primary-200">
-                    Daily syntheses
-                  </td>
-                  <td
-                    class="p-6 text-center text-sm font-bold text-primary-600 dark:text-primary-300"
-                  >
-                    {{ freeDailyLimit() }}
-                  </td>
-                  <td class="p-6 text-center text-sm font-bold text-emerald-500">Unlimited</td>
-                  <td class="p-6 text-center text-sm font-bold text-emerald-500">Unlimited</td>
-                  <td class="p-6 text-center text-sm font-bold text-emerald-500">Unlimited</td>
-                </tr>
-
-                <!-- Additional Features -->
-                <tr>
-                  <td class="p-6 text-sm font-medium text-primary-700 dark:text-primary-200">
-                    MP3 Downloads
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
+                  <td class="px-6 py-[15px] text-[14px] font-medium text-[var(--m-ink)]">Audio Isolation &amp; Voice Tools</td>
+                  <td class="px-6 py-[15px] text-center text-[var(--m-dash)]">—</td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
                 </tr>
                 <tr>
-                  <td class="p-6 text-sm font-medium text-primary-700 dark:text-primary-200">
-                    Support
-                  </td>
-                  <td class="p-6 text-center text-xs text-primary-500">Community</td>
-                  <td class="p-6 text-center text-xs text-primary-500">Standard</td>
-                  <td class="p-6 text-center text-xs font-bold text-brand-blue">Priority</td>
-                  <td class="p-6 text-center text-xs font-bold text-primary-900 dark:text-white">
-                    Dedicated Account Manager
-                  </td>
+                  <td class="px-6 py-[15px] text-[14px] font-medium text-[var(--m-ink)]">Long-Form PDF Audiobooks</td>
+                  <td class="px-6 py-[15px] text-center text-[var(--m-dash)]">—</td>
+                  <td class="px-6 py-[15px] text-center text-[var(--m-dash)]">—</td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
                 </tr>
                 <tr>
-                  <td class="p-6 text-sm font-medium text-primary-700 dark:text-primary-200">
-                    API Access
-                  </td>
-                  <td class="p-6 text-center">
-                    <span class="text-primary-300 dark:text-primary-700">—</span>
-                  </td>
-                  <td class="p-6 text-center">
-                    <span class="text-primary-300 dark:text-primary-700">—</span>
-                  </td>
-                  <td class="p-6 text-center">
-                    <span class="text-primary-300 dark:text-primary-700">—</span>
-                  </td>
-                  <td class="p-6 text-center">
-                    <svg
-                      class="w-5 h-5 text-emerald-500 mx-auto"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                      ></path>
-                    </svg>
-                  </td>
+                  <td class="px-6 py-[15px] text-[14px] font-medium text-[var(--m-ink)]">Characters per request</td>
+                  <td class="px-6 py-[15px] text-center text-sm font-semibold text-[var(--m-ink)] tabular-nums">{{ freeChars() }}</td>
+                  <td class="px-6 py-[15px] text-center text-sm font-semibold text-[var(--m-ink)] tabular-nums">{{ proChars() }}</td>
+                  <td class="px-6 py-[15px] text-center text-sm font-semibold text-[var(--m-ink)] tabular-nums">{{ proPlusChars() }}</td>
+                  <td class="px-6 py-[15px] text-center text-sm font-semibold text-[var(--m-ink)] tabular-nums">{{ enterpriseChars() }}+</td>
+                </tr>
+                <tr>
+                  <td class="px-6 py-[15px] text-[14px] font-medium text-[var(--m-ink)]">Daily syntheses</td>
+                  <td class="px-6 py-[15px] text-center text-sm font-medium text-[var(--m-ink)] tabular-nums">{{ freeDailyLimit() }} / day</td>
+                  <td class="px-6 py-[15px] text-center text-sm font-semibold text-[var(--m-emerald-text)]">Unlimited</td>
+                  <td class="px-6 py-[15px] text-center text-sm font-semibold text-[var(--m-emerald-text)]">Unlimited</td>
+                  <td class="px-6 py-[15px] text-center text-sm font-semibold text-[var(--m-emerald-text)]">Unlimited</td>
+                </tr>
+                <tr>
+                  <td class="px-6 py-[15px] text-[14px] font-medium text-[var(--m-ink)]">MP3 Downloads</td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
+                </tr>
+                <tr>
+                  <td class="px-6 py-[15px] text-[14px] font-medium text-[var(--m-ink)]">Support</td>
+                  <td class="px-6 py-[15px] text-center text-[13.5px] font-medium text-[var(--m-ink)]">Community</td>
+                  <td class="px-6 py-[15px] text-center text-[13.5px] font-medium text-[var(--m-ink)]">Standard</td>
+                  <td class="px-6 py-[15px] text-center text-[13.5px] font-semibold text-[var(--m-cobalt-text)]">Priority</td>
+                  <td class="px-6 py-[15px] text-center text-[13.5px] font-semibold text-[var(--m-ink)]">Dedicated Account Manager</td>
+                </tr>
+                <tr>
+                  <td class="px-6 py-[15px] text-[14px] font-medium text-[var(--m-ink)]">API Access</td>
+                  <td class="px-6 py-[15px] text-center text-[var(--m-dash)]">—</td>
+                  <td class="px-6 py-[15px] text-center text-[var(--m-dash)]">—</td>
+                  <td class="px-6 py-[15px] text-center text-[var(--m-dash)]">—</td>
+                  <td class="px-6 py-[15px] text-center"><svg class="w-4 h-4 text-[var(--m-emerald-text)] mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg></td>
                 </tr>
               </tbody>
             </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pre-footer Band -->
+      <section class="w-full bg-[var(--m-dark-surface)] text-white py-[52px]">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-[72px] flex flex-col md:flex-row items-start md:items-center justify-between gap-10">
+          <div class="flex flex-col gap-3">
+            <h2 class="font-display text-3xl sm:text-[36px] font-bold tracking-[-0.9px] text-white">
+              Ready to voice your next script
+            </h2>
+            <p class="text-[16px] leading-[24px] text-[#B4BAC6] max-w-[560px]">
+              Start with free daily syntheses across Indian and global voices, or unlock live speech-to-text and long-form audiobook jobs.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 shrink-0">
+            <button
+              type="button"
+              (click)="onStartTrial()"
+              class="h-[44px] px-[22px] text-sm font-semibold text-white bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] rounded-[6px] transition-colors whitespace-nowrap"
+            >
+              Start Free Trial
+            </button>
+            <a
+              routerLink="/contact"
+              [queryParams]="{ topic: 'enterprise' }"
+              class="h-[44px] px-[22px] text-sm font-medium text-white bg-[#1C2029] border border-[#2E3440] hover:bg-[#252A36] rounded-[6px] transition-colors inline-flex items-center whitespace-nowrap"
+            >
+              Contact Sales
+            </a>
           </div>
         </div>
       </section>
@@ -972,24 +680,81 @@ import { FeatureFlagService } from '../../../core/services/feature-flag.service'
     </div>
   `,
 })
-export class LandingComponent implements OnInit {
+export class LandingComponent implements OnInit, AfterViewInit, OnDestroy {
+  @ViewChild('waveCanvas') waveCanvas?: ElementRef<HTMLCanvasElement>;
+
   private razorpay = inject(RazorpayService);
   private router = inject(Router);
+  private platformId = inject(PLATFORM_ID);
   authService = inject(AuthService);
   featureFlags = inject(FeatureFlagService);
+
+  private rafId: number | null = null;
+  private deckInterval: ReturnType<typeof setInterval> | null = null;
+  private mouseX = -1;
+  private mouseY = -1;
+  private wavePhase = 0;
+
+  readonly heroSamples: HeroSample[] = [
+    {
+      id: 'indian',
+      label: 'Indian Regional',
+      voice: 'Kavya (Hindi, hi-IN)',
+      spec: 'MP3 22.05 kHz',
+      quote: '"Namaste. SpeakIT brings natural Indian intonation and clear studio pacing to every script you publish."',
+      status: 'Regional Ready',
+    },
+    {
+      id: 'neural',
+      label: 'Global Neural',
+      voice: 'Rachel (Narration, en-US)',
+      spec: 'MP3 44.1 kHz',
+      quote: '"Every studio manuscript routes seamlessly into long-form chapters with expressive pacing and crisp breath pauses."',
+      status: 'Neural Ready',
+    },
+    {
+      id: 'broadcast',
+      label: 'Broadcast HQ',
+      voice: 'Adam (Studio, en-GB)',
+      spec: 'PCM 24 kHz',
+      quote: '"Low-latency streaming synthesizes news briefs and live updates in real time across 30+ regional languages."',
+      status: 'Broadcast Ready',
+    },
+  ];
+
+  activeSampleId = signal<'indian' | 'neural' | 'broadcast'>('indian');
+  activeSample = computed(
+    () => this.heroSamples.find((s) => s.id === this.activeSampleId()) ?? this.heroSamples[0]
+  );
+
+  deckPlaying = signal(false);
+  deckStep = signal(9);
+  private readonly baseBarHeights = [10, 18, 24, 14, 22, 16, 26, 12, 20, 14, 24, 18, 10, 22, 16, 12, 20, 14, 8, 15];
+
+  waveBars = computed(() => {
+    const active = this.deckStep();
+    const playing = this.deckPlaying();
+    return this.baseBarHeights.map((h, i) => ({
+      height: playing ? Math.max(6, Math.min(26, Math.round(h + Math.sin(this.deckStep() + i * 0.7) * 5))) : h,
+      active: i < active,
+    }));
+  });
+
+  deckTimeLabel = computed(() => {
+    const sec = Math.min(9, Math.max(0, Math.round((this.deckStep() / 20) * 9)));
+    return `00:0${sec} / 00:09`;
+  });
 
   proPrice = computed(() => Number(this.featureFlags.getCached('PRO_PLAN_PRICE_INR', '1')));
   proPlusPrice = computed(() =>
     Number(this.featureFlags.getCached('PRO_PLUS_PLAN_PRICE_INR', '2')),
   );
 
-  // Computed signals for features (Cached Track)
   freeFeatures = computed(() => this.getPlanFeatures('FREE'));
   proFeatures = computed(() => this.getPlanFeatures('PRO'));
   proPlusFeatures = computed(() => this.getPlanFeatures('PRO_PLUS'));
   enterpriseFeatures = computed(() => this.getPlanFeatures('ENTERPRISE'));
 
-  // Computed signals for limits in comparison table
   freeChars = computed(() => this.featureFlags.getCached('MAX_FREE_CHARACTERS', '100'));
   proChars = computed(() => this.featureFlags.getCached('MAX_PRO_CHARACTERS', '200'));
   proPlusChars = computed(() => this.featureFlags.getCached('MAX_PRO_PLUS_CHARACTERS', '500'));
@@ -1009,8 +774,6 @@ export class LandingComponent implements OnInit {
   }
 
   async ngOnInit() {
-    // Combine everything into ONE batch request for maximum speed
-    // Computed signals will auto-update when this finishes
     await this.featureFlags.init([
       'MAX_FREE_CHARACTERS',
       'MAX_PRO_CHARACTERS',
@@ -1024,6 +787,129 @@ export class LandingComponent implements OnInit {
       'PRO_PLUS_PLAN_PRICE_INR',
       'FREE_PLAN_SYNTHESIZE_LIMIT',
     ]);
+  }
+
+  ngAfterViewInit(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.startDotWave();
+  }
+
+  ngOnDestroy(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    if (this.deckInterval) {
+      clearInterval(this.deckInterval);
+      this.deckInterval = null;
+    }
+  }
+
+  selectHeroSample(id: 'indian' | 'neural' | 'broadcast'): void {
+    this.activeSampleId.set(id);
+    this.deckStep.set(id === 'indian' ? 9 : id === 'neural' ? 12 : 7);
+  }
+
+  toggleDeckPlay(): void {
+    const next = !this.deckPlaying();
+    this.deckPlaying.set(next);
+    if (next) {
+      this.deckInterval = setInterval(() => {
+        this.deckStep.update((s) => (s >= 20 ? 1 : s + 1));
+      }, 220);
+    } else if (this.deckInterval) {
+      clearInterval(this.deckInterval);
+      this.deckInterval = null;
+    }
+  }
+
+  onHeroMouseMove(e: MouseEvent): void {
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    this.mouseX = e.clientX - rect.left;
+    this.mouseY = e.clientY - rect.top;
+  }
+
+  onHeroMouseLeave(): void {
+    this.mouseX = -1;
+    this.mouseY = -1;
+  }
+
+  private startDotWave(): void {
+    const canvas = this.waveCanvas?.nativeElement;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const renderFrame = () => {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      const dpr = window.devicePixelRatio || 1;
+      const width = parent.clientWidth || 1440;
+      const height = parent.clientHeight || 492;
+
+      if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+      }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const cols = Math.max(54, Math.min(116, Math.floor(width / 12.5)));
+      const rows = Math.max(22, Math.min(40, Math.floor(height / 12.5)));
+      const spacingX = width / cols;
+      const spacingY = height / rows;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const baseX = (c + 0.5) * spacingX;
+          const baseY = (r + 0.5) * spacingY;
+
+          const nx = baseX / width;
+          const ny = baseY / height;
+          const wavePrimary = Math.sin(nx * Math.PI * 3.4 - this.wavePhase + ny * 2.1);
+          const waveSecondary = Math.cos(ny * Math.PI * 2.6 + this.wavePhase * 0.72 - nx * 1.8);
+          const wave = (wavePrimary + waveSecondary) * 0.5;
+
+          let mouseInfluence = 0;
+          if (this.mouseX >= 0 && this.mouseY >= 0) {
+            const distMouse = Math.hypot(baseX - this.mouseX, baseY - this.mouseY);
+            mouseInfluence = Math.max(0, 1 - distMouse / 170);
+          }
+
+          const crest = Math.max(0, (wave + 1) * 0.5);
+          const energy = Math.min(1, crest * 0.72 + mouseInfluence * 0.85);
+          const dy = wave * 3.2 + mouseInfluence * -3.4;
+          const dx = Math.cos(r * 0.22 + this.wavePhase) * 1.5;
+          const radius = 0.85 + energy * 0.75;
+
+          const baseAlpha = isDark ? 0.16 : 0.14;
+          const peakAlpha = isDark ? 0.30 : 0.24;
+          const alpha = baseAlpha + energy * peakAlpha;
+
+          ctx.beginPath();
+          ctx.arc(baseX + dx, baseY + dy, radius, 0, Math.PI * 2);
+          ctx.fillStyle = energy > 0.64
+            ? (isDark ? `rgba(96, 165, 250, ${alpha.toFixed(3)})` : `rgba(37, 99, 235, ${alpha.toFixed(3)})`)
+            : energy > 0.36
+              ? (isDark ? `rgba(59, 130, 246, ${(alpha * 0.85).toFixed(3)})` : `rgba(96, 155, 242, ${(alpha * 0.85).toFixed(3)})`)
+              : (isDark ? `rgba(37, 73, 138, ${(alpha * 0.72).toFixed(3)})` : `rgba(148, 163, 184, ${(alpha * 0.72).toFixed(3)})`);
+          ctx.fill();
+        }
+      }
+
+      if (!prefersReduced) {
+        this.wavePhase += 0.024;
+        this.rafId = requestAnimationFrame(renderFrame);
+      }
+    };
+
+    renderFrame();
   }
 
   buyPlan(plan: string, amount: number) {

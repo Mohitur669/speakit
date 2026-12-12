@@ -9,7 +9,7 @@ import { FormsModule } from '@angular/forms';
   template: `
     <div class="flex flex-col items-center gap-2">
       <div 
-        class="flex gap-2 justify-center" 
+        class="flex gap-2.5 justify-center" 
         role="group" 
         [attr.aria-label]="ariaLabel"
       >
@@ -28,11 +28,11 @@ import { FormsModule } from '@angular/forms';
             (paste)="onPaste($event, $index)"
             (focus)="onFocus($index)"
             [ngClass]="{
-              'border-red-500 dark:border-red-500 focus:ring-red-500/50 focus:border-red-500 border-2': hasError,
-              'border-green-500 dark:border-green-500 focus:ring-green-500/50 focus:border-green-500 border-2': hasSuccess,
-              'border-primary-200 dark:border-primary-700': !hasError && !hasSuccess
+              'border-[var(--m-danger-text)] focus:ring-[var(--m-tint-danger)] focus:border-[var(--m-danger-text)] border-2': hasError,
+              'border-[var(--m-emerald-text)] focus:ring-[var(--m-tint-emerald)] focus:border-[var(--m-emerald-text)] border-2': hasSuccess,
+              'border-[var(--m-border)]': !hasError && !hasSuccess
             }"
-            class="w-12 h-12 rounded-xl bg-primary-50 dark:bg-primary-800 border text-primary-900 dark:text-white text-center font-bold text-lg focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors shadow-sm"
+            class="w-[46px] h-[50px] rounded-[6px] bg-[var(--m-control)] border text-[var(--m-ink)] text-center font-display font-bold text-lg focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors"
           />
         }
       </div>

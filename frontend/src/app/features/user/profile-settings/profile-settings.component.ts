@@ -22,42 +22,79 @@ import { ToastService } from '../../../core/services/toast.service';
     // PasswordPolicyModalComponent,
   ],
   template: `
-    <div class="min-h-screen bg-primary-50 dark:bg-primary-950">
-      <app-navbar></app-navbar>
+    <div class="min-h-screen bg-[var(--m-sheet)] text-[var(--m-ink)] flex flex-col font-sans antialiased">
+      <app-navbar mode="studio"></app-navbar>
 
-      <div class="max-w-lg mx-auto px-4 py-12">
+      <div class="max-w-[1440px] w-full mx-auto px-4 sm:px-8 lg:px-[72px] py-8 md:py-9 flex flex-col gap-6">
         <!-- Header -->
-        <div class="mb-8 flex items-start justify-between">
-          <div>
-            <h1 class="text-3xl font-bold text-primary-900 dark:text-white mb-2">
-              Profile Settings
-            </h1>
-            <p class="text-primary-500 dark:text-primary-400">
-              Update your account details and security preferences.
-            </p>
-          </div>
-          <a
-            routerLink="/tts"
-            aria-label="Back to Studio"
-            class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center p-2 -mt-2 rounded-xl text-primary-400 hover:text-primary-600 dark:hover:text-primary-200 hover:bg-white dark:hover:bg-primary-900 border border-transparent hover:border-primary-200 dark:hover:border-primary-700 transition-colors shadow-sm"
-            title="Back to Studio"
-          >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M6 18L18 6M6 6l12 12"
-              ></path>
-            </svg>
-          </a>
+        <div class="flex flex-col gap-1.5">
+          <h1 class="font-display text-[28px] sm:text-[32px] font-bold tracking-[-0.8px] text-[var(--m-ink)]">
+            Profile Settings
+          </h1>
+          <p class="text-[15px] text-[var(--m-muted)]">
+            Manage your profile details, security credentials, and verified contact settings.
+          </p>
         </div>
 
-        <div
-          class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-700 shadow-xl overflow-hidden"
-        >
-          <div class="p-8">
-            <form (submit)="onSubmit()" class="space-y-8">
+        <!-- 4-Tab Account Subnav -->
+        <nav aria-label="Account Navigation" class="flex overflow-x-auto border-b border-[var(--m-border)] gap-7">
+          <a
+            routerLink="/settings/history"
+            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
+          >
+            Activity History
+          </a>
+          <a
+            routerLink="/settings/plan"
+            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
+          >
+            Billing and Plans
+          </a>
+          <a
+            routerLink="/settings/payments"
+            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
+          >
+            Payment History
+          </a>
+          <a
+            routerLink="/settings/profile"
+            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-semibold border-b-2 border-[var(--m-cobalt)] text-[var(--m-ink)] -mb-px whitespace-nowrap"
+          >
+            Profile Settings
+          </a>
+        </nav>
+
+        <!-- Two-Column Account Overview + Details Form (nzMxy.html) -->
+        <div class="flex flex-col lg:flex-row gap-[28px] items-start">
+          <!-- Left Identity Card -->
+          <div class="w-full lg:w-[380px] shrink-0 flex flex-col gap-4">
+            <div class="bg-[var(--m-card)] rounded-[6px] border border-[var(--m-border)] p-6 flex flex-col gap-4">
+              <div class="flex items-center gap-4">
+                <div class="w-[56px] h-[56px] rounded-full bg-[#111318] text-white font-display font-bold text-[18px] flex items-center justify-center shrink-0">
+                  {{ (authService.currentUser() || 'U').slice(0, 2).toUpperCase() }}
+                </div>
+                <div class="min-w-0">
+                  <div class="text-[15px] font-semibold text-[var(--m-ink)] truncate">
+                    {{ authService.currentUser() || 'Account' }}
+                  </div>
+                  <div class="text-[12px] text-[var(--m-muted)] truncate mt-0.5">
+                    {{ authService.currentUserEmail() }}
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-4 border-t border-[var(--m-border)] flex items-center justify-between text-[13px]">
+                <span class="text-[var(--m-muted)]">Subscription Tier</span>
+                <span class="px-2 py-0.5 rounded-[4px] bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] text-[11px] font-semibold">
+                  {{ authService.currentPlanType() }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Account Details Card -->
+          <div class="flex-1 w-full bg-[var(--m-card)] rounded-[6px] border border-[var(--m-border)] p-[28px]">
+            <form (submit)="onSubmit()" class="space-y-6">
               <div>
                 <app-profile-form
                   [(username)]="username"
@@ -77,36 +114,44 @@ import { ToastService } from '../../../core/services/toast.service';
               @if (error()) {
                 <div
                   role="alert"
-                  class="p-4 rounded-xl bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm motion-safe:animate-fade-in"
+                  class="p-3.5 rounded-[6px] bg-[var(--m-tint-danger)] border border-[var(--m-border-danger)] text-[var(--m-danger-text)] text-sm motion-safe:animate-fade-in"
                 >
                   {{ error() }}
                 </div>
               }
 
               <div
-                class="flex items-center justify-end gap-4 pt-4 border-t border-primary-100 dark:border-primary-800"
+                class="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-[var(--m-border)]"
               >
                 <a
-                  routerLink="/tts"
-                  class="inline-flex items-center justify-center min-h-[44px] px-6 py-3 rounded-xl bg-primary-100 dark:bg-primary-800 text-primary-700 dark:text-primary-200 font-bold hover:bg-primary-200 dark:hover:bg-primary-700 transition-colors active:scale-95 shadow-sm"
+                  routerLink="/settings/profile/password"
+                  class="text-[13px] font-semibold text-[var(--m-cobalt-text)] hover:underline"
                 >
-                  Cancel
+                  Change Password
                 </a>
-                <button
-                  type="submit"
-                  [disabled]="
-                    loading() ||
-                    !username ||
-                    !email ||
-                    availability.usernameTaken() ||
-                    availability.emailTaken() ||
-                    (phoneNumber && availability.phoneTaken()) ||
-                    !hasChanges()
-                  "
-                  class="min-h-[44px] px-8 py-3 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold shadow-sm transition-colors active:scale-95"
-                >
-                  Proceed
-                </button>
+                <div class="flex items-center gap-[10px]">
+                  <a
+                    routerLink="/tts"
+                    class="inline-flex items-center justify-center h-[40px] px-[18px] rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] text-[var(--m-ink)] text-[14px] font-medium hover:bg-[var(--m-control)] transition-colors"
+                  >
+                    Cancel
+                  </a>
+                  <button
+                    type="submit"
+                    [disabled]="
+                      loading() ||
+                      !username ||
+                      !email ||
+                      availability.usernameTaken() ||
+                      availability.emailTaken() ||
+                      (phoneNumber && availability.phoneTaken()) ||
+                      !hasChanges()
+                    "
+                    class="h-[40px] px-[18px] rounded-[6px] bg-[#0F52BA] hover:bg-[#1967D2] disabled:opacity-50 disabled:cursor-not-allowed text-white text-[14px] font-semibold transition-colors cursor-pointer"
+                  >
+                    Save and Verify
+                  </button>
+                </div>
               </div>
             </form>
           </div>

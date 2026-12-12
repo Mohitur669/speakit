@@ -19,29 +19,22 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div
-      class="flex-1 bg-white dark:bg-primary-900 rounded-xl border border-primary-300 dark:border-primary-700 p-4 sm:p-6 flex flex-col gap-4"
-    >
-      <div class="flex flex-wrap items-center justify-start gap-3 mb-2 sm:mb-4">
+    <div class="w-full flex flex-col gap-3.5">
+      <div class="flex items-center justify-between gap-2 pb-1 border-b border-[var(--m-border)]">
         <h2
-          class="text-sm font-bold text-primary-900 dark:text-white tracking-widest whitespace-nowrap"
+          class="font-display text-[16px] font-bold text-[var(--m-ink)] tracking-[-0.2px] whitespace-nowrap"
         >
-          Settings
+          Voice Setup
         </h2>
-        <!-- Dynamic Voice Count Indicator -->
-        <div
-          class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#6366F1]/10 border border-[#6366F1]/20"
-        >
-          <span class="text-xs font-bold text-[#6366F1] dark:text-indigo-400 whitespace-nowrap">
-            {{ getFilteredVoices().length }} Voices Available
-          </span>
-        </div>
+        <span class="text-[12px] font-medium text-[var(--m-cobalt-text)] whitespace-nowrap tabular-nums">
+          {{ getFilteredVoices().length }} voices available
+        </span>
       </div>
 
-      <div class="grid grid-cols-2 gap-3 sm:gap-4">
+      <div class="flex flex-col gap-3.5">
         <!-- 1. Engine Selection Dropdown -->
         <div class="relative">
-          <label for="voice-engine-btn" class="block text-xs font-semibold text-primary-500 mb-2 px-1"
+          <label for="voice-engine-btn" class="block text-[12px] font-semibold text-[var(--m-muted)] mb-1.5"
             >Engine</label
           >
           <button
@@ -50,13 +43,13 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
             [attr.aria-expanded]="isEngineDropdownOpen"
             aria-haspopup="listbox"
             (click)="toggleEngineDropdown($event)"
-            class="w-full min-h-[44px] flex items-center justify-between px-4 py-3 bg-primary-50 dark:bg-primary-800 border border-primary-300 dark:border-primary-700 rounded-xl hover:border-[#6366F1]/50 transition-colors text-left group"
+            class="w-full h-[42px] flex items-center justify-between px-3.5 bg-[var(--m-control)] border border-[var(--m-border)] rounded-[6px] hover:border-[var(--m-border-cobalt)] transition-colors text-left"
           >
-            <span class="text-sm font-bold text-primary-900 dark:text-white truncate">
+            <span class="text-xs sm:text-sm font-semibold text-[var(--m-ink)] truncate">
               {{ currentFilter() }}
             </span>
             <svg
-              class="w-4 h-4 text-primary-400 transition-transform shrink-0 ml-1"
+              class="w-4 h-4 text-[var(--m-muted)] transition-transform shrink-0 ml-1"
               [class.rotate-180]="isEngineDropdownOpen"
               fill="none"
               stroke="currentColor"
@@ -75,7 +68,7 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
           @if (isEngineDropdownOpen) {
             <div
               role="listbox"
-              class="absolute top-full left-0 mt-2 w-full bg-white dark:bg-primary-900 border border-primary-300 dark:border-primary-700 rounded-xl shadow-2xl z-[70] p-1.5 flex flex-col gap-0.5 motion-safe:animate-fade-in"
+              class="absolute top-full left-0 mt-1.5 w-full bg-[var(--m-card)] border border-[var(--m-border)] rounded-[8px] shadow-[var(--shadow-elevated)] z-[70] p-1 flex flex-col gap-0.5 motion-safe:animate-fade-in"
             >
               @for (filter of filterOptions; track filter) {
                 <button
@@ -83,14 +76,14 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
                   role="option"
                   [attr.aria-selected]="currentFilter() === filter"
                   (click)="setFilter(filter)"
-                  class="flex items-center justify-between px-3 py-2.5 min-h-[44px] rounded-lg hover:bg-primary-50 dark:hover:bg-primary-800 transition-colors text-left group"
+                  class="flex items-center justify-between px-3 py-2 min-h-[38px] rounded-[6px] hover:bg-[var(--m-control)] transition-colors text-left"
                 >
                   <span
-                    class="text-xs font-bold transition-colors"
+                    class="text-xs font-semibold transition-colors"
                     [ngClass]="
                       currentFilter() === filter
-                        ? 'text-[#6366F1] dark:text-indigo-400'
-                        : 'text-primary-700 dark:text-primary-200'
+                        ? 'text-[var(--m-cobalt-text)]'
+                        : 'text-[var(--m-ink)]'
                     "
                   >
                     {{ filter }}
@@ -112,7 +105,7 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
 
         <!-- 2. Gender Multi-Select -->
         <div class="relative">
-          <label for="voice-gender-btn" class="block text-xs font-semibold text-primary-500 mb-2 px-1"
+          <label for="voice-gender-btn" class="block text-xs font-semibold text-[var(--m-muted)] mb-1.5"
             >Gender</label
           >
           <button
@@ -121,13 +114,13 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
             [attr.aria-expanded]="isGenderDropdownOpen"
             aria-haspopup="listbox"
             (click)="toggleGenderDropdown($event)"
-            class="w-full min-h-[44px] flex items-center justify-between px-4 py-3 bg-primary-50 dark:bg-primary-800 border border-primary-300 dark:border-primary-700 rounded-xl hover:border-[#6366F1]/50 transition-colors text-left"
+            class="w-full min-h-[40px] flex items-center justify-between px-3 py-2 bg-[var(--m-control)] border border-[var(--m-border)] rounded-[6px] hover:border-[var(--m-border-cobalt)] transition-colors text-left"
           >
-            <span class="text-sm font-bold text-primary-900 dark:text-white truncate">
+            <span class="text-xs sm:text-sm font-semibold text-[var(--m-ink)] truncate">
               {{ getGenderSummary() }}
             </span>
             <svg
-              class="w-4 h-4 text-primary-400 transition-transform shrink-0 ml-1"
+              class="w-4 h-4 text-[var(--m-muted)] transition-transform shrink-0 ml-1"
               [class.rotate-180]="isGenderDropdownOpen"
               fill="none"
               stroke="currentColor"
@@ -144,7 +137,7 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
           @if (isGenderDropdownOpen) {
             <div
               role="listbox"
-              class="absolute top-full left-0 mt-2 w-full bg-white dark:bg-primary-900 border border-primary-300 dark:border-primary-700 rounded-xl shadow-2xl z-[70] p-2 flex flex-col gap-1 motion-safe:animate-fade-in"
+              class="absolute top-full left-0 mt-1.5 w-full bg-[var(--m-card)] border border-[var(--m-border)] rounded-[8px] shadow-[var(--shadow-elevated)] z-[70] p-1 flex flex-col gap-0.5 motion-safe:animate-fade-in"
             >
               @for (gender of genderOptions; track gender) {
                 <button
@@ -152,14 +145,14 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
                   role="option"
                   [attr.aria-selected]="selectedGenders().has(gender)"
                   (click)="toggleGender(gender)"
-                  class="flex items-center gap-2 w-full px-3 py-2 min-h-[44px] rounded-lg hover:bg-primary-50 dark:hover:bg-primary-800 transition-colors text-left group"
+                  class="flex items-center gap-2 w-full px-3 py-2 min-h-[38px] rounded-[6px] hover:bg-[var(--m-control)] transition-colors text-left"
                 >
                   <div
-                    class="w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0"
+                    class="w-4 h-4 rounded-[4px] border flex items-center justify-center transition-colors shrink-0"
                     [ngClass]="
                       selectedGenders().has(gender)
-                        ? 'bg-[#6366F1] border-[#6366F1]'
-                        : 'border-primary-300 dark:border-primary-600'
+                        ? 'bg-[var(--m-cobalt)] border-[var(--m-cobalt)]'
+                        : 'border-[var(--m-border)]'
                     "
                   >
                     @if (selectedGenders().has(gender)) {
@@ -172,14 +165,14 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
                         <path
                           stroke-linecap="round"
                           stroke-linejoin="round"
-                          stroke-width="2"
+                          stroke-width="2.5"
                           d="M5 13l4 4L19 7"
                         ></path>
                       </svg>
                     }
                   </div>
                   <span
-                    class="text-xs font-bold text-primary-700 dark:text-primary-200 capitalize group-hover:text-primary-900 dark:group-hover:text-white"
+                    class="text-xs font-medium text-[var(--m-ink)] capitalize"
                     >{{ gender }}</span
                   >
                 </button>
@@ -192,8 +185,8 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
       <!-- 3. Language Filter (Only for Indian Engine) -->
       @if (currentFilter() === 'Indian') {
         <div class="relative motion-safe:animate-fade-in">
-          <label for="voice-language-btn" class="block text-xs font-semibold text-primary-500 mb-2 px-1"
-            >Regional Language</label
+          <label for="voice-language-btn" class="block text-[12px] font-semibold text-[var(--m-muted)] mb-1.5"
+            >Language</label
           >
           <button
             id="voice-language-btn"
@@ -201,13 +194,13 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
             [attr.aria-expanded]="isLanguageDropdownOpen"
             aria-haspopup="listbox"
             (click)="toggleLanguageDropdown($event)"
-            class="w-full min-h-[44px] flex items-center justify-between px-4 py-3 bg-primary-50 dark:bg-primary-800 border border-primary-300 dark:border-primary-700 rounded-xl hover:border-[#6366F1]/50 transition-colors text-left"
+            class="w-full h-[42px] flex items-center justify-between px-3.5 bg-[var(--m-control)] border border-[var(--m-border)] rounded-[6px] hover:border-[var(--m-border-cobalt)] transition-colors text-left"
           >
-            <span class="text-sm font-bold text-primary-900 dark:text-white truncate">
+            <span class="text-xs sm:text-sm font-semibold text-[var(--m-ink)] truncate">
               {{ getLanguageSummary() }}
             </span>
             <svg
-              class="w-4 h-4 text-primary-400 transition-transform shrink-0 ml-1"
+              class="w-4 h-4 text-[var(--m-muted)] transition-transform shrink-0 ml-1"
               [class.rotate-180]="isLanguageDropdownOpen"
               fill="none"
               stroke="currentColor"
@@ -224,7 +217,7 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
           @if (isLanguageDropdownOpen) {
             <div
               role="listbox"
-              class="absolute top-full left-0 mt-2 w-full bg-white dark:bg-primary-900 border border-primary-300 dark:border-primary-700 rounded-xl shadow-2xl z-[70] max-h-60 overflow-y-auto p-2 flex flex-col gap-1 motion-safe:animate-fade-in custom-scrollbar"
+              class="absolute top-full left-0 mt-1.5 w-full bg-[var(--m-card)] border border-[var(--m-border)] rounded-[8px] shadow-[var(--shadow-elevated)] z-[70] max-h-60 overflow-y-auto p-1 flex flex-col gap-0.5 motion-safe:animate-fade-in custom-scrollbar"
             >
               @for (lang of languageOptions(); track lang) {
                 <button
@@ -232,14 +225,14 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
                   role="option"
                   [attr.aria-selected]="selectedLanguages().has(lang.code)"
                   (click)="toggleLanguage(lang.code)"
-                  class="flex items-center gap-2 w-full px-3 py-2 min-h-[44px] rounded-lg hover:bg-primary-50 dark:hover:bg-primary-800 transition-colors text-left group"
+                  class="flex items-center gap-2 w-full px-3 py-2 min-h-[38px] rounded-[6px] hover:bg-[var(--m-control)] transition-colors text-left"
                 >
                   <div
-                    class="w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0"
+                    class="w-4 h-4 rounded-[4px] border flex items-center justify-center transition-colors shrink-0"
                     [ngClass]="
                       selectedLanguages().has(lang.code)
-                        ? 'bg-[#6366F1] border-[#6366F1]'
-                        : 'border-primary-300 dark:border-primary-600'
+                        ? 'bg-[var(--m-cobalt)] border-[var(--m-cobalt)]'
+                        : 'border-[var(--m-border)]'
                     "
                   >
                     @if (selectedLanguages().has(lang.code)) {
@@ -252,14 +245,14 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
                         <path
                           stroke-linecap="round"
                           stroke-linejoin="round"
-                          stroke-width="2"
+                          stroke-width="2.5"
                           d="M5 13l4 4L19 7"
                         ></path>
                       </svg>
                     }
                   </div>
                   <span
-                    class="text-xs font-bold text-primary-700 dark:text-primary-200 group-hover:text-primary-900 dark:group-hover:text-white truncate"
+                    class="text-xs font-medium text-[var(--m-ink)] truncate"
                     >{{ lang.name }}</span
                   >
                 </button>
@@ -271,8 +264,8 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
 
       <!-- 4. Voice Selection Dropdown -->
       <div class="relative">
-        <label for="voice-select-btn" class="block text-xs font-semibold text-primary-500 mb-2 px-1"
-          >Active Voice</label
+        <label for="voice-select-btn" class="block text-[12px] font-semibold text-[var(--m-muted)] mb-1.5"
+          >Voice</label
         >
         <button
           id="voice-select-btn"
@@ -280,21 +273,16 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
           [attr.aria-expanded]="isVoiceDropdownOpen"
           aria-haspopup="listbox"
           (click)="toggleVoiceDropdown($event)"
-          class="w-full min-h-[44px] flex items-center justify-between px-4 py-3 bg-primary-50 dark:bg-primary-800 border border-primary-300 dark:border-primary-700 rounded-xl hover:border-[#6366F1]/50 transition-colors text-left group"
+          class="w-full h-[42px] flex items-center justify-between px-3.5 bg-[var(--m-control)] border border-[var(--m-border)] rounded-[6px] hover:border-[var(--m-border-cobalt)] transition-colors text-left"
         >
-          <div class="flex items-center gap-3">
-            <div
-              class="w-10 h-10 rounded-full bg-[#6366F1]/10 text-[#6366F1] dark:text-indigo-400 border border-[#6366F1]/20 flex items-center justify-center text-sm font-bold shrink-0"
-            >
-              {{ (selectedVoice?.name || 'V').charAt(0).toUpperCase() }}
-            </div>
-            <h3 class="text-sm font-bold text-primary-900 dark:text-white truncate max-w-[150px]">
-              {{ selectedVoice?.name || 'Select a voice' }}
-            </h3>
-          </div>
-          <svg
-            class="w-4 h-4 text-primary-400 transition-transform duration-200"
-            [class.rotate-180]="isVoiceDropdownOpen"
+          <span class="text-[13.5px] font-semibold text-[var(--m-ink)] truncate pr-2">
+            {{ selectedVoice?.name || 'Select a voice' }}
+          </span>
+          <span class="inline-flex items-center gap-1.5 shrink-0">
+            <span class="text-[12px] font-medium text-[var(--m-cobalt-text)]">Change</span>
+            <svg
+              class="w-3.5 h-3.5 text-[var(--m-muted)] transition-transform duration-150 shrink-0"
+              [class.rotate-180]="isVoiceDropdownOpen"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -306,14 +294,15 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
               d="M19 9l-7 7-7-7"
             ></path>
           </svg>
+          </span>
         </button>
 
         @if (isVoiceDropdownOpen) {
           <div
             role="listbox"
-            class="absolute top-full mt-2 left-0 right-0 bg-white dark:bg-primary-900 border border-primary-300 dark:border-primary-700 rounded-xl shadow-2xl z-[60] overflow-hidden motion-safe:animate-fade-in"
+            class="absolute top-full mt-1.5 left-0 right-0 bg-[var(--m-card)] border border-[var(--m-border)] rounded-[8px] shadow-[var(--shadow-elevated)] z-[60] overflow-hidden motion-safe:animate-fade-in"
           >
-            <div class="max-h-72 overflow-y-auto custom-scrollbar">
+            <div class="max-h-72 overflow-y-auto custom-scrollbar p-1">
               @for (voice of getFilteredVoices(); track voice) {
                 <button
                   type="button"
@@ -322,30 +311,30 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
                   (click)="selectVoice(voice.id)"
                   [ngClass]="
                     voiceId === voice.id
-                      ? 'bg-[#6366F1]/5 border-l-2 border-[#6366F1]'
-                      : 'hover:bg-primary-50 dark:hover:bg-primary-800'
+                      ? 'bg-[var(--m-tint-cobalt)] border-l-2 border-[var(--m-cobalt)]'
+                      : 'hover:bg-[var(--m-control)]'
                   "
-                  class="w-full min-h-[44px] flex items-center justify-between px-4 py-3 text-left transition-colors group/item"
+                  class="w-full min-h-[42px] flex items-center justify-between px-3 py-2.5 rounded-[4px] text-left transition-colors"
                 >
-                  <div class="flex items-center gap-3">
-                    <span class="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-800 text-primary-700 dark:text-primary-200 flex items-center justify-center text-xs font-bold shrink-0">{{
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-7 h-7 rounded-[4px] bg-[var(--m-sheet)] border border-[var(--m-border)] text-[var(--m-ink)] flex items-center justify-center text-xs font-bold shrink-0">{{
                       voice.name.charAt(0).toUpperCase()
                     }}</span>
-                    <div>
+                    <div class="min-w-0">
                       <div
-                        class="text-sm font-bold text-primary-900 dark:text-white"
-                        [class.text-[#6366F1]]="voiceId === voice.id"
+                        class="text-sm font-semibold text-[var(--m-ink)] truncate"
+                        [class.text-[var(--m-cobalt-text)]]="voiceId === voice.id"
                       >
                         {{ voice.name }}
                       </div>
-                      <div class="text-xs text-primary-500 dark:text-primary-400 font-medium">
-                        {{ voice.gender }} · {{ voice.languageCode }}
+                      <div class="text-xs text-[var(--m-muted)]">
+                        {{ voice.gender }} / {{ voice.languageCode }}
                       </div>
                     </div>
                   </div>
                   <span
                     [ngClass]="getVoiceTypeClass(voice)"
-                    class="text-[10px] font-bold px-2 py-0.5 rounded bg-primary-100 dark:bg-primary-800"
+                    class="text-[10px] font-semibold px-2 py-0.5 rounded-[4px] bg-[var(--m-control)] border border-[var(--m-border)] shrink-0 ml-2"
                   >
                     {{ getVoiceTypeLabel(voice) }}
                   </span>
@@ -353,8 +342,8 @@ import { getVoiceTypeLabel, getVoiceTypeClass } from '../../../../shared';
               }
               <!-- Empty state in dropdown -->
               @if (getFilteredVoices().length === 0) {
-                <div class="p-8 text-center">
-                  <p class="text-xs text-primary-500 font-medium italic">
+                <div class="p-6 text-center">
+                  <p class="text-xs text-[var(--m-muted)]">
                     No voices match your current filters.
                   </p>
                 </div>

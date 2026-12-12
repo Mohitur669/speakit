@@ -6,14 +6,14 @@ import {
   Component,
   inject,
   signal,
+  Input,
   HostListener,
   ViewChild,
   ElementRef,
   OnDestroy,
-  effect,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink, Router, NavigationEnd } from '@angular/router';
+import { RouterLink, RouterLinkActive, Router, NavigationEnd } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { filter } from 'rxjs/operators';
@@ -22,25 +22,35 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, RouterLinkActive],
   template: `
     <header
-      class="sticky top-0 z-50 w-full bg-white dark:bg-primary-900 border-b border-primary-200 dark:border-primary-800"
+      class="sticky top-0 z-50 w-full bg-[var(--m-bg)] border-b border-[var(--m-border)] transition-colors"
     >
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center justify-between h-16 gap-4">
-          <!-- Logo -->
-          <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+      <div
+        class="w-full mx-auto"
+        [class]="
+          isStudioContext()
+            ? 'px-4 sm:px-8 h-16'
+            : 'max-w-[1440px] px-4 sm:px-8 lg:px-[72px] h-[68px]'
+        "
+      >
+        <div class="flex items-center justify-between h-full gap-4">
+          <!-- Left Cluster: Brand + Links (left-aligned per .pen) -->
+          <div
+            class="flex items-center min-w-0 h-full"
+            [class]="isStudioContext() ? 'gap-6 lg:gap-8' : 'gap-6 lg:gap-10'"
+          >
             <!-- Hamburger Button (Mobile Only) -->
             <button
               #hamburgerButton
               type="button"
               (click)="toggleMobileMenu($event)"
-              class="md:hidden flex flex-col justify-center items-center w-11 h-11 rounded-xl border transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-[#6366F1] select-none active:scale-[0.95]"
+              class="md:hidden flex flex-col justify-center items-center w-10 h-10 rounded-[6px] border transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--m-cobalt-text)] select-none"
               [ngClass]="
                 showMobileMenu()
-                  ? 'bg-[#6366F1]/10 dark:bg-[#6366F1]/20 border-[#6366F1]/40 dark:border-[#6366F1]/50 shadow-sm'
-                  : 'bg-white dark:bg-primary-900 border-primary-200 dark:border-primary-800 hover:bg-primary-50 dark:hover:bg-primary-800 hover:border-primary-300 dark:hover:border-primary-700'
+                  ? 'bg-[var(--m-tint-cobalt)] border-[var(--m-border-cobalt)]'
+                  : 'bg-[var(--m-card)] border-[var(--m-border)] hover:bg-[var(--m-control)]'
               "
               [attr.aria-expanded]="showMobileMenu()"
               aria-controls="mobile-menu-panel"
@@ -51,78 +61,93 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                   class="w-full h-0.5 rounded-full transition-smooth origin-center"
                   [ngClass]="
                     showMobileMenu()
-                      ? 'rotate-45 translate-y-[7px] bg-[#6366F1]'
-                      : 'bg-primary-600 dark:bg-primary-300'
+                      ? 'rotate-45 translate-y-[7px] bg-[var(--m-cobalt-text)]'
+                      : 'bg-[var(--m-ink)]'
                   "
                 ></span>
                 <span
                   class="w-full h-0.5 rounded-full transition-smooth origin-center"
                   [ngClass]="
                     showMobileMenu()
-                      ? 'translate-x-8 opacity-0 bg-[#6366F1]'
-                      : 'bg-primary-600 dark:bg-primary-300'
+                      ? 'translate-x-8 opacity-0 bg-[var(--m-cobalt-text)]'
+                      : 'bg-[var(--m-ink)]'
                   "
                 ></span>
                 <span
                   class="w-full h-0.5 rounded-full transition-smooth origin-center"
                   [ngClass]="
                     showMobileMenu()
-                      ? '-rotate-45 -translate-y-[7px] bg-[#6366F1]'
-                      : 'bg-primary-600 dark:bg-primary-300'
+                      ? '-rotate-45 -translate-y-[7px] bg-[var(--m-cobalt-text)]'
+                      : 'bg-[var(--m-ink)]'
                   "
                 ></span>
               </div>
             </button>
 
-            <a routerLink="/" class="flex items-center gap-2 sm:gap-3 group shrink-0">
+            <a routerLink="/" class="flex items-center gap-[10px] shrink-0">
               <div
-                class="w-9 h-9 rounded-lg bg-[#6366F1] flex items-center justify-center shadow-sm group-hover:shadow-md transition-shadow"
+                class="w-8 h-8 rounded-[6px] bg-[var(--m-logo-bg)] border border-[var(--m-logo-border)] flex items-center justify-center gap-[2px] transition-colors"
+                aria-hidden="true"
               >
-                <svg
-                  class="w-4 h-4 text-white"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"
-                  ></path>
-                </svg>
+                <span class="w-[2px] h-2 bg-white rounded-[1px]"></span>
+                <span class="w-[2px] h-4 bg-[#60A5FA] rounded-[1px]"></span>
+                <span class="w-[2px] h-3 bg-white rounded-[1px]"></span>
+                <span class="w-[2px] h-[18px] bg-white rounded-[1px]"></span>
+                <span class="w-[2px] h-[9px] bg-white rounded-[1px]"></span>
               </div>
               <span
-                class="text-base sm:text-lg font-semibold text-primary-900 dark:text-white tracking-tight"
+                class="font-display text-[18px] font-bold text-[var(--m-ink)] tracking-[-0.36px] whitespace-nowrap"
                 >SpeakIT</span
               >
             </a>
+
+            <!-- Desktop Nav Links -->
+            @if (isStudioContext()) {
+              <nav class="hidden md:flex items-center gap-6 h-full" aria-label="Studio navigation">
+                <a
+                  routerLink="/tts"
+                  routerLinkActive="!text-[var(--m-ink)] !font-semibold !border-[var(--m-border-cobalt)]"
+                  class="inline-flex items-center h-full text-sm font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent transition-colors whitespace-nowrap"
+                >
+                  Text to Speech
+                </a>
+                <a
+                  routerLink="/stt"
+                  routerLinkActive="!text-[var(--m-ink)] !font-semibold !border-[var(--m-border-cobalt)]"
+                  class="inline-flex items-center h-full text-sm font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent transition-colors whitespace-nowrap"
+                >
+                  Speech to Text
+                </a>
+              </nav>
+            } @else {
+              <nav class="hidden md:flex items-center gap-7" aria-label="Main navigation">
+                @for (link of navLinks; track link) {
+                  <a
+                    [routerLink]="link.path"
+                    [fragment]="link.fragment"
+                    routerLinkActive="!text-[var(--m-ink)] !font-semibold"
+                    [routerLinkActiveOptions]="{ exact: link.path === '/' && !link.fragment, fragment: 'exact' }"
+                    class="text-sm font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] transition-colors duration-150 whitespace-nowrap"
+                  >
+                    {{ link.label }}
+                  </a>
+                }
+              </nav>
+            }
           </div>
 
-          <!-- Desktop Nav -->
-          <nav class="hidden md:flex items-center gap-6 lg:gap-8">
-            @for (link of navLinks; track link) {
-              <a
-                [routerLink]="link.path"
-                [fragment]="link.fragment"
-                class="text-sm font-medium text-primary-500 hover:text-primary-900 dark:text-primary-400 dark:hover:text-white transition-colors"
-              >
-                {{ link.label }}
-              </a>
-            }
-          </nav>
-
-          <!-- Actions -->
-          <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-            <!-- Theme Toggle (Hidden on mobile/smaller screens) -->
+          <!-- Right Actions -->
+          <div class="flex items-center gap-3 shrink-0">
+            <!-- Quick Theme Switch (matches desktop accessibility without breaking .pen alignment) -->
             <button
               type="button"
               (click)="themeService.toggleTheme()"
-              class="hidden sm:inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 rounded-lg text-primary-500 hover:text-primary-900 hover:bg-primary-50 dark:text-primary-400 dark:hover:text-white dark:hover:bg-primary-800 transition-colors"
-              aria-label="Toggle theme"
+              class="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-[6px] text-[var(--m-muted)] hover:text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors duration-150"
+              [attr.aria-label]="themeService.isDarkMode() ? 'Switch to light theme' : 'Switch to dark theme'"
+              [title]="themeService.isDarkMode() ? 'Light mode' : 'Dark mode'"
             >
               @if (themeService.isDarkMode()) {
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
                     stroke-linecap="round"
                     stroke-linejoin="round"
@@ -132,7 +157,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                 </svg>
               }
               @if (!themeService.isDarkMode()) {
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
                     stroke-linecap="round"
                     stroke-linejoin="round"
@@ -145,244 +170,188 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
             <!-- User Menu -->
             @if (authService.currentUser(); as user) {
-              <!-- Minimal Desktop Upgrade Link -->
-              @if (authService.currentPlanType() !== 'ENTERPRISE') {
-                <a
-                  [routerLink]="getNextPlan() === 'ENTERPRISE' ? '/contact' : '/tts'"
-                  [queryParams]="
-                    getNextPlan() === 'ENTERPRISE'
-                      ? { topic: 'enterprise' }
-                      : { autostart: getNextPlan() }
-                  "
-                  class="hidden sm:flex items-center gap-1 px-2.5 py-2 min-h-[44px] text-accent-600 dark:text-accent-400 hover:text-accent-700 dark:hover:text-accent-300 transition-colors text-xs font-bold"
-                >
-                  <svg
-                    class="w-3.5 h-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M13 10V3L4 14h7v7l9-11h-7z"
-                    ></path>
-                  </svg>
-                  <span>{{ getUpgradeText() }}</span>
-                </a>
-              }
-              <div class="flex items-center gap-2 sm:gap-3 relative" #userMenuContainer>
-                <!-- User Avatar + Menu Trigger -->
+              <div class="flex items-center relative" #userMenuContainer>
+                <!-- .pen 36x36 Circular Initials Avatar Trigger -->
                 <button
                   type="button"
                   (click)="toggleUserMenu($event)"
                   [attr.aria-expanded]="showUserMenu()"
                   aria-haspopup="menu"
                   aria-label="Account menu"
-                  class="flex items-center justify-center gap-2 sm:gap-2.5 min-h-[44px] px-3 rounded-full bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 cursor-pointer hover:border-[#6366F1]/50 transition-colors select-none"
-                  [ngClass]="{
-                    'bg-accent-50 dark:bg-accent-500/10 border-accent-200 dark:border-accent-500/30':
-                      authService.currentPlanType() !== 'FREE',
-                  }"
+                  class="w-9 h-9 rounded-full bg-[var(--m-dark-surface)] text-white flex items-center justify-center border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] transition-colors cursor-pointer select-none"
                 >
-                  <span
-                    class="w-6 h-6 rounded-full bg-[#6366F1] flex items-center justify-center shrink-0"
-                  >
-                    <span class="text-[10px] font-bold text-white">{{
-                      user.charAt(0).toUpperCase()
-                    }}</span>
-                  </span>
-                  <span
-                    class="text-xs font-semibold text-primary-900 dark:text-white truncate max-w-[120px]"
-                    >{{ user }}</span
-                  >
-                  <svg
-                    class="w-4 h-4 text-primary-400 transition-transform"
-                    [class.rotate-180]="showUserMenu()"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M19 9l-7 7-7-7"
-                    ></path>
-                  </svg>
+                  <span class="text-[13px] font-semibold tracking-tight">{{
+                    getInitials(user)
+                  }}</span>
                 </button>
-                <!-- Dropdown Menu -->
+
+                <!-- Popover Menu matching Nz05K.png -->
                 @if (showUserMenu()) {
                   <div
                     role="menu"
-                    class="absolute top-[calc(100%+8px)] right-0 w-[250px] bg-white dark:bg-primary-950 border border-primary-200 dark:border-primary-800 rounded-2xl shadow-xl z-[100] py-2 motion-safe:animate-fade-in origin-top-right"
+                    class="absolute top-[calc(100%+8px)] right-0 w-[308px] bg-[var(--m-card)] border border-[var(--m-border)] rounded-[8px] shadow-[var(--shadow-elevated)] z-[100] p-3 flex flex-col gap-2 motion-safe:animate-fade-in origin-top-right"
                   >
-                    <!-- Plan Details Badge -->
-                    <div
-                      class="px-3.5 py-2.5 mx-2.5 mt-1.5 bg-primary-50 dark:bg-primary-900 border border-primary-200 dark:border-primary-800 rounded-xl mb-2 flex items-center justify-between gap-2"
-                    >
-                      <div class="flex flex-col min-w-0">
-                        <span
-                          class="text-xs font-medium text-primary-500 dark:text-primary-400"
-                          >Current Plan</span
-                        >
-                        <div class="flex items-center gap-1.5 mt-0.5">
-                          <span class="text-xs font-extrabold text-primary-900 dark:text-white">
+                    <!-- Profile Header -->
+                    <div class="flex items-center justify-between gap-2.5 px-1 pt-1 pb-2.5 border-b border-[var(--m-border)]">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-8 h-8 rounded-full bg-[var(--m-dark-surface)] text-white flex items-center justify-center shrink-0 text-xs font-semibold">
+                          {{ getInitials(user) }}
+                        </span>
+                        <div class="flex flex-col min-w-0">
+                          <span class="text-[13px] font-semibold text-[var(--m-ink)] truncate">{{ user }}</span>
+                          <span class="text-xs text-[var(--m-muted)]">
                             {{
                               authService.currentPlanType() === 'FREE'
-                                ? 'Basic'
+                                ? 'Basic Plan'
                                 : authService.currentPlanType() === 'PRO'
-                                  ? 'Pro'
-                                  : 'Pro Plus'
+                                  ? 'Pro Plan'
+                                  : authService.currentPlanType() === 'PRO_PLUS'
+                                    ? 'Pro Plus Plan'
+                                    : 'Enterprise Plan'
                             }}
                           </span>
-                          @if (authService.currentPlanType() !== 'FREE') {
-                            <span class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">Active</span>
-                          }
                         </div>
                       </div>
-                      <!-- Inline Upgrade Link -->
                       @if (authService.currentPlanType() !== 'ENTERPRISE') {
                         <a
-                          [routerLink]="getNextPlan() === 'ENTERPRISE' ? '/contact' : '/tts'"
-                          [queryParams]="
-                            getNextPlan() === 'ENTERPRISE'
-                              ? { topic: 'enterprise' }
-                              : { autostart: getNextPlan() }
-                          "
-                          class="flex items-center gap-1 px-2 py-1.5 min-h-[36px] text-accent-600 dark:text-accent-400 hover:text-accent-700 dark:hover:text-accent-300 transition-colors text-xs font-bold shrink-0"
+                          [routerLink]="getNextPlan() === 'ENTERPRISE' ? '/contact' : '/settings/plan'"
+                          class="text-xs font-semibold text-[var(--m-cobalt-text)] hover:underline shrink-0"
                         >
-                          <svg
-                            class="w-3.5 h-3.5"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              stroke-width="2"
-                              d="M13 10V3L4 14h7v7l9-11h-7z"
-                            ></path>
-                          </svg>
-                          <span>{{ getUpgradeText() }}</span>
+                          Upgrade
                         </a>
                       }
                     </div>
-                    <!-- Navigation Settings Links -->
-                    <div class="p-1 space-y-0.5">
+
+                    <!-- Theme Segmented Switcher -->
+                    <div class="px-1 pt-0.5 pb-2.5 border-b border-[var(--m-border)] flex flex-col gap-1.5">
+                      <span class="text-[11px] font-semibold text-[var(--m-muted)]">Theme</span>
+                      <div
+                        class="grid grid-cols-3 gap-0.5 p-0.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)]"
+                        role="group"
+                        aria-label="Theme mode"
+                      >
+                        <button
+                          type="button"
+                          (click)="themeService.setTheme('system')"
+                          class="flex items-center justify-center gap-1.5 py-1 text-[11px] rounded-[4px] transition-colors"
+                          [ngClass]="
+                            themeService.themePreference() === 'system'
+                              ? 'bg-[var(--m-card)] text-[var(--m-ink)] font-semibold'
+                              : 'text-[var(--m-muted)] hover:text-[var(--m-ink)] font-medium'
+                          "
+                        >
+                          <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <rect x="2" y="3" width="20" height="14" rx="2" stroke-width="2"></rect>
+                            <path d="M8 21h8M12 17v4" stroke-width="2" stroke-linecap="round"></path>
+                          </svg>
+                          System
+                        </button>
+                        <button
+                          type="button"
+                          (click)="themeService.setTheme('light')"
+                          class="flex items-center justify-center gap-1.5 py-1 text-[11px] rounded-[4px] transition-colors"
+                          [ngClass]="
+                            themeService.themePreference() === 'light'
+                              ? 'bg-[var(--m-card)] text-[var(--m-ink)] font-semibold'
+                              : 'text-[var(--m-muted)] hover:text-[var(--m-ink)] font-medium'
+                          "
+                        >
+                          <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="4" stroke-width="2"></circle>
+                            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" stroke-width="2" stroke-linecap="round"></path>
+                          </svg>
+                          Light
+                        </button>
+                        <button
+                          type="button"
+                          (click)="themeService.setTheme('dark')"
+                          class="flex items-center justify-center gap-1.5 py-1 text-[11px] rounded-[4px] transition-colors"
+                          [ngClass]="
+                            themeService.themePreference() === 'dark'
+                              ? 'bg-[var(--m-card)] text-[var(--m-ink)] font-semibold'
+                              : 'text-[var(--m-muted)] hover:text-[var(--m-ink)] font-medium'
+                          "
+                        >
+                          <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+                          </svg>
+                          Dark
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Navigation Links -->
+                    <div class="flex flex-col gap-0.5">
+                      <a
+                        routerLink="/settings/history"
+                        routerLinkActive="bg-[var(--m-control)] !text-[var(--m-cobalt-text)] !font-semibold"
+                        role="menuitem"
+                        class="px-2.5 py-2 rounded-[5px] text-[13px] text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors"
+                      >
+                        Activity History
+                      </a>
+                      <a
+                        routerLink="/settings/plan"
+                        routerLinkActive="bg-[var(--m-control)] !text-[var(--m-cobalt-text)] !font-semibold"
+                        role="menuitem"
+                        class="px-2.5 py-2 rounded-[5px] text-[13px] text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors"
+                      >
+                        Billing &amp; Plans
+                      </a>
+                      <a
+                        routerLink="/settings/payments"
+                        routerLinkActive="bg-[var(--m-control)] !text-[var(--m-cobalt-text)] !font-semibold"
+                        role="menuitem"
+                        class="px-2.5 py-2 rounded-[5px] text-[13px] text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors"
+                      >
+                        Payment History
+                      </a>
                       <a
                         routerLink="/settings/profile"
+                        routerLinkActive="bg-[var(--m-control)] !text-[var(--m-cobalt-text)] !font-semibold"
                         role="menuitem"
-                        class="flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-primary-700 dark:text-primary-200 hover:bg-primary-50 dark:hover:bg-primary-900/60 transition-colors"
+                        class="px-2.5 py-2 rounded-[5px] text-[13px] text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors"
                       >
-                        <svg
-                          class="w-4 h-4 text-primary-400 shrink-0"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                          ></path>
-                        </svg>
                         Profile Settings
                       </a>
                       <a
                         routerLink="/settings/profile/password"
+                        routerLinkActive="bg-[var(--m-control)] !text-[var(--m-cobalt-text)] !font-semibold"
                         role="menuitem"
-                        class="flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-primary-700 dark:text-primary-200 hover:bg-primary-50 dark:hover:bg-primary-900/60 transition-colors"
+                        class="px-2.5 py-2 rounded-[5px] text-[13px] text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors"
                       >
-                        <svg class="w-4 h-4 text-primary-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
-                        </svg>
                         Change Password
                       </a>
-                      <a
-                        routerLink="/settings/history"
-                        role="menuitem"
-                        class="flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-primary-700 dark:text-primary-200 hover:bg-primary-50 dark:hover:bg-primary-900/60 transition-colors"
-                      >
-                        <svg
-                          class="w-4 h-4 text-primary-400 shrink-0"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                          ></path>
-                        </svg>
-                        Chat History
-                      </a>
-                      <a
-                        routerLink="/settings/plan"
-                        role="menuitem"
-                        class="flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-primary-700 dark:text-primary-200 hover:bg-primary-50 dark:hover:bg-primary-900/60 transition-colors"
-                      >
-                        <svg
-                          class="w-4 h-4 text-primary-400 shrink-0"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
-                          ></path>
-                        </svg>
-                        Billing & Plans
-                      </a>
                     </div>
-                    <!-- Sign Out footer -->
-                    <div class="p-1 border-t border-primary-100 dark:border-primary-800/60 mt-1">
+
+                    <!-- Logout Row -->
+                    <div class="pt-2 px-1 border-t border-[var(--m-border)]">
                       <button
                         type="button"
                         role="menuitem"
                         (click)="logout()"
-                        class="w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors text-left"
+                        class="w-full text-left px-1.5 py-1 text-[13px] font-semibold text-[var(--m-danger-text)] hover:underline"
                       >
-                        <svg
-                          class="w-4 h-4 shrink-0"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-                          ></path>
-                        </svg>
-                        Sign Out
+                        Log out
                       </button>
                     </div>
                   </div>
                 }
               </div>
             } @else {
-              <div class="flex items-center gap-1 sm:gap-2">
+              <div class="flex items-center gap-4">
                 <a
                   routerLink="/login"
-                  class="inline-flex items-center min-h-[44px] px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-primary-600 hover:text-primary-900 hover:bg-primary-50 dark:text-primary-300 dark:hover:text-white dark:hover:bg-primary-800 rounded-lg transition-colors"
+                  routerLinkActive="!text-[var(--m-ink)] !font-semibold"
+                  class="text-sm font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] transition-colors whitespace-nowrap"
                 >
                   Sign in
                 </a>
                 <a
                   routerLink="/signup"
-                  class="inline-flex items-center min-h-[44px] px-4 py-2 text-xs sm:text-sm font-bold text-white bg-[#6366F1] hover:bg-[#4F46E5] rounded-lg shadow-sm transition-colors whitespace-nowrap"
+                  class="inline-flex items-center justify-center h-[38px] px-4 text-sm font-semibold text-white bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] rounded-[6px] transition-colors whitespace-nowrap"
                 >
-                  Get Started
+                  Start Free Trial
                 </a>
               </div>
             }
@@ -395,19 +364,19 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
         <div
           #mobileMenuPanel
           id="mobile-menu-panel"
-          class="absolute top-[calc(100%+8px)] left-4 right-4 bg-white dark:bg-primary-900 border border-primary-200 dark:border-primary-800 rounded-2xl shadow-2xl p-2.5 z-50 md:hidden motion-safe:animate-mobile-menu"
+          class="absolute top-[calc(100%+8px)] left-4 right-4 bg-[var(--m-card)] border border-[var(--m-border)] rounded-[8px] shadow-[var(--shadow-elevated)] p-2.5 z-50 md:hidden motion-safe:animate-mobile-menu"
         >
           <nav class="flex flex-col gap-0.5">
             @for (link of navLinks; track link; let i = $index) {
               <a
                 [routerLink]="link.path"
                 [fragment]="link.fragment"
-                class="flex items-center gap-3.5 px-4 py-3 min-h-[44px] rounded-xl text-base font-semibold text-primary-600 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-800/60 hover:text-primary-900 dark:hover:text-white transition-colors"
+                class="flex items-center gap-3.5 px-4 py-3 min-h-[44px] rounded-[6px] text-base font-medium text-[var(--m-muted)] hover:bg-[var(--m-control)] hover:text-[var(--m-ink)] transition-colors"
               >
                 @switch (link.label) {
                   @case ('Home') {
                     <svg
-                      class="w-5 h-5 text-primary-400 dark:text-primary-500 shrink-0"
+                      class="w-5 h-5 text-[var(--m-muted)] shrink-0"
                       width="20"
                       height="20"
                       fill="none"
@@ -424,7 +393,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                   }
                   @case ('Studio') {
                     <svg
-                      class="w-5 h-5 text-primary-400 dark:text-primary-500 shrink-0"
+                      class="w-5 h-5 text-[var(--m-muted)] shrink-0"
                       width="20"
                       height="20"
                       fill="none"
@@ -441,7 +410,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                   }
                   @case ('Pricing') {
                     <svg
-                      class="w-5 h-5 text-primary-400 dark:text-primary-500 shrink-0"
+                      class="w-5 h-5 text-[var(--m-muted)] shrink-0"
                       width="20"
                       height="20"
                       fill="none"
@@ -458,7 +427,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                   }
                   @case ('Compare') {
                     <svg
-                      class="w-5 h-5 text-primary-400 dark:text-primary-500 shrink-0"
+                      class="w-5 h-5 text-[var(--m-muted)] shrink-0"
                       width="20"
                       height="20"
                       fill="none"
@@ -475,7 +444,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                   }
                   @default {
                     <svg
-                      class="w-5 h-5 text-primary-400 dark:text-primary-500 shrink-0"
+                      class="w-5 h-5 text-[var(--m-muted)] shrink-0"
                       width="20"
                       height="20"
                       fill="none"
@@ -496,16 +465,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
             }
             <!-- Theme Toggle inside Mobile Menu (Mobile Only) -->
             <div
-              class="sm:hidden border-t border-primary-100 dark:border-primary-800/60 mt-1.5 pt-1.5"
+              class="sm:hidden border-t border-[var(--m-border)] mt-1.5 pt-1.5"
             >
               <button
                 type="button"
                 (click)="themeService.toggleTheme(); showMobileMenu.set(false)"
-                class="w-full flex items-center gap-3.5 px-4 py-3 min-h-[44px] rounded-xl text-base font-semibold text-primary-600 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-800/60 hover:text-primary-900 dark:hover:text-white transition-colors text-left"
+                class="w-full flex items-center gap-3.5 px-4 py-3 min-h-[44px] rounded-[6px] text-base font-medium text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors text-left"
               >
                 @if (themeService.isDarkMode()) {
                   <svg
-                    class="w-5 h-5 text-primary-400 dark:text-primary-500 shrink-0"
+                    class="w-5 h-5 text-[var(--m-muted)] shrink-0"
                     width="20"
                     height="20"
                     fill="none"
@@ -522,7 +491,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                 }
                 @if (!themeService.isDarkMode()) {
                   <svg
-                    class="w-5 h-5 text-primary-400 dark:text-primary-500 shrink-0"
+                    class="w-5 h-5 text-[var(--m-muted)] shrink-0"
                     width="20"
                     height="20"
                     fill="none"
@@ -577,6 +546,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
   ],
 })
 export class NavbarComponent implements OnDestroy {
+  @Input() mode: 'auto' | 'public' | 'studio' = 'auto';
+
   authService = inject(AuthService);
   themeService = inject(ThemeService);
   private router = inject(Router);
@@ -584,6 +555,26 @@ export class NavbarComponent implements OnDestroy {
 
   showUserMenu = signal(false);
   showMobileMenu = signal(false);
+
+  isStudioContext(): boolean {
+    if (this.mode === 'studio') return true;
+    if (this.mode === 'public') return false;
+    const url = this.router.url || '';
+    return (
+      Boolean(this.authService.currentUser()) &&
+      (url.startsWith('/tts') || url.startsWith('/stt') || url.startsWith('/settings'))
+    );
+  }
+
+  getInitials(name: string): string {
+    const cleaned = (name || '').trim();
+    if (!cleaned) return 'U';
+    const parts = cleaned.split(/\s+/);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return cleaned.slice(0, 2).toUpperCase();
+  }
 
   @ViewChild('hamburgerButton', { read: ElementRef })
   hamburgerButton!: ElementRef<HTMLButtonElement>;

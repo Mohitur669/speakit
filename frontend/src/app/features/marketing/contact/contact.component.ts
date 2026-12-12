@@ -18,122 +18,74 @@ import { environment } from '../../../core/config/environment';
   standalone: true,
   imports: [FormsModule, NavbarComponent, FooterComponent, CustomDropdownComponent],
   template: `
-    <div class="min-h-screen bg-primary-50 dark:bg-primary-950 flex flex-col">
-      <app-navbar></app-navbar>
+    <div class="min-h-screen bg-[var(--m-sheet)] text-[var(--m-ink)] flex flex-col">
+      <app-navbar mode="public"></app-navbar>
 
-      <main class="flex-1 pt-20 pb-16 md:pt-32 md:pb-24">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="grid md:grid-cols-2 gap-16 lg:gap-24">
-            <!-- Left: Info -->
-            <div class="motion-safe:animate-slide-up">
-              <h1 class="text-4xl sm:text-5xl font-bold text-primary-900 dark:text-white mb-6">
-                Get in
-                <span class="inline-block text-[#6366F1] dark:text-[#818CF8]">touch</span>
+      <main class="flex-1 py-14 lg:py-16">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-[72px]">
+          <div class="flex flex-col lg:flex-row gap-12 lg:gap-14 items-start">
+            <!-- Left: Info Column matching ExgfV.png -->
+            <div class="flex-1 flex flex-col gap-6">
+              <h1 class="font-display text-3xl sm:text-[40px] font-bold text-[var(--m-ink)] tracking-[-1px]">
+                Get in touch with us.
               </h1>
-              <p class="text-lg text-primary-600 dark:text-primary-300 mb-12 leading-relaxed">
-                Whether you have a question about our enterprise plans, need technical support, or
-                just want to share feedback, our team is ready to help.
+              <p class="text-[16px] leading-[25px] text-[var(--m-muted)] max-w-[480px]">
+                Questions about Enterprise volume limits, regional voice plans, or account support reach our team directly.
               </p>
 
-              <div class="space-y-8">
-                <div class="flex items-start gap-4">
-                  <svg
-                    class="w-6 h-6 text-[#6366F1] dark:text-[#818CF8] shrink-0 mt-0.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
+              <div class="flex flex-col max-w-[420px]">
+                <div class="py-3.5 border-t border-[var(--m-border)] flex flex-col gap-1">
+                  <h3 class="text-[14px] font-semibold text-[var(--m-ink)]">
+                    Email Support
+                  </h3>
+                  <a
+                    href="mailto:support@mohitur.com?subject=SpeakIT%20Support"
+                    class="text-[14px] text-[var(--m-muted)] hover:text-[var(--m-cobalt-text)] transition-colors w-fit"
                   >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                    ></path>
-                  </svg>
-                  <div>
-                    <h3 class="font-semibold text-primary-900 dark:text-white mb-1">
-                      Email Support
-                    </h3>
-                    <a
-                      href="mailto:support@mohitur.com?subject=SpeakIT%20Support"
-                      class="inline-flex items-center min-h-[44px] -my-2 text-primary-600 dark:text-primary-300 hover:text-[#6366F1] dark:hover:text-[#818CF8] text-sm transition-colors"
-                    >
-                      support&#64;mohitur.com
-                    </a>
-                  </div>
+                    support&#64;mohitur.com
+                  </a>
                 </div>
 
-                <!-- Hidden: Developer Community feature is not ready yet
-                <div class="flex items-start gap-4">
-                  <div
-                    class="w-10 h-10 rounded-lg bg-brand-purple/10 flex items-center justify-center shrink-0"
-                  >
-                    <svg
-                      class="w-5 h-5 text-brand-purple"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a1.994 1.994 0 01-1.414-.586m0 0L11 14h4a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2v4l.586-.586z"
-                      ></path>
-                    </svg>
-                  </div>
-                  <div>
-                    <h3 class="font-semibold text-primary-900 dark:text-white mb-1">Community</h3>
-                    <p class="text-primary-500 dark:text-primary-400 text-sm">
-                      Join our Discord server for developer help.
-                    </p>
-                  </div>
+                <div class="py-3.5 border-t border-[var(--m-border)] flex flex-col gap-1">
+                  <h3 class="text-[14px] font-semibold text-[var(--m-ink)]">
+                    Enterprise Volume
+                  </h3>
+                  <p class="text-[14px] text-[var(--m-muted)]">
+                    Custom character limits and dedicated onboarding
+                  </p>
                 </div>
-                -->
 
-                <div class="flex items-start gap-4">
-                  <svg
-                    class="w-6 h-6 text-accent-500 shrink-0 mt-0.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
+                <div class="py-3.5 border-t border-[var(--m-border)] flex flex-col gap-1">
+                  <h3 class="text-[14px] font-semibold text-[var(--m-ink)]">
+                    Community
+                  </h3>
+                  <a
+                    href="https://github.com/Mohitur669"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-[14px] text-[var(--m-muted)] hover:text-[var(--m-cobalt-text)] transition-colors w-fit"
                   >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
-                    ></path>
-                  </svg>
-                  <div>
-                    <h3 class="font-semibold text-primary-900 dark:text-white mb-1">
-                      Enterprise Sales
-                    </h3>
-                    <p class="text-primary-600 dark:text-primary-300 text-sm">
-                      Interested in volume discounts? Select "Enterprise Sales" in Topic.
-                    </p>
-                  </div>
+                    github.com/Mohitur669
+                  </a>
                 </div>
               </div>
             </div>
 
-            <!-- Right: Form -->
-            <div class="motion-safe:animate-slide-up stagger-1">
+            <!-- Right: Form Card matching ExgfV.png -->
+            <div class="w-full lg:w-[580px] shrink-0">
               <div
-                class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-700 p-8 shadow-sm"
+                class="bg-[var(--m-card)] rounded-[8px] border border-[var(--m-border)] p-6 sm:p-8"
               >
-                <form (ngSubmit)="onSubmit()" #contactForm="ngForm" class="space-y-6">
+                <form (ngSubmit)="onSubmit()" #contactForm="ngForm" class="space-y-4">
                   @if (success()) {
                     <div
-                      class="p-4 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 rounded-xl text-sm font-medium flex items-center gap-3 border border-emerald-200 dark:border-emerald-800/30"
+                      class="p-4 bg-[var(--m-tint-emerald)] text-[var(--m-emerald-text)] rounded-[6px] text-sm font-medium flex items-center gap-3 border border-[var(--m-border)]"
                     >
-                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path
                           stroke-linecap="round"
                           stroke-linejoin="round"
-                          stroke-width="2"
+                          stroke-width="2.5"
                           d="M5 13l4 4L19 7"
                         ></path>
                       </svg>
@@ -143,19 +95,19 @@ import { environment } from '../../../core/config/environment';
 
                   @if (error()) {
                     <div
-                      class="p-4 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-xl text-sm font-medium border border-red-200 dark:border-red-800/30"
+                      class="p-4 bg-[var(--m-tint-danger)] text-[var(--m-danger-text)] rounded-[6px] text-sm font-medium border border-[var(--m-border-danger)]"
                     >
                       {{ error() }}
                     </div>
                   }
 
                   @if (!success()) {
-                    <div class="space-y-5">
-                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <div class="space-y-[18px]">
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label
                             for="contact-firstName"
-                            class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
+                            class="block text-xs font-semibold text-[var(--m-muted)] mb-1.5"
                             >First Name</label
                           >
                           <input
@@ -166,13 +118,13 @@ import { environment } from '../../../core/config/environment';
                             [(ngModel)]="formData.firstName"
                             required
                             placeholder="John"
-                            class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
+                            class="w-full h-[42px] px-3.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors"
                           />
                         </div>
                         <div>
                           <label
                             for="contact-lastName"
-                            class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
+                            class="block text-xs font-semibold text-[var(--m-muted)] mb-1.5"
                             >Last Name</label
                           >
                           <input
@@ -183,18 +135,18 @@ import { environment } from '../../../core/config/environment';
                             [(ngModel)]="formData.lastName"
                             required
                             placeholder="Doe"
-                            class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
+                            class="w-full h-[42px] px-3.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors"
                           />
                         </div>
                       </div>
                       <div>
-                        <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center justify-between mb-1.5">
                           <label
                             for="contact-email"
-                            class="block text-sm font-medium text-primary-700 dark:text-primary-300"
+                            class="block text-xs font-semibold text-[var(--m-muted)]"
                             >Email Address</label
                           >
-                          <span class="text-xs font-medium text-[#6366F1] dark:text-[#818CF8]"
+                          <span class="text-xs font-medium text-[var(--m-cobalt-text)]"
                             >Editable</span
                           >
                         </div>
@@ -206,18 +158,18 @@ import { environment } from '../../../core/config/environment';
                           [(ngModel)]="formData.email"
                           required
                           email
-                          placeholder="your.email@example.com"
-                          class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
+                          placeholder="user@example.com"
+                          class="w-full h-[42px] px-3.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors"
                         />
-                        <p class="text-xs text-primary-500 dark:text-primary-400 mt-1.5">
-                          Pre-filled from your profile. You can edit this if you lost access to your email or need replies sent elsewhere.
-                        </p>
                       </div>
                       <div>
-                        <label
-                          class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
-                          >Topic</label
-                        >
+                        <div class="flex items-center justify-between mb-1.5">
+                          <label
+                            class="block text-xs font-semibold text-[var(--m-muted)]"
+                            >Topic</label
+                          >
+                          <span class="text-xs font-medium text-[var(--m-cobalt-text)]">Volume Inquiry</span>
+                        </div>
                         <app-custom-dropdown
                           [options]="topicOptions"
                           [(value)]="formData.topic"
@@ -227,7 +179,7 @@ import { environment } from '../../../core/config/environment';
                       <div>
                         <label
                           for="contact-message"
-                          class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
+                          class="block text-xs font-semibold text-[var(--m-muted)] mb-1.5"
                           >Message</label
                         >
                         <textarea
@@ -237,8 +189,8 @@ import { environment } from '../../../core/config/environment';
                           required
                           minlength="10"
                           rows="4"
-                          placeholder="Tell us how we can help... (min. 10 characters)"
-                          class="w-full px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors resize-none"
+                          placeholder="Tell us about your monthly audio volume or SLA needs..."
+                          class="w-full p-3.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors resize-none"
                         ></textarea>
                       </div>
                       <!-- Honeypot Field (Hidden from humans) -->
@@ -254,10 +206,10 @@ import { environment } from '../../../core/config/environment';
                       <button
                         type="submit"
                         [disabled]="!contactForm.valid || loading()"
-                        class="w-full min-h-[48px] px-8 py-3 text-base font-semibold text-white bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2"
+                        class="w-full h-[44px] px-[18px] text-sm font-semibold text-white bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] disabled:opacity-50 disabled:cursor-not-allowed rounded-[6px] transition-colors flex items-center justify-center gap-2"
                       >
                         @if (loading()) {
-                          <svg class="w-5 h-5 motion-safe:animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                          <svg class="w-4 h-4 motion-safe:animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                             <circle
                               class="opacity-25"
                               cx="12"

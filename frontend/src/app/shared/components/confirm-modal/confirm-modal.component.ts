@@ -19,19 +19,19 @@ import { CommonModule } from '@angular/common';
         (click)="cancelled.emit()"
       ></button>
       <div
-        class="relative z-10 bg-white dark:bg-primary-900 rounded-2xl p-6 w-full max-w-sm border border-primary-200 dark:border-primary-700 shadow-2xl motion-safe:animate-scale-up"
+        class="relative z-10 bg-[var(--m-card)] rounded-[8px] p-6 w-full max-w-sm border border-[var(--m-border)] shadow-[var(--shadow-elevated)] motion-safe:animate-scale-up"
       >
         <!-- Icon & Title -->
-        <div class="flex items-center gap-4 mb-4">
+        <div class="flex items-start gap-4 mb-4">
           <div
             [ngClass]="
               isDanger
-                ? 'bg-red-100 dark:bg-red-900/30 text-red-600'
-                : 'bg-[#6366F1]/10 text-[#6366F1]'
+                ? 'bg-[var(--m-tint-danger)] text-[var(--m-danger-text)] border border-[var(--m-border-danger)]'
+                : 'bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] border border-[var(--m-border)]'
             "
-            class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+            class="w-10 h-10 rounded-[6px] flex items-center justify-center shrink-0"
           >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               @if (isDanger) {
                 <path
                   stroke-linecap="round"
@@ -51,19 +51,19 @@ import { CommonModule } from '@angular/common';
             </svg>
           </div>
           <div>
-            <h3 id="confirm-modal-title" class="text-lg font-bold text-primary-900 dark:text-white">{{ title }}</h3>
-            <p class="text-sm text-primary-500 dark:text-primary-400 mt-1 leading-relaxed">
+            <h3 id="confirm-modal-title" class="font-display text-base font-bold text-[var(--m-ink)]">{{ title }}</h3>
+            <p class="text-sm text-[var(--m-muted)] mt-1 leading-relaxed">
               {{ message }}
             </p>
           </div>
         </div>
 
         <!-- Actions -->
-        <div class="flex flex-col sm:flex-row items-center gap-3 mt-8">
+        <div class="flex flex-col sm:flex-row items-center gap-3 mt-6">
           <button
             type="button"
             (click)="cancelled.emit()"
-            class="w-full sm:flex-1 py-3 px-4 min-h-[44px] bg-primary-100 dark:bg-primary-800 hover:bg-primary-200 dark:hover:bg-primary-700 text-primary-700 dark:text-primary-200 text-sm font-bold rounded-xl transition-colors active:scale-95"
+            class="w-full sm:flex-1 py-2.5 px-4 min-h-[42px] bg-[var(--m-control)] hover:bg-[var(--m-sheet)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm font-semibold rounded-[6px] transition-colors"
           >
             {{ cancelText }}
           </button>
@@ -72,10 +72,10 @@ import { CommonModule } from '@angular/common';
             (click)="confirm.emit()"
             [ngClass]="
               isDanger
-                ? 'bg-red-600 hover:bg-red-700'
-                : 'bg-[#6366F1] hover:bg-[#4F46E5]'
+                ? 'bg-[var(--m-danger-text)] hover:opacity-90'
+                : 'bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)]'
             "
-            class="w-full sm:flex-1 py-3 px-4 min-h-[44px] text-white text-sm font-bold rounded-xl shadow-sm transition-colors active:scale-95"
+            class="w-full sm:flex-1 py-2.5 px-4 min-h-[42px] text-white text-sm font-semibold rounded-[6px] transition-colors"
           >
             {{ confirmText }}
           </button>

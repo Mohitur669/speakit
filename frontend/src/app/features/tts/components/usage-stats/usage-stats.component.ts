@@ -1,32 +1,39 @@
 import { Component, Input } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 
 @Component({
   selector: 'app-usage-stats',
   standalone: true,
-  imports: [CommonModule],
+  imports: [DecimalPipe],
   template: `
-    <div class="hidden md:block bg-white dark:bg-primary-900 rounded-xl border border-primary-300 dark:border-primary-700 p-6">
-      <h2 class="text-lg sm:text-sm font-semibold text-primary-900 dark:text-white mb-4">Your Usage</h2>
-      <div class="space-y-4">
-        <div>
-          <div class="flex justify-between text-base sm:text-sm mb-1">
-            <span class="text-primary-500">Current Plan</span>
-            <span class="font-bold text-brand-blue">{{ planType === 'FREE' ? 'Basic' : planType.replace('_', ' ') }}</span>
-          </div>
-          <div class="flex justify-between text-base sm:text-sm mb-2">
-            <span class="text-primary-500">Characters used</span>
-            <span class="font-medium text-primary-700 dark:text-primary-300">{{ textLength | number }} / {{ maxChars | number }}</span>
-          </div>
-          <div class="h-2 bg-primary-100 dark:bg-primary-800 rounded-full overflow-hidden">
-            <div [ngClass]="textLength > (maxChars * 0.9) ? 'bg-red-500' : 'bg-[#6366F1]'"
-              class="h-full rounded-full transition-[width] duration-500"
-              [style.width.%]="progress"></div>
-          </div>
-        </div>
+    <div class="pt-5 border-t border-[var(--m-border)] w-full flex flex-col gap-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[13px] font-semibold text-[var(--m-ink)]">
+          {{ planType }} Quota
+        </span>
+        <span class="text-[12px] text-[var(--m-muted)] tabular-nums">
+          {{ textLength | number }} / {{ maxChars | number }} chars
+        </span>
       </div>
+
+      <div class="w-full h-[6px] bg-[var(--m-control)] rounded-[3px] overflow-hidden">
+        <div
+          class="bg-[var(--m-cobalt)] h-full rounded-[3px] transition-[width] duration-300"
+          [style.width.%]="progress"
+        ></div>
+      </div>
+
+      <p class="text-[12px] text-[var(--m-muted)] leading-snug">
+        @if (textLength > maxChars) {
+          <span class="text-[var(--m-danger-text)] font-medium">
+            {{ textLength - maxChars | number }} characters over single-request cap
+          </span>
+        } @else {
+          {{ maxChars - textLength | number }} characters remaining in active script
+        }
+      </p>
     </div>
-  `
+  `,
 })
 export class UsageStatsComponent {
   @Input() planType = 'FREE';
@@ -34,6 +41,7 @@ export class UsageStatsComponent {
   @Input() maxChars = 3000;
 
   get progress(): number {
-    return this.maxChars > 0 ? (this.textLength / this.maxChars) * 100 : 0;
+    if (!this.maxChars) return 0;
+    return Math.min(100, Math.max(0, (this.textLength / this.maxChars) * 100));
   }
 }

@@ -15,18 +15,18 @@ import { ToastService } from '../../../core/services/toast.service';
       <div role="status" aria-live="polite" class="fixed bottom-6 right-6 z-[9999] motion-safe:animate-slide-up">
         <div
           [ngClass]="{
-            'flex items-center gap-3 px-5 py-4 rounded-xl shadow-elevated border font-medium text-sm': true,
-            'bg-white dark:bg-primary-900 border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white':
+            'flex items-center gap-3 px-4 py-3.5 rounded-[8px] shadow-[var(--shadow-elevated)] border font-medium text-sm': true,
+            'bg-[var(--m-card)] border-[var(--m-border)] text-[var(--m-ink)]':
               toastService.toastState().type === 'success',
-            'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800/30 text-red-600 dark:text-red-400':
+            'bg-[var(--m-tint-danger)] border-[var(--m-border-danger)] text-[var(--m-danger-text)]':
               toastService.toastState().type === 'error',
-            'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800/30 text-blue-600 dark:text-blue-400':
+            'bg-[var(--m-tint-cobalt)] border-[var(--m-border-cobalt)] text-[var(--m-cobalt-text)]':
               toastService.toastState().type === 'info',
           }"
         >
           @if (toastService.toastState().type === 'success') {
             <svg
-              class="w-5 h-5 text-accent-500 shrink-0"
+              class="w-4 h-4 text-[var(--m-emerald-text)] shrink-0"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -34,14 +34,14 @@ import { ToastService } from '../../../core/services/toast.service';
               <path
                 stroke-linecap="round"
                 stroke-linejoin="round"
-                stroke-width="2"
+                stroke-width="2.5"
                 d="M5 13l4 4L19 7"
               ></path>
             </svg>
           }
           @if (toastService.toastState().type === 'error') {
             <svg
-              class="w-5 h-5 text-red-500 shrink-0"
+              class="w-4 h-4 text-[var(--m-danger-text)] shrink-0"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -56,7 +56,7 @@ import { ToastService } from '../../../core/services/toast.service';
           }
           @if (toastService.toastState().type === 'info') {
             <svg
-              class="w-5 h-5 text-blue-500 shrink-0"
+              class="w-4 h-4 text-[var(--m-cobalt-text)] shrink-0"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"

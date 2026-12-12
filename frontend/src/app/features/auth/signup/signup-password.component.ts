@@ -19,88 +19,111 @@ import { isPasswordValid } from '../../../shared';
     PasswordPolicyModalComponent,
   ],
   template: `
-    <div class="min-h-screen bg-primary-50 dark:bg-primary-950">
-      <app-navbar></app-navbar>
+    <div class="min-h-screen bg-[var(--m-bg)] text-[var(--m-ink)] flex flex-col">
+      <app-navbar mode="public"></app-navbar>
 
-      <div class="flex items-center justify-center px-4 py-16">
-        <div class="w-full max-w-md motion-safe:animate-fade-in">
-          <div
-            class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-700 shadow-xl overflow-hidden"
-          >
-            <div class="p-8 pb-0 flex items-center gap-4">
+      <div class="flex-1 flex flex-col lg:flex-row">
+        <!-- Studio Context Panel (540px per .pen zakPa) -->
+        <aside
+          class="hidden lg:flex w-[540px] shrink-0 bg-[#111318] p-[56px] flex-col justify-center items-start"
+          aria-label="Password security context"
+        >
+          <div class="w-full flex flex-col gap-[28px]">
+            <div class="inline-flex items-center gap-[10px] w-fit">
+              <span class="w-2 h-2 rounded-full bg-[#0D9468]" aria-hidden="true"></span>
+              <span class="text-[13px] font-medium text-white">Step 2 of 2: Account security</span>
+            </div>
+            <div class="flex flex-col gap-[14px]">
+              <h2 class="font-display text-[34px] leading-[41px] font-bold text-white">
+                Lock in strong account credentials.
+              </h2>
+              <p class="text-[15px] leading-[23px] text-[#A3ACB9]">
+                Passwords require at least 8 characters including uppercase, lowercase, digits, and special characters enforced by Password Policy.
+              </p>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Form Pane -->
+        <main class="flex-1 flex items-center justify-center px-4 sm:px-8 lg:px-16 py-8 bg-[var(--m-bg)]">
+          <div class="w-full max-w-[440px] motion-safe:animate-fade-in">
+            <div class="flex items-center gap-2 mb-5">
+              <span class="w-11 h-[3px] rounded-full bg-[var(--m-cobalt)]"></span>
+              <span class="w-11 h-[3px] rounded-full bg-[var(--m-cobalt)]"></span>
+              <span class="text-xs font-semibold text-[var(--m-ink)] ml-1.5">Step 2 of 2</span>
+            </div>
+            <div class="mb-6 flex items-center gap-3">
               <button
                 type="button"
                 (click)="goBack()"
                 aria-label="Back to previous step"
-                class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center -ml-2 rounded-xl text-primary-500 hover:text-primary-700 dark:hover:text-primary-200 hover:bg-primary-50 dark:hover:bg-primary-800 transition-colors"
+                class="w-9 h-9 inline-flex items-center justify-center rounded-[6px] border border-[var(--m-border)] bg-[var(--m-control)] text-[var(--m-muted)] hover:text-[var(--m-ink)] transition-colors"
                 title="Back to previous step"
               >
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
                 </svg>
               </button>
               <div>
-                <h1 class="text-2xl font-bold text-primary-900 dark:text-white mb-1">
+                <h1 class="font-display text-[28px] font-bold text-[var(--m-ink)] mb-0.5">
                   Secure your account
                 </h1>
-                <p class="text-primary-600 dark:text-primary-400 text-sm">
+                <p class="text-[15px] text-[var(--m-muted)]">
                   Choose a strong password
                 </p>
               </div>
             </div>
 
-            <div class="p-8">
-              <form (submit)="onSubmit()" class="space-y-5">
-                <div>
-                  <app-password-field-group
-                    [(password)]="password"
-                    [(confirmPassword)]="confirmPassword"
-                    (showPolicyModal)="showPolicyModal.set($event)"
-                  >
-                  </app-password-field-group>
-                </div>
-
-                @if (error()) {
-                  <div
-                    role="alert"
-                    class="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm motion-safe:animate-fade-in"
-                  >
-                    {{ error() }}
-                  </div>
-                }
-
-                <button
-                  type="submit"
-                  [disabled]="
-                    loading() ||
-                    !isPasswordValid(password) ||
-                    password !== confirmPassword
-                  "
-                  class="w-full mt-6 min-h-[44px] py-3 px-6 rounded-xl font-semibold text-white bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm active:scale-[0.98] flex items-center justify-center gap-2"
+            <form (submit)="onSubmit()" class="space-y-5">
+              <div>
+                <app-password-field-group
+                  [(password)]="password"
+                  [(confirmPassword)]="confirmPassword"
+                  (showPolicyModal)="showPolicyModal.set($event)"
                 >
-                  @if (loading()) {
-                    <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                      <circle
-                        class="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        stroke-width="4"
-                      ></circle>
-                      <path
-                        class="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                      ></path>
-                    </svg>
-                  }
-                  {{ loading() ? 'Creating account...' : 'Create Account' }}
-                </button>
-              </form>
-            </div>
+                </app-password-field-group>
+              </div>
+
+              @if (error()) {
+                <div
+                  role="alert"
+                  class="p-3 rounded-[6px] bg-[var(--m-tint-danger)] border border-[var(--m-border-danger)] text-[var(--m-danger-text)] text-sm motion-safe:animate-fade-in"
+                >
+                  {{ error() }}
+                </div>
+              }
+
+              <button
+                type="submit"
+                [disabled]="
+                  loading() ||
+                  !isPasswordValid(password) ||
+                  password !== confirmPassword
+                "
+                class="w-full min-h-[44px] py-2.5 px-6 rounded-[6px] font-semibold text-sm text-white bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+              >
+                @if (loading()) {
+                  <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle
+                      class="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      stroke-width="4"
+                    ></circle>
+                    <path
+                      class="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+                    ></path>
+                  </svg>
+                }
+                {{ loading() ? 'Creating account...' : 'Create Account' }}
+              </button>
+            </form>
           </div>
-        </div>
+        </main>
       </div>
     </div>
 

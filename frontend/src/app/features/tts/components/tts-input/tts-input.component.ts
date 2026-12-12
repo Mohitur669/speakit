@@ -1,82 +1,60 @@
-import { Component, Input, Output, EventEmitter, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 @Component({
   selector: 'app-tts-input',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule],
   template: `
-    <div
-      class="flex-1 bg-white dark:bg-primary-900 rounded-xl border border-primary-300 dark:border-primary-700 overflow-hidden flex flex-col"
-    >
-      <div
-        class="px-4 sm:px-6 py-3 sm:py-4 border-b border-primary-200 dark:border-primary-800 flex items-center justify-between"
-      >
-        <div class="flex flex-wrap items-center gap-2 sm:gap-4">
-          <h2 class="text-lg sm:text-sm font-semibold text-primary-900 dark:text-white">Script</h2>
-          @if (usage?.dailyLimit > 0) {
-            <span
-              class="text-xs font-semibold px-2 py-1 rounded-md bg-accent-500/10 text-accent-600 dark:text-accent-400 whitespace-nowrap"
-            >
-              {{ usage?.dailyCount }}/{{ usage?.dailyLimit }} credits used
-            </span>
-          }
-          <!-- Mobile-Only Quick Stats -->
-          <div
-            class="md:hidden flex items-center gap-2 bg-primary-50 dark:bg-primary-800 px-2.5 py-1 rounded-full border border-primary-200 dark:border-transparent"
-          >
-            <span class="text-[10px] font-bold text-primary-500 tracking-wider whitespace-nowrap">Usage</span>
-            <span class="text-[11px] font-medium text-primary-700 dark:text-primary-300 whitespace-nowrap"
-              >{{ text.length }} / {{ maxChars | number }}</span
-            >
-            <div class="w-12 h-1.5 bg-primary-200 dark:bg-primary-700 rounded-full overflow-hidden">
-              <div
-                [ngClass]="text.length > maxChars * 0.9 ? 'bg-red-500' : 'bg-[#6366F1]'"
-                class="h-full rounded-full transition-[width]"
-                [style.width.%]="(text.length / maxChars) * 100"
-              ></div>
-            </div>
-          </div>
-        </div>
-        @if (text) {
-          <button
-            type="button"
-            (click)="clearText()"
-            class="min-h-[36px] px-2 text-sm sm:text-xs font-medium text-primary-500 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
-          >
-            Clear
-          </button>
-        }
+    <div class="flex flex-col gap-4 w-full h-full">
+      <div class="flex flex-col gap-1.5">
+        <h1 class="font-display text-[26px] sm:text-[28px] font-bold tracking-[-0.6px] text-[var(--m-ink)] leading-tight">
+          Text to Speech Workbench
+        </h1>
+        <p class="text-[14px]/[22px] text-[var(--m-muted)] max-w-[680px]">
+          Write or paste narration script below. Natural pauses, punctuation, and regional phrasing adapt automatically to your active voice.
+        </p>
       </div>
-      <div class="p-4 sm:p-6 flex-1 flex flex-col">
-        <label for="tts-script-input" class="sr-only">Text to synthesize</label>
+
+      <div class="flex-1 flex flex-col min-h-[260px] pt-2">
+        <label for="tts-script-input" class="sr-only">Script to convert to speech</label>
         <textarea
           id="tts-script-input"
-          [(ngModel)]="text"
+          name="ttsScriptInput"
+          [ngModel]="text"
           (ngModelChange)="onTextChange($event)"
-          placeholder="Enter your text here..."
-          rows="12"
-          [maxlength]="maxChars"
-          class="flex-1 w-full bg-primary-50 dark:bg-primary-800 text-primary-900 dark:text-white placeholder-primary-400 rounded-xl border border-primary-300 dark:border-primary-700 p-3 sm:p-4 text-base sm:text-sm leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors min-h-[300px]"
+          [maxlength]="maxChars > 0 ? maxChars + 500 : null"
+          placeholder="Start typing or paste your script here... Use commas for natural breaths and periods for clear sentence boundaries."
+          class="w-full flex-1 min-h-[260px] max-w-[780px] bg-transparent border-0 p-1 -m-1 rounded-[4px] text-[16px]/[27px] text-[var(--m-ink)] placeholder:text-[var(--m-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--m-halo)] resize-none font-sans"
         ></textarea>
       </div>
+
+      @if (text.length > maxChars) {
+        <div class="px-3.5 py-2 rounded-[6px] bg-[var(--m-tint-danger)] border border-[var(--m-border-danger)] text-[12px] text-[var(--m-danger-text)] max-w-[780px]">
+          Script exceeds your {{ maxChars }} character request limit. Trim {{ text.length - maxChars }} characters or switch to Document to Audiobook.
+        </div>
+      }
     </div>
   `,
+  styles: [
+    `
+      :host {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 0%;
+        min-height: 0;
+      }
+    `,
+  ],
 })
 export class TtsInputComponent {
-  @Input() text: string = '';
-  @Input() maxChars: number = 3000;
+  @Input() text = '';
+  @Input() maxChars = 3000;
   @Input() usage: any = null;
-
   @Output() textChange = new EventEmitter<string>();
 
   onTextChange(val: string): void {
+    this.text = val;
     this.textChange.emit(val);
-  }
-
-  clearText(): void {
-    this.text = '';
-    this.textChange.emit('');
   }
 }

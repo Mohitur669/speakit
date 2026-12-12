@@ -20,20 +20,20 @@ import { getPasswordRequirements } from '../../utils/form.utils';
         (click)="closed.emit()"
       ></button>
       <div
-        class="relative z-10 bg-white dark:bg-primary-900 rounded-2xl p-6 w-full max-w-xs border border-primary-200 dark:border-primary-700 shadow-2xl motion-safe:animate-scale-up"
+        class="relative z-10 bg-[var(--m-card)] rounded-[8px] p-6 w-full max-w-xs border border-[var(--m-border)] shadow-[var(--shadow-elevated)] motion-safe:animate-scale-up"
       >
         <div class="flex items-center justify-between mb-4">
-          <h3 id="password-policy-title" class="text-sm font-bold text-primary-900 dark:text-white tracking-wider">
+          <h3 id="password-policy-title" class="font-display text-sm font-bold text-[var(--m-ink)]">
             Password Policy
           </h3>
           <button
             type="button"
             aria-label="Close password policy modal"
             (click)="closed.emit()"
-            class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] -mr-2 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-800 transition-colors"
+            class="inline-flex items-center justify-center min-w-[36px] min-h-[36px] -mr-1.5 rounded-[6px] hover:bg-[var(--m-control)] transition-colors"
           >
             <svg
-              class="w-4 h-4 text-primary-400"
+              class="w-4 h-4 text-[var(--m-muted)]"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -54,8 +54,8 @@ import { getPasswordRequirements } from '../../utils/form.utils';
                 class="w-5 h-5 rounded-full flex items-center justify-center transition-colors"
                 [ngClass]="
                   req.met
-                    ? 'bg-green-500 text-white'
-                    : 'bg-primary-100 dark:bg-primary-800 text-primary-400'
+                    ? 'bg-[var(--m-tint-emerald)] text-[var(--m-emerald-text)]'
+                    : 'bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-muted)]'
                 "
               >
                 @if (req.met) {
@@ -63,7 +63,7 @@ import { getPasswordRequirements } from '../../utils/form.utils';
                     <path
                       stroke-linecap="round"
                       stroke-linejoin="round"
-                      stroke-width="2"
+                      stroke-width="2.5"
                       d="M5 13l4 4L19 7"
                     ></path>
                   </svg>
@@ -83,8 +83,8 @@ import { getPasswordRequirements } from '../../utils/form.utils';
                 class="text-xs font-medium"
                 [ngClass]="
                   req.met
-                    ? 'text-green-600 dark:text-green-400'
-                    : 'text-primary-600 dark:text-primary-300'
+                    ? 'text-[var(--m-emerald-text)] font-semibold'
+                    : 'text-[var(--m-muted)]'
                 "
                 >{{ req.label }}</span
               >
@@ -94,7 +94,7 @@ import { getPasswordRequirements } from '../../utils/form.utils';
         <button
           type="button"
           (click)="closed.emit()"
-          class="w-full mt-6 py-2.5 min-h-[44px] bg-[#6366F1] hover:bg-[#4F46E5] text-white text-sm font-bold rounded-xl shadow-sm active:scale-95 transition-colors"
+          class="w-full mt-6 py-2.5 min-h-[42px] bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] text-white text-sm font-semibold rounded-[6px] transition-colors"
         >
           Got it
         </button>

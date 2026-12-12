@@ -27,176 +27,198 @@ import { CountrySelectorComponent } from '../../../shared/components/country-sel
   ],
 
   template: `
-    <div class="min-h-screen bg-primary-50 dark:bg-primary-950">
-      <app-navbar></app-navbar>
+    <div class="min-h-screen bg-[var(--m-bg)] text-[var(--m-ink)] flex flex-col">
+      <app-navbar mode="public"></app-navbar>
 
-      <div class="flex items-center justify-center px-4 py-16">
-        <div class="w-full max-w-md motion-safe:animate-fade-in">
-          <div
-            class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-700 shadow-xl overflow-hidden"
-          >
-            <div class="p-8 pb-0">
-              <h1 class="text-2xl font-bold text-primary-900 dark:text-white mb-2">
+      <div class="flex-1 flex flex-col lg:flex-row">
+        <!-- Studio Context Panel (540px per .pen oJerM) -->
+        <aside
+          class="hidden lg:flex w-[540px] shrink-0 bg-[#111318] p-[56px] flex-col justify-center items-start"
+          aria-label="Account benefits"
+        >
+          <div class="w-full flex flex-col gap-[28px]">
+            <div class="inline-flex items-center gap-[10px] w-fit">
+              <span class="w-2 h-2 rounded-full bg-[#0D9468]" aria-hidden="true"></span>
+              <span class="text-[13px] font-medium text-white">Step 1 of 2: Account identity</span>
+            </div>
+            <div class="flex flex-col gap-[14px]">
+              <h2 class="font-display text-[34px] leading-[41px] font-bold text-white">
+                Create your studio workspace.
+              </h2>
+              <p class="text-[15px] leading-[23px] text-[#A3ACB9]">
+                Set up your studio handle, email address, and optional phone number so your voice workspace stays synced across devices.
+              </p>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Form Pane -->
+        <main class="flex-1 flex items-center justify-center px-4 sm:px-8 lg:px-16 py-8 bg-[var(--m-bg)]">
+          <div class="w-full max-w-[440px] motion-safe:animate-fade-in">
+            <div class="flex items-center gap-2 mb-5">
+              <span class="w-11 h-[3px] rounded-full bg-[var(--m-cobalt)]"></span>
+              <span class="w-11 h-[3px] rounded-full bg-[var(--m-border)]"></span>
+              <span class="text-xs font-semibold text-[var(--m-muted)] ml-1.5">Step 1 of 2</span>
+            </div>
+            <div class="mb-6">
+              <h1 class="font-display text-[28px] font-bold text-[var(--m-ink)] mb-1.5">
                 Create your account
               </h1>
-              <p class="text-primary-600 dark:text-primary-400 text-sm">
+              <p class="text-[15px] text-[var(--m-muted)]">
                 Start creating voiceovers with SpeakIT
               </p>
             </div>
 
-            <div class="p-8">
-              <form (submit)="onSubmit()" class="space-y-5">
-                <div>
-                  <label
-                    for="signup-username"
-                    class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
-                    >Username</label
-                  >
-                  <input
-                    id="signup-username"
-                    [(ngModel)]="username"
-                    (input)="onUsernameInput()"
-                    name="username"
-                    type="text"
-                    autocomplete="username"
-                    required
-                    placeholder="johndoe"
-                    class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors lowercase"
-                    [ngClass]="{ 'border-red-500': availability.usernameTaken() }"
-                  />
-                  @if (availability.usernameTaken()) {
-                    <p class="text-xs text-red-600 dark:text-red-400 mt-1">Username is already taken</p>
-                  }
-                </div>
-
-                <div>
-                  <label
-                    for="signup-email"
-                    class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
-                    >Email Address</label
-                  >
-                  <input
-                    id="signup-email"
-                    [(ngModel)]="email"
-                    (input)="onEmailInput()"
-                    name="email"
-                    type="email"
-                    autocomplete="email"
-                    required
-                    placeholder="you@example.com"
-                    class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors lowercase"
-                    [ngClass]="{ 'border-red-500': availability.emailTaken() }"
-                  />
-                  @if (availability.emailTaken()) {
-                    <p class="text-xs text-red-600 dark:text-red-400 mt-1">Email is already taken</p>
-                  }
-                </div>
-
-                <div class="relative">
-                  <div class="flex items-center justify-between mb-2">
-                    <label
-                      for="signup-phone"
-                      class="block text-sm font-medium text-primary-700 dark:text-primary-300"
-                      >Phone Number</label
-                    >
-                    <span class="text-xs text-primary-500 dark:text-primary-400 font-normal">
-                      Optional
-                    </span>
-                  </div>
-                  <div class="flex items-stretch gap-2">
-                    <app-country-selector
-                      [(selectedCountry)]="selectedCountry"
-                      [phoneSubject]="availability.phoneSubject"
-                      [phoneNumber]="phoneNumber"
-                    >
-                    </app-country-selector>
-
-                    <input
-                      id="signup-phone"
-                      [(ngModel)]="phoneNumber"
-                      (input)="onPhoneInput()"
-                      appOnlyNumbers
-                      name="phoneNumber"
-                      type="tel"
-                      autocomplete="tel-national"
-                      inputmode="numeric"
-                      pattern="[0-9]*"
-                      placeholder="9876543210"
-                      class="flex-1 min-w-0 min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white text-sm placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
-                      [ngClass]="{ 'border-red-500': availability.phoneTaken() }"
-                    />
-                  </div>
-                  @if (availability.phoneTaken()) {
-                    <p class="text-xs text-red-600 dark:text-red-400 mt-1">Phone number is already taken</p>
-                  }
-                </div>
-
-                @if (error()) {
-                  <div
-                    role="alert"
-                    class="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm motion-safe:animate-fade-in"
-                  >
-                    {{ error() }}
-                  </div>
+            <form (submit)="onSubmit()" class="space-y-4">
+              <div>
+                <label
+                  for="signup-username"
+                  class="block text-xs font-semibold text-[var(--m-muted)] mb-1.5"
+                  >Username</label
+                >
+                <input
+                  id="signup-username"
+                  [(ngModel)]="username"
+                  (input)="onUsernameInput()"
+                  name="username"
+                  type="text"
+                  autocomplete="username"
+                  required
+                  placeholder="johndoe"
+                  class="w-full min-h-[42px] px-3.5 py-2.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors lowercase"
+                  [ngClass]="{ 'border-[var(--m-danger-text)]': availability.usernameTaken() }"
+                />
+                @if (availability.usernameTaken()) {
+                  <p class="text-xs text-[var(--m-danger-text)] mt-1">Username is already taken</p>
                 }
+              </div>
 
-                <div class="flex items-start gap-3 mt-6">
-                  <input
-                    type="checkbox"
-                    [(ngModel)]="acceptedTerms"
-                    name="acceptedTerms"
-                    id="acceptedTerms"
-                    required
-                    class="mt-1 w-4 h-4 rounded border-primary-300 text-brand-blue focus:ring-brand-blue/50"
-                  />
+              <div>
+                <label
+                  for="signup-email"
+                  class="block text-xs font-semibold text-[var(--m-muted)] mb-1.5"
+                  >Email Address</label
+                >
+                <input
+                  id="signup-email"
+                  [(ngModel)]="email"
+                  (input)="onEmailInput()"
+                  name="email"
+                  type="email"
+                  autocomplete="email"
+                  required
+                  placeholder="you@example.com"
+                  class="w-full min-h-[42px] px-3.5 py-2.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors lowercase"
+                  [ngClass]="{ 'border-[var(--m-danger-text)]': availability.emailTaken() }"
+                />
+                @if (availability.emailTaken()) {
+                  <p class="text-xs text-[var(--m-danger-text)] mt-1">Email is already taken</p>
+                }
+              </div>
+
+              <div class="relative">
+                <div class="flex items-center justify-between mb-1.5">
                   <label
-                    for="acceptedTerms"
-                    class="text-xs text-primary-600 dark:text-primary-400 leading-relaxed"
+                    for="signup-phone"
+                    class="block text-xs font-semibold text-[var(--m-muted)]"
+                    >Phone Number</label
                   >
-                    I agree to the
-                    <a routerLink="/terms" class="text-[#6366F1] dark:text-indigo-400 font-semibold hover:underline"
-                      >Terms of Service</a
-                    >
-                    and
-                    <a routerLink="/privacy" class="text-[#6366F1] dark:text-indigo-400 font-semibold hover:underline"
-                      >Privacy Policy</a
-                    >
-                    and consent to the processing of my data as per the DPDP Act 2023.
-                  </label>
+                  <span class="text-xs text-[var(--m-muted)] font-normal">
+                    Optional
+                  </span>
                 </div>
-
-                <button
-                  type="submit"
-                  [disabled]="
-                  loading() ||
-                  !username ||
-                  !email ||
-                  availability.usernameTaken() ||
-                  availability.emailTaken() ||
-                  (phoneNumber && availability.phoneTaken()) ||
-                  !acceptedTerms
-                "
-                class="w-full mt-6 min-h-[44px] py-3 px-6 rounded-xl font-semibold text-white bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm active:scale-[0.98] flex items-center justify-center gap-2"
-              >
-                Next
-              </button>
-
-                <p class="text-center text-sm text-primary-600 dark:text-primary-400 mt-6">
-                  Already have an account?
-                  <a
-                    [routerLink]="['/login']"
-                    [queryParams]="pendingRedirect ? { redirect: pendingRedirect } : {}"
-                    class="text-[#6366F1] dark:text-indigo-400 font-bold hover:underline"
-                    >Sign in</a
+                <div class="flex items-stretch gap-2">
+                  <app-country-selector
+                    [(selectedCountry)]="selectedCountry"
+                    [phoneSubject]="availability.phoneSubject"
+                    [phoneNumber]="phoneNumber"
                   >
-                </p>
-              </form>
-            </div>
+                  </app-country-selector>
+
+                  <input
+                    id="signup-phone"
+                    [(ngModel)]="phoneNumber"
+                    (input)="onPhoneInput()"
+                    appOnlyNumbers
+                    name="phoneNumber"
+                    type="tel"
+                    autocomplete="tel-national"
+                    inputmode="numeric"
+                    pattern="[0-9]*"
+                    placeholder="9876543210"
+                    class="flex-1 min-w-0 min-h-[42px] px-3.5 py-2.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors"
+                    [ngClass]="{ 'border-[var(--m-danger-text)]': availability.phoneTaken() }"
+                  />
+                </div>
+                @if (availability.phoneTaken()) {
+                  <p class="text-xs text-[var(--m-danger-text)] mt-1">Phone number is already taken</p>
+                }
+              </div>
+
+              @if (error()) {
+                <div
+                  role="alert"
+                  class="p-3 rounded-[6px] bg-[var(--m-tint-danger)] border border-[var(--m-border-danger)] text-[var(--m-danger-text)] text-sm motion-safe:animate-fade-in"
+                >
+                  {{ error() }}
+                </div>
+              }
+
+              <div class="flex items-start gap-3 pt-2">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="acceptedTerms"
+                  name="acceptedTerms"
+                  id="acceptedTerms"
+                  required
+                  class="mt-0.5 w-4 h-4 rounded border-[var(--m-border)] accent-[var(--m-cobalt)]"
+                />
+                <label
+                  for="acceptedTerms"
+                  class="text-xs text-[var(--m-muted)] leading-relaxed"
+                >
+                  I agree to the
+                  <a routerLink="/terms" class="text-[var(--m-cobalt-text)] font-semibold hover:underline"
+                    >Terms of Service</a
+                  >
+                  and
+                  <a routerLink="/privacy" class="text-[var(--m-cobalt-text)] font-semibold hover:underline"
+                    >Privacy Policy</a
+                  >
+                  and consent to the processing of my data as per the DPDP Act 2023.
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                [disabled]="
+                loading() ||
+                !username ||
+                !email ||
+                availability.usernameTaken() ||
+                availability.emailTaken() ||
+                (phoneNumber && availability.phoneTaken()) ||
+                !acceptedTerms
+              "
+              class="w-full mt-4 min-h-[44px] py-2.5 px-6 rounded-[6px] font-semibold text-sm text-white bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+            >
+              Next
+            </button>
+
+              <p class="text-center text-sm text-[var(--m-muted)] pt-2">
+                Already have an account?
+                <a
+                  [routerLink]="['/login']"
+                  [queryParams]="pendingRedirect ? { redirect: pendingRedirect } : {}"
+                  class="text-[var(--m-cobalt-text)] font-semibold hover:underline"
+                  >Sign in</a
+                >
+              </p>
+            </form>
           </div>
-        </div>
+        </main>
       </div>
     </div>
-
   `,
 })
 export class SignupComponent implements OnInit, OnDestroy {
