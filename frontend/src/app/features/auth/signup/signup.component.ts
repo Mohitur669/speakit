@@ -112,7 +112,7 @@ import { CountrySelectorComponent } from '../../../shared/components/country-sel
                   [ngClass]="{ 'border-[var(--m-danger-text)]': availability.emailTaken() }"
                 />
                 @if (availability.emailTaken()) {
-                  <p class="text-xs text-[var(--m-danger-text)] mt-1">Email is already taken</p>
+                  <p class="text-xs font-medium text-[var(--m-danger-text)] mt-1">This email address is already registered.</p>
                 }
               </div>
 
@@ -151,7 +151,7 @@ import { CountrySelectorComponent } from '../../../shared/components/country-sel
                   />
                 </div>
                 @if (availability.phoneTaken()) {
-                  <p class="text-xs text-[var(--m-danger-text)] mt-1">Phone number is already taken</p>
+                  <p class="text-xs font-medium text-[var(--m-danger-text)] mt-1">This phone number is already in use.</p>
                 }
               </div>
 

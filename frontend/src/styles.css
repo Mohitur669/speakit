@@ -84,6 +84,7 @@
   --m-tint-emerald: #E7F5F0;
   --m-tint-danger: #FFF5F5;
   --m-border: #DCE0E6;
+  --m-border-strong: #C4CBD5;
   --m-border-cobalt: #0F52BA;
   --m-border-danger: #F1C9C9;
   --m-ink: #111318;
@@ -124,6 +125,7 @@
   --m-tint-emerald: #0D2E25;
   --m-tint-danger: #2B1418;
   --m-border: #272E3D;
+  --m-border-strong: #3B4457;
   --m-border-cobalt: #3B82F6;
   --m-border-danger: #5C262C;
   --m-ink: #F3F5F9;

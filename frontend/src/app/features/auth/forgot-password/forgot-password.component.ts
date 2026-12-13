@@ -106,7 +106,7 @@ export class ForgotPasswordComponent {
     this.authService.forgotPassword(this.email).subscribe({
       next: () => {
         this.loading.set(false);
-        this.toastService.success('If the email is registered, we have sent a reset OTP code.');
+        this.toastService.success('If registered, a reset OTP was sent.');
         // Redirect to Reset Password page
         this.router.navigate(['/reset-password'], { queryParams: { email: this.email } });
       },

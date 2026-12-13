@@ -172,6 +172,12 @@ export class AuthService implements OnDestroy {
     return this.http.get<boolean>(`${this.apiUrl}/check-phone`, { params: { phone } });
   }
 
+  deleteAccount(password: string, reason = 'User requested account deletion via settings'): Observable<void> {
+    return this.http.request<void>('DELETE', `${environment.apiUrl}/api/v1/users/me`, {
+      body: { password, reason },
+    });
+  }
+
   logout(reason?: string): void {
     if (this.isLoggingOut) return;
     this.isLoggingOut = true;

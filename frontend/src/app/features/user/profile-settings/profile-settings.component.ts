@@ -66,9 +66,10 @@ import { ToastService } from '../../../core/services/toast.service';
 
         <!-- Two-Column Account Overview + Details Form (nzMxy.html) -->
         <div class="flex flex-col lg:flex-row gap-[28px] items-start">
-          <!-- Left Identity Card -->
-          <div class="w-full lg:w-[380px] shrink-0 flex flex-col gap-4">
-            <div class="bg-[var(--m-card)] rounded-[6px] border border-[var(--m-border)] p-6 flex flex-col gap-4">
+          <!-- Left Column: Identity + Password & Security + Delete Account (20px gaps) -->
+          <div class="w-full lg:w-[380px] shrink-0 flex flex-col gap-5">
+            <!-- Profile Identity Card -->
+            <div class="bg-[var(--m-card)] rounded-[10px] border border-[var(--m-border)] p-5 flex flex-col gap-4">
               <div class="flex items-center gap-4">
                 <div class="w-[56px] h-[56px] rounded-full bg-[#111318] text-white font-display font-bold text-[18px] flex items-center justify-center shrink-0">
                   {{ (authService.currentUser() || 'U').slice(0, 2).toUpperCase() }}
@@ -83,11 +84,61 @@ import { ToastService } from '../../../core/services/toast.service';
                 </div>
               </div>
 
-              <div class="pt-4 border-t border-[var(--m-border)] flex items-center justify-between text-[13px]">
+              <div class="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  (click)="onAvatarAction('update')"
+                  class="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[6px] bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                >
+                  Update Avatar
+                </button>
+                <button
+                  type="button"
+                  (click)="onAvatarAction('delete')"
+                  class="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[6px] bg-[var(--m-card)] hover:bg-[var(--m-tint-danger)] border border-[var(--m-border)] hover:border-[var(--m-border-danger)] text-[var(--m-danger-text)] text-[13px] font-semibold transition-colors cursor-pointer"
+                >
+                  Delete
+                </button>
+              </div>
+
+              <div class="pt-3.5 border-t border-[var(--m-border)] flex items-center justify-between text-[13px]">
                 <span class="text-[var(--m-muted)]">Subscription Tier</span>
                 <span class="px-2 py-0.5 rounded-[4px] bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] text-[11px] font-semibold">
                   {{ authService.currentPlanType() }}
                 </span>
+              </div>
+            </div>
+
+            <!-- Password & Security Card -->
+            <div class="bg-[var(--m-card)] rounded-[10px] border border-[var(--m-border)] p-5 flex flex-col gap-3">
+              <h2 class="font-display text-[15px] font-bold text-[var(--m-ink)]">Password &amp; Security</h2>
+              <p class="text-[13px] text-[var(--m-muted)] leading-relaxed">
+                Change your password anytime to keep your account protected.
+              </p>
+              <div>
+                <a
+                  routerLink="/settings/profile/password"
+                  class="inline-flex items-center justify-center h-[38px] px-4 rounded-[6px] bg-[var(--m-control)] hover:bg-[var(--m-sheet)] border border-[var(--m-border)] text-[var(--m-ink)] text-[13px] font-semibold transition-colors"
+                >
+                  Change Password
+                </a>
+              </div>
+            </div>
+
+            <!-- Delete Account Permanently Card -->
+            <div class="bg-[var(--m-card)] rounded-[10px] border border-[var(--m-border-danger)] p-5 flex flex-col gap-3">
+              <h2 class="font-display text-[15px] font-bold text-[var(--m-danger-text)]">Delete Account Permanently</h2>
+              <p class="text-[13px] text-[var(--m-muted)] leading-relaxed">
+                Permanently deletes your profile details, saved history, and audio recordings. This action cannot be undone.
+              </p>
+              <div>
+                <button
+                  type="button"
+                  (click)="openDeleteModal()"
+                  class="inline-flex items-center justify-center h-[38px] px-4 rounded-[6px] bg-[var(--m-danger-text)] hover:opacity-90 text-white text-[13px] font-semibold transition-opacity cursor-pointer"
+                >
+                  Delete Account
+                </button>
               </div>
             </div>
           </div>
@@ -124,10 +175,10 @@ import { ToastService } from '../../../core/services/toast.service';
                 class="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-[var(--m-border)]"
               >
                 <a
-                  routerLink="/settings/profile/password"
+                  routerLink="/settings/profile/security-verify"
                   class="text-[13px] font-semibold text-[var(--m-cobalt-text)] hover:underline"
                 >
-                  Change Password
+                  Change Email
                 </a>
                 <div class="flex items-center gap-[10px]">
                   <a
@@ -159,6 +210,78 @@ import { ToastService } from '../../../core/services/toast.service';
       </div>
     </div>
 
+    @if (showDeleteModal()) {
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="delete-account-title"
+        class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-[#F0F5FC]/72 dark:bg-[#0A0F17]/76 backdrop-blur-[14px] motion-safe:animate-fade-in"
+      >
+        <button
+          type="button"
+          aria-label="Close delete account dialog"
+          class="fixed inset-0 z-0 w-full h-full cursor-default"
+          (click)="closeDeleteModal()"
+        ></button>
+        <div class="relative z-10 bg-[var(--m-card)] rounded-[10px] p-5 w-full max-w-[420px] border border-[var(--m-border-danger)] shadow-[0_16px_40px_rgba(0,0,0,0.14)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
+          <div class="flex items-start justify-between gap-3 mb-2">
+            <h3 id="delete-account-title" class="font-display text-[17px] font-bold text-[var(--m-danger-text)]">
+              Delete Account Permanently?
+            </h3>
+            <button
+              type="button"
+              aria-label="Close dialog"
+              (click)="closeDeleteModal()"
+              class="inline-flex items-center justify-center w-7 h-7 -mt-1 -mr-1.5 rounded-[6px] text-[var(--m-muted)] hover:text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+              </svg>
+            </button>
+          </div>
+          <p class="text-[13px] text-[var(--m-muted)] leading-relaxed mb-4">
+            Enter your current password to permanently delete your account. Billing records are retained in anonymized form for statutory compliance.
+          </p>
+          <form (submit)="confirmDeleteAccount(); $event.preventDefault()" class="space-y-4">
+            <div>
+              <label for="delete-account-password" class="block text-[12px] font-semibold text-[var(--m-ink)] mb-1.5">
+                Current Password
+              </label>
+              <input
+                id="delete-account-password"
+                type="password"
+                name="deletePassword"
+                [(ngModel)]="deletePassword"
+                required
+                placeholder="Enter your password"
+                class="w-full h-[40px] px-3 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[14px] text-[var(--m-ink)] focus:outline-none focus:border-[var(--m-border-cobalt)]"
+              />
+            </div>
+            @if (deleteError()) {
+              <p role="alert" class="text-[12px] font-medium text-[var(--m-danger-text)]">{{ deleteError() }}</p>
+            }
+            <div class="flex items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                (click)="closeDeleteModal()"
+                [disabled]="deleting()"
+                class="h-[38px] px-4 rounded-[6px] bg-[var(--m-control)] hover:bg-[var(--m-sheet)] border border-[var(--m-border)] text-[var(--m-ink)] text-[13px] font-semibold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                [disabled]="deleting() || !deletePassword"
+                class="h-[38px] px-4 rounded-[6px] bg-[var(--m-danger-text)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-white text-[13px] font-semibold transition-opacity cursor-pointer"
+              >
+                {{ deleting() ? 'Deleting…' : 'Delete Account' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+
     <!--
     @if (showPolicyModal()) {
       <app-password-policy-modal [password]="newPassword" (closed)="showPolicyModal.set(false)">
@@ -178,6 +301,10 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
   loading = signal(false);
   error = signal('');
   showPolicyModal = signal(false);
+  showDeleteModal = signal(false);
+  deletePassword = '';
+  deleteError = signal('');
+  deleting = signal(false);
 
   protected readonly availability = createAvailabilityState();
   selectedCountry!: Country;
@@ -264,6 +391,41 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
           err.error?.message || 'Failed to initiate profile update. Please try again.',
         );
         this.loading.set(false);
+      },
+    });
+  }
+
+  onAvatarAction(action: 'update' | 'delete'): void {
+    const label = action === 'update' ? 'Avatar upload' : 'Avatar removal';
+    this.toastService.info(`${label} API is not connected yet.`);
+  }
+
+  openDeleteModal(): void {
+    this.deletePassword = '';
+    this.deleteError.set('');
+    this.showDeleteModal.set(true);
+  }
+
+  closeDeleteModal(): void {
+    if (this.deleting()) return;
+    this.showDeleteModal.set(false);
+    this.deletePassword = '';
+    this.deleteError.set('');
+  }
+
+  confirmDeleteAccount(): void {
+    if (!this.deletePassword) return;
+    this.deleting.set(true);
+    this.deleteError.set('');
+    this.authService.deleteAccount(this.deletePassword).subscribe({
+      next: () => {
+        this.deleting.set(false);
+        this.showDeleteModal.set(false);
+        this.authService.clearLocalSession('Your account has been permanently deleted.');
+      },
+      error: (err) => {
+        this.deleting.set(false);
+        this.deleteError.set(err.error?.message || 'Unable to delete account. Please verify your password.');
       },
     });
   }

@@ -276,24 +276,24 @@ interface HeroSample {
             </div>
 
             <!-- Card 4 -->
-            <div class="group min-h-[204px] p-6 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] hover:bg-[var(--m-tint-cobalt)]/35 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,82,186,0.08)] transition-[transform,border-color,background-color,box-shadow] motion-reduce:transition-none duration-200 flex flex-col justify-between gap-4">
+            <div class="group min-h-[204px] p-6 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] hover:border-[var(--m-emerald-text)]/50 hover:bg-[var(--m-tint-emerald)]/35 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(13,148,104,0.08)] transition-[transform,border-color,background-color,box-shadow] motion-reduce:transition-none duration-200 flex flex-col justify-between gap-4">
               <div class="flex flex-col gap-3.5">
                 <div class="flex items-center justify-between gap-2">
-                  <div class="w-9 h-9 rounded-[6px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)]/30 text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
+                  <div class="w-9 h-9 rounded-[6px] bg-[var(--m-tint-emerald)] border border-[var(--m-emerald-text)]/25 text-[var(--m-emerald-text)] flex items-center justify-center shrink-0">
                     <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path>
+                      <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"></path>
                     </svg>
                   </div>
-                  <span class="px-2.5 py-1 rounded-[4px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)]/25 text-[11.5px] font-semibold text-[var(--m-cobalt-text)]">Studio SFX</span>
+                  <span class="px-2.5 py-1 rounded-[4px] bg-[var(--m-tint-emerald)] border border-[var(--m-emerald-text)]/25 text-[11.5px] font-semibold text-[var(--m-emerald-text)]">Studio SFX</span>
                 </div>
                 <div class="flex flex-col gap-1.5">
-                  <h3 class="font-display text-[18px] font-semibold text-[var(--m-ink)] group-hover:text-[var(--m-cobalt-text)] transition-colors">Audio Isolation and Voice Changer</h3>
+                  <h3 class="font-display text-[18px] font-semibold text-[var(--m-ink)] group-hover:text-[var(--m-emerald-text)] transition-colors">Audio Isolation and Voice Changer</h3>
                   <p class="text-[14px] leading-[21px] text-[var(--m-muted)]">
                     Strip ambient room noise from field recordings, re-voice tracks across natural speakers, and create sound effects.
                   </p>
                 </div>
               </div>
-              <div class="pt-3 border-t border-[var(--m-border)] flex items-center justify-between text-xs font-medium text-[var(--m-muted)] group-hover:text-[var(--m-cobalt-text)] transition-colors">
+              <div class="pt-3 border-t border-[var(--m-border)] flex items-center justify-between text-xs font-medium text-[var(--m-muted)] group-hover:text-[var(--m-emerald-text)] transition-colors">
                 <span>Vocal &amp; Noise Gate</span>
                 <svg class="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>
               </div>
@@ -303,12 +303,12 @@ interface HeroSample {
             <div class="group min-h-[204px] p-6 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] hover:bg-[var(--m-tint-cobalt)]/35 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,82,186,0.08)] transition-[transform,border-color,background-color,box-shadow] motion-reduce:transition-none duration-200 flex flex-col justify-between gap-4">
               <div class="flex flex-col gap-3.5">
                 <div class="flex items-center justify-between gap-2">
-                  <div class="w-9 h-9 rounded-[6px] bg-[var(--m-tint-emerald)] border border-[var(--m-emerald-text)]/25 text-[var(--m-emerald-text)] flex items-center justify-center shrink-0">
+                  <div class="w-9 h-9 rounded-[6px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)]/30 text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
                     <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                      <path d="M12 3L3 8l9 5 9-5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"></path>
                     </svg>
                   </div>
-                  <span class="px-2.5 py-1 rounded-[4px] bg-[var(--m-tint-emerald)] border border-[var(--m-emerald-text)]/25 text-[11.5px] font-semibold text-[var(--m-emerald-text)]">Unified Plan</span>
+                  <span class="px-2.5 py-1 rounded-[4px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)]/25 text-[11.5px] font-semibold text-[var(--m-cobalt-text)]">Unified Plan</span>
                 </div>
                 <div class="flex flex-col gap-1.5">
                   <h3 class="font-display text-[18px] font-semibold text-[var(--m-ink)] group-hover:text-[var(--m-cobalt-text)] transition-colors">Multi-Engine Speech Routing</h3>
@@ -317,31 +317,31 @@ interface HeroSample {
                   </p>
                 </div>
               </div>
-              <div class="pt-3 border-t border-[var(--m-border)] flex items-center justify-between text-xs font-medium text-[var(--m-muted)] group-hover:text-[var(--m-emerald-text)] transition-colors">
+              <div class="pt-3 border-t border-[var(--m-border)] flex items-center justify-between text-xs font-medium text-[var(--m-muted)] group-hover:text-[var(--m-cobalt-text)] transition-colors">
                 <span>Global + Indian Neural</span>
                 <svg class="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>
               </div>
             </div>
 
             <!-- Card 6 -->
-            <div class="group min-h-[204px] p-6 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] hover:bg-[var(--m-tint-cobalt)]/35 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,82,186,0.08)] transition-[transform,border-color,background-color,box-shadow] motion-reduce:transition-none duration-200 flex flex-col justify-between gap-4">
+            <div class="group min-h-[204px] p-6 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] hover:border-[var(--m-emerald-text)]/50 hover:bg-[var(--m-tint-emerald)]/35 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(13,148,104,0.08)] transition-[transform,border-color,background-color,box-shadow] motion-reduce:transition-none duration-200 flex flex-col justify-between gap-4">
               <div class="flex flex-col gap-3.5">
                 <div class="flex items-center justify-between gap-2">
-                  <div class="w-9 h-9 rounded-[6px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)]/30 text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
+                  <div class="w-9 h-9 rounded-[6px] bg-[var(--m-tint-emerald)] border border-[var(--m-emerald-text)]/25 text-[var(--m-emerald-text)] flex items-center justify-center shrink-0">
                     <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3"></path>
+                      <path d="M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 10v4"></path>
                     </svg>
                   </div>
-                  <span class="px-2.5 py-1 rounded-[4px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)]/25 text-[11.5px] font-semibold text-[var(--m-cobalt-text)]">Vocal Clarity</span>
+                  <span class="px-2.5 py-1 rounded-[4px] bg-[var(--m-tint-emerald)] border border-[var(--m-emerald-text)]/25 text-[11.5px] font-semibold text-[var(--m-emerald-text)]">Vocal Clarity</span>
                 </div>
                 <div class="flex flex-col gap-1.5">
-                  <h3 class="font-display text-[18px] font-semibold text-[var(--m-ink)] group-hover:text-[var(--m-cobalt-text)] transition-colors">Audio Cleanup &amp; Conversion</h3>
+                  <h3 class="font-display text-[18px] font-semibold text-[var(--m-ink)] group-hover:text-[var(--m-emerald-text)] transition-colors">Audio Cleanup &amp; Conversion</h3>
                   <p class="text-[14px] leading-[21px] text-[var(--m-muted)]">
                     Isolate clear vocals from noisy rooms, transform recorded speech cadence into studio voices, and generate custom sound effects.
                   </p>
                 </div>
               </div>
-              <div class="pt-3 border-t border-[var(--m-border)] flex items-center justify-between text-xs font-medium text-[var(--m-muted)] group-hover:text-[var(--m-cobalt-text)] transition-colors">
+              <div class="pt-3 border-t border-[var(--m-border)] flex items-center justify-between text-xs font-medium text-[var(--m-muted)] group-hover:text-[var(--m-emerald-text)] transition-colors">
                 <span>Broadcast Mastering</span>
                 <svg class="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>
               </div>

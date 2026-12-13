@@ -118,6 +118,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                 >
                   Speech to Text
                 </a>
+                <a
+                  routerLink="/audio-tools"
+                  routerLinkActive="!text-[var(--m-ink)] !font-semibold !border-[var(--m-border-cobalt)]"
+                  class="inline-flex items-center h-full text-sm font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent transition-colors whitespace-nowrap"
+                >
+                  Audio Tools
+                </a>
               </nav>
             } @else {
               <nav class="hidden md:flex items-center gap-7" aria-label="Main navigation">
@@ -142,7 +149,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
             <button
               type="button"
               (click)="themeService.toggleTheme()"
-              class="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-[6px] text-[var(--m-muted)] hover:text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors duration-150"
+              class="hidden sm:inline-flex items-center justify-center w-9 h-9 text-[var(--m-muted)] hover:text-[var(--m-ink)] transition-colors duration-150 cursor-pointer"
               [attr.aria-label]="themeService.isDarkMode() ? 'Switch to light theme' : 'Switch to dark theme'"
               [title]="themeService.isDarkMode() ? 'Light mode' : 'Dark mode'"
             >
@@ -189,7 +196,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                 @if (showUserMenu()) {
                   <div
                     role="menu"
-                    class="absolute top-[calc(100%+8px)] right-0 w-[308px] bg-[var(--m-card)] border border-[var(--m-border)] rounded-[8px] shadow-[var(--shadow-elevated)] z-[100] p-3 flex flex-col gap-2 motion-safe:animate-fade-in origin-top-right"
+                    class="absolute top-[calc(100%+8px)] right-0 w-[260px] bg-[var(--m-card)] border border-[var(--m-border)] rounded-[8px] shadow-[var(--shadow-elevated)] z-[100] p-3 flex flex-col gap-2 motion-safe:animate-fade-in origin-top-right"
                   >
                     <!-- Profile Header -->
                     <div class="flex items-center justify-between gap-2.5 px-1 pt-1 pb-2.5 border-b border-[var(--m-border)]">

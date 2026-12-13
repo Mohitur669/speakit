@@ -10,7 +10,7 @@ import { CommonModule } from '@angular/common';
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-modal-title"
-      class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm motion-safe:animate-fade-in"
+      class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-[#F0F5FC]/72 dark:bg-[#0A0F17]/76 backdrop-blur-[14px] motion-safe:animate-fade-in"
     >
       <button
         type="button"
@@ -19,51 +19,40 @@ import { CommonModule } from '@angular/common';
         (click)="cancelled.emit()"
       ></button>
       <div
-        class="relative z-10 bg-[var(--m-card)] rounded-[8px] p-6 w-full max-w-sm border border-[var(--m-border)] shadow-[var(--shadow-elevated)] motion-safe:animate-scale-up"
+        class="relative z-10 bg-[var(--m-card)] rounded-[10px] p-5 w-full max-w-[420px] border shadow-[0_16px_40px_rgba(0,0,0,0.14)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.5)] motion-safe:animate-scale-up"
+        [ngClass]="isDanger ? 'border-[var(--m-border-danger)]' : 'border-[var(--m-border)]'"
       >
-        <!-- Icon & Title -->
-        <div class="flex items-start gap-4 mb-4">
-          <div
-            [ngClass]="
-              isDanger
-                ? 'bg-[var(--m-tint-danger)] text-[var(--m-danger-text)] border border-[var(--m-border-danger)]'
-                : 'bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] border border-[var(--m-border)]'
-            "
-            class="w-10 h-10 rounded-[6px] flex items-center justify-center shrink-0"
+        <!-- Header with top-right close icon -->
+        <div class="flex items-start justify-between gap-3 mb-2">
+          <h3
+            id="confirm-modal-title"
+            class="font-display text-[17px] font-bold leading-snug"
+            [ngClass]="isDanger ? 'text-[var(--m-danger-text)]' : 'text-[var(--m-ink)]'"
           >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              @if (isDanger) {
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                ></path>
-              }
-              @if (!isDanger) {
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                ></path>
-              }
+            {{ title }}
+          </h3>
+          <button
+            type="button"
+            aria-label="Close dialog"
+            (click)="cancelled.emit()"
+            class="inline-flex items-center justify-center w-7 h-7 -mt-1 -mr-1.5 rounded-[6px] text-[var(--m-muted)] hover:text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors shrink-0 cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
             </svg>
-          </div>
-          <div>
-            <h3 id="confirm-modal-title" class="font-display text-base font-bold text-[var(--m-ink)]">{{ title }}</h3>
-            <p class="text-sm text-[var(--m-muted)] mt-1 leading-relaxed">
-              {{ message }}
-            </p>
-          </div>
+          </button>
         </div>
 
-        <!-- Actions -->
-        <div class="flex flex-col sm:flex-row items-center gap-3 mt-6">
+        <p class="text-[13.5px] text-[var(--m-muted)] leading-relaxed">
+          {{ message }}
+        </p>
+
+        <!-- Compact right-aligned actions -->
+        <div class="flex items-center justify-end gap-2.5 mt-5">
           <button
             type="button"
             (click)="cancelled.emit()"
-            class="w-full sm:flex-1 py-2.5 px-4 min-h-[42px] bg-[var(--m-control)] hover:bg-[var(--m-sheet)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm font-semibold rounded-[6px] transition-colors"
+            class="h-[38px] px-4 bg-[var(--m-control)] hover:bg-[var(--m-sheet)] border border-[var(--m-border)] text-[var(--m-ink)] text-[13px] font-semibold rounded-[6px] transition-colors cursor-pointer"
           >
             {{ cancelText }}
           </button>
@@ -75,7 +64,7 @@ import { CommonModule } from '@angular/common';
                 ? 'bg-[var(--m-danger-text)] hover:opacity-90'
                 : 'bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)]'
             "
-            class="w-full sm:flex-1 py-2.5 px-4 min-h-[42px] text-white text-sm font-semibold rounded-[6px] transition-colors"
+            class="h-[38px] px-4 text-white text-[13px] font-semibold rounded-[6px] transition-colors cursor-pointer"
           >
             {{ confirmText }}
           </button>

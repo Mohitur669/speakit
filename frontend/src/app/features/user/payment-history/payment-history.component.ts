@@ -180,9 +180,18 @@ import { loadPagedHistory } from '../../../shared';
                             </div>
                           </div>
                         } @else {
-                          <span class="text-[11px] font-mono text-[var(--m-muted)]" [title]="item.razorpayOrderId">
-                            {{ item.transactionId || item.razorpayOrderId }}
-                          </span>
+                          <div class="flex items-center gap-2.5">
+                            <span class="text-[11px] font-mono text-[var(--m-muted)]" [title]="item.razorpayOrderId">
+                              {{ item.transactionId || item.razorpayOrderId }}
+                            </span>
+                            <button
+                              type="button"
+                              (click)="onDownloadInvoice()"
+                              class="inline-flex items-center gap-1 h-[28px] px-2.5 rounded-[5px] bg-[var(--m-control)] hover:bg-[var(--m-sheet)] border border-[var(--m-border)] text-[11px] font-semibold text-[var(--m-ink)] transition-colors cursor-pointer"
+                            >
+                              Download
+                            </button>
+                          </div>
                         }
                       </td>
                     </tr>
@@ -326,6 +335,10 @@ export class PaymentHistoryComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadHistory();
+  }
+
+  onDownloadInvoice(): void {
+    this.toast.info('Invoice download API is not connected yet.');
   }
 
   loadHistory(): void {
