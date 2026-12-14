@@ -18,20 +18,20 @@ import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleCh
         ></audio>
 
         <!-- Studio Dark Player Pill -->
-        <div class="h-[46px] px-3.5 rounded-[6px] bg-[#181B22] border border-[#2E3440] flex items-center gap-3.5 min-w-[260px] sm:min-w-[320px]">
+        <div class="h-[46px] px-2.5 rounded-[6px] bg-[#181B22] border border-[#2E3440] flex items-center gap-3.5 min-w-[260px] sm:min-w-[340px]">
           <button
             type="button"
             (click)="togglePlayPause()"
             [attr.aria-label]="isPlaying ? 'Pause generated audio' : 'Play generated audio'"
-            class="w-[32px] h-[32px] rounded-full bg-[#0F52BA] hover:bg-[#1967D2] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+            class="w-[42px] h-[42px] rounded-full bg-[#0F52BA] hover:bg-[#1967D2] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
           >
             @if (isPlaying) {
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
                 <rect x="6" y="5" width="4" height="14" rx="1"></rect>
                 <rect x="14" y="5" width="4" height="14" rx="1"></rect>
               </svg>
             } @else {
-              <svg class="w-3.5 h-3.5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+              <svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M8 5.14v14l11-7-11-7z"></path>
               </svg>
             }
@@ -69,7 +69,7 @@ import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleCh
         <button
           type="button"
           (click)="download.emit()"
-          class="h-[46px] px-4 rounded-[6px] bg-[#181B22] hover:bg-[#222732] border border-[#2E3440] text-white text-[13px] font-semibold inline-flex items-center gap-2 transition-colors shrink-0 cursor-pointer"
+          class="h-[42px] px-4 rounded-[6px] bg-[#181B22] hover:bg-[#222732] border border-[#2E3440] text-white text-[13px] font-semibold inline-flex items-center gap-2 transition-colors shrink-0 cursor-pointer"
         >
           <svg class="w-4 h-4 text-[#9EA6B3]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path>

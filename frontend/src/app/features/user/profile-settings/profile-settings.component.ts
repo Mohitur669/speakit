@@ -9,6 +9,7 @@ import { ProfileFormComponent } from './components/profile-form/profile-form.com
 import { PasswordFormComponent } from './components/password-form/password-form.component';
 import { PasswordPolicyModalComponent } from '../../../shared/components/password-policy-modal/password-policy-modal.component';
 import { ToastService } from '../../../core/services/toast.service';
+import { formatPlanName } from '../../../shared/utils/plan.utils';
 
 @Component({
   selector: 'app-profile-settings',
@@ -71,31 +72,49 @@ import { ToastService } from '../../../core/services/toast.service';
             <!-- Profile Identity Card -->
             <div class="bg-[var(--m-card)] rounded-[10px] border border-[var(--m-border)] p-5 flex flex-col gap-4">
               <div class="flex items-center gap-4">
-                <div class="w-[56px] h-[56px] rounded-full bg-[#111318] text-white font-display font-bold text-[18px] flex items-center justify-center shrink-0">
-                  {{ (authService.currentUser() || 'U').slice(0, 2).toUpperCase() }}
+                <div class="w-[56px] h-[56px] rounded-full bg-[#111318] text-white font-display font-bold text-[18px] flex items-center justify-center shrink-0 overflow-hidden border border-[var(--m-border)]">
+                  @if (authService.currentUserAvatarUrl(); as avatarUrl) {
+                    <img [src]="avatarUrl" alt="Profile avatar" class="w-full h-full object-cover" />
+                  } @else {
+                    <span>{{ (authService.currentUser() || 'U').slice(0, 2).toUpperCase() }}</span>
+                  }
                 </div>
                 <div class="min-w-0">
                   <div class="text-[15px] font-semibold text-[var(--m-ink)] truncate">
                     {{ authService.currentUser() || 'Account' }}
                   </div>
                   <div class="text-[12px] text-[var(--m-muted)] truncate mt-0.5">
-                    {{ authService.currentUserEmail() }}
+                    @if (avatarQuotaText()) {
+                      {{ avatarQuotaText() }}
+                    } @else {
+                      {{ authService.currentUserEmail() }}
+                    }
                   </div>
                 </div>
               </div>
 
+              <input
+                #avatarFileInput
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                class="hidden"
+                (change)="onAvatarFileSelected($event)"
+              />
+
               <div class="flex items-center gap-2.5">
                 <button
                   type="button"
-                  (click)="onAvatarAction('update')"
-                  class="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[6px] bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                  [disabled]="avatarUploading()"
+                  (click)="avatarFileInput.click()"
+                  class="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[6px] bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] disabled:opacity-50 text-white text-[13px] font-semibold transition-colors cursor-pointer"
                 >
-                  Update Avatar
+                  {{ avatarUploading() ? 'Uploading…' : 'Update Avatar' }}
                 </button>
                 <button
                   type="button"
-                  (click)="onAvatarAction('delete')"
-                  class="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[6px] bg-[var(--m-card)] hover:bg-[var(--m-tint-danger)] border border-[var(--m-border)] hover:border-[var(--m-border-danger)] text-[var(--m-danger-text)] text-[13px] font-semibold transition-colors cursor-pointer"
+                  [disabled]="avatarUploading() || !authService.currentUserAvatarUrl()"
+                  (click)="onDeleteAvatar()"
+                  class="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[6px] bg-[var(--m-card)] hover:bg-[var(--m-tint-danger)] disabled:opacity-45 disabled:cursor-not-allowed border border-[var(--m-border)] hover:border-[var(--m-border-danger)] text-[var(--m-danger-text)] text-[13px] font-semibold transition-colors cursor-pointer"
                 >
                   Delete
                 </button>
@@ -104,7 +123,7 @@ import { ToastService } from '../../../core/services/toast.service';
               <div class="pt-3.5 border-t border-[var(--m-border)] flex items-center justify-between text-[13px]">
                 <span class="text-[var(--m-muted)]">Subscription Tier</span>
                 <span class="px-2 py-0.5 rounded-[4px] bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] text-[11px] font-semibold">
-                  {{ authService.currentPlanType() }}
+                  {{ formatPlanName(authService.currentPlanType()) }}
                 </span>
               </div>
             </div>
@@ -305,8 +324,11 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
   deletePassword = '';
   deleteError = signal('');
   deleting = signal(false);
+  avatarUploading = signal(false);
+  avatarQuotaText = signal('');
 
   protected readonly availability = createAvailabilityState();
+  protected readonly formatPlanName = formatPlanName;
   selectedCountry!: Country;
   countries = this.availability.countries;
 
@@ -395,9 +417,42 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
     });
   }
 
-  onAvatarAction(action: 'update' | 'delete'): void {
-    const label = action === 'update' ? 'Avatar upload' : 'Avatar removal';
-    this.toastService.info(`${label} API is not connected yet.`);
+  onAvatarFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      this.toastService.error('Avatar image must be 5 MB or smaller.');
+      return;
+    }
+    this.avatarUploading.set(true);
+    this.authService.uploadAvatar(file).subscribe({
+      next: (res) => {
+        this.avatarUploading.set(false);
+        this.avatarQuotaText.set(`${res.remainingChangesToday} of ${res.dailyLimit} daily photo uploads left`);
+        this.toastService.success('Profile avatar updated.');
+      },
+      error: (err) => {
+        this.avatarUploading.set(false);
+        this.toastService.error(err.error?.message || 'Failed to update avatar.');
+      },
+    });
+  }
+
+  onDeleteAvatar(): void {
+    this.avatarUploading.set(true);
+    this.authService.deleteAvatar().subscribe({
+      next: (res) => {
+        this.avatarUploading.set(false);
+        this.avatarQuotaText.set(`${res.remainingChangesToday} of ${res.dailyLimit} daily photo uploads left`);
+        this.toastService.success('Profile avatar removed.');
+      },
+      error: (err) => {
+        this.avatarUploading.set(false);
+        this.toastService.error(err.error?.message || 'Failed to remove avatar.');
+      },
+    });
   }
 
   openDeleteModal(): void {

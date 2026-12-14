@@ -16,6 +16,8 @@ import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive, Router, NavigationEnd } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
+import { TtsService, UsageAnalyticsDto } from '../../../core/services/tts.service';
+import { formatPlanName } from '../../utils/plan.utils';
 import { filter } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -185,11 +187,15 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                   [attr.aria-expanded]="showUserMenu()"
                   aria-haspopup="menu"
                   aria-label="Account menu"
-                  class="w-9 h-9 rounded-full bg-[var(--m-dark-surface)] text-white flex items-center justify-center border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] transition-colors cursor-pointer select-none"
+                  class="w-9 h-9 rounded-full bg-[var(--m-dark-surface)] text-white flex items-center justify-center border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] transition-colors cursor-pointer select-none overflow-hidden"
                 >
-                  <span class="text-[13px] font-semibold tracking-tight">{{
-                    getInitials(user)
-                  }}</span>
+                  @if (avatarUrl(); as url) {
+                    <img [src]="url" alt="Account avatar" class="w-full h-full object-cover" />
+                  } @else {
+                    <span class="text-[13px] font-semibold tracking-tight">{{
+                      getInitials(user)
+                    }}</span>
+                  }
                 </button>
 
                 <!-- Popover Menu matching Nz05K.png -->
@@ -198,34 +204,46 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                     role="menu"
                     class="absolute top-[calc(100%+8px)] right-0 w-[260px] bg-[var(--m-card)] border border-[var(--m-border)] rounded-[8px] shadow-[var(--shadow-elevated)] z-[100] p-3 flex flex-col gap-2 motion-safe:animate-fade-in origin-top-right"
                   >
-                    <!-- Profile Header -->
-                    <div class="flex items-center justify-between gap-2.5 px-1 pt-1 pb-2.5 border-b border-[var(--m-border)]">
-                      <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="w-8 h-8 rounded-full bg-[var(--m-dark-surface)] text-white flex items-center justify-center shrink-0 text-xs font-semibold">
-                          {{ getInitials(user) }}
-                        </span>
-                        <div class="flex flex-col min-w-0">
-                          <span class="text-[13px] font-semibold text-[var(--m-ink)] truncate">{{ user }}</span>
-                          <span class="text-xs text-[var(--m-muted)]">
-                            {{
-                              authService.currentPlanType() === 'FREE'
-                                ? 'Basic Plan'
-                                : authService.currentPlanType() === 'PRO'
-                                  ? 'Pro Plan'
-                                  : authService.currentPlanType() === 'PRO_PLUS'
-                                    ? 'Pro Plus Plan'
-                                    : 'Enterprise Plan'
-                            }}
+                    <!-- Profile Header + Monthly Usage Bar (Figma 28:382 / 45:1354) -->
+                    <div class="flex flex-col gap-3 px-1 pt-1 pb-3 border-b border-[var(--m-border)]">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <span class="w-8 h-8 rounded-full bg-[var(--m-dark-surface)] text-white flex items-center justify-center shrink-0 text-xs font-semibold overflow-hidden">
+                            @if (avatarUrl(); as url) {
+                              <img [src]="url" alt="Account avatar" class="w-full h-full object-cover" />
+                            } @else {
+                              {{ getInitials(user) }}
+                            }
                           </span>
+                          <div class="flex flex-col min-w-0">
+                            <span class="text-[13px] font-semibold text-[var(--m-ink)] truncate">{{ user }}</span>
+                            <span class="text-xs text-[var(--m-muted)]">
+                              {{ formatPlanName(authService.currentPlanType()) }} Plan
+                            </span>
+                          </div>
                         </div>
+                        @if (authService.currentPlanType() !== 'ENTERPRISE') {
+                          <a
+                            [routerLink]="getNextPlan() === 'ENTERPRISE' ? '/contact' : '/settings/plan'"
+                            class="text-xs font-semibold text-[var(--m-cobalt-text)] hover:underline shrink-0"
+                          >
+                            Upgrade
+                          </a>
+                        }
                       </div>
-                      @if (authService.currentPlanType() !== 'ENTERPRISE') {
-                        <a
-                          [routerLink]="getNextPlan() === 'ENTERPRISE' ? '/contact' : '/settings/plan'"
-                          class="text-xs font-semibold text-[var(--m-cobalt-text)] hover:underline shrink-0"
-                        >
-                          Upgrade
-                        </a>
+
+                      @if (usageAnalytics(); as ua) {
+                        <div class="flex flex-col gap-1.5">
+                          <div class="text-[12px] font-semibold text-[var(--m-ink)] tabular-nums">
+                            Usage: {{ ua.charactersUsed | number }} / {{ ua.monthlyLimit | number }} chars
+                          </div>
+                          <div class="w-full h-[5px] rounded-full bg-[var(--m-control)] overflow-hidden">
+                            <div
+                              class="h-full rounded-full bg-[var(--m-cobalt)] transition-[width] duration-300"
+                              [style.width.%]="Math.min(100, Math.max(0, ua.usagePercentage || 0))"
+                            ></div>
+                          </div>
+                        </div>
                       }
                     </div>
 
@@ -569,7 +587,7 @@ export class NavbarComponent implements OnDestroy {
     const url = this.router.url || '';
     return (
       Boolean(this.authService.currentUser()) &&
-      (url.startsWith('/tts') || url.startsWith('/stt') || url.startsWith('/settings'))
+      (url.startsWith('/tts') || url.startsWith('/stt') || url.startsWith('/audio-tools') || url.startsWith('/settings'))
     );
   }
 
@@ -688,10 +706,27 @@ export class NavbarComponent implements OnDestroy {
     }
   }
 
+  private ttsService = inject(TtsService);
+  usageAnalytics = signal<UsageAnalyticsDto | null>(null);
+  protected readonly Math = Math;
+  protected readonly formatPlanName = formatPlanName;
+
+  avatarUrl(): string | null {
+    const fn = (this.authService as { currentUserAvatarUrl?: () => string | null }).currentUserAvatarUrl;
+    return typeof fn === 'function' ? fn() : null;
+  }
+
   toggleUserMenu(event: Event): void {
     event.stopPropagation();
-    this.showUserMenu.update((v) => !v);
+    const opening = !this.showUserMenu();
+    this.showUserMenu.set(opening);
     this.showMobileMenu.set(false);
+    if (opening && this.authService.isLoggedIn()) {
+      this.ttsService.getUsageAnalytics().subscribe({
+        next: (data) => this.usageAnalytics.set(data),
+        error: () => {},
+      });
+    }
   }
 
   toggleMobileMenu(event: Event): void {

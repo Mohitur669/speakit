@@ -1,9 +1,11 @@
 import { Component, inject, signal, OnInit, OnDestroy, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 
 import { NavbarComponent } from '../../../../shared/components/navbar/navbar.component';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { SttService } from '../../services/stt.service';
+import { LivePcmRecorder } from '../../services/live-pcm-recorder';
 import { UploadAreaComponent } from '../../components/upload-area/upload-area.component';
 import { AudioRecorderComponent } from '../../components/audio-recorder/audio-recorder.component';
 import { TranscriptCardComponent } from '../../components/transcript-card/transcript-card.component';
@@ -24,6 +26,7 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
   selector: 'app-stt-page',
   standalone: true,
   imports: [
+    FormsModule,
     NavbarComponent,
     UploadAreaComponent,
     AudioRecorderComponent,
@@ -183,6 +186,17 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                     <span class="px-1.5 py-0.5 text-[10px] font-semibold rounded-[4px] bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)]">Selected</span>
                   }
                 </button>
+
+                <button
+                  type="button"
+                  (click)="activeTab.set('translate')"
+                  [disabled]="isRecording() || loading()"
+                  [class]="activeTab() === 'translate'
+                    ? 'h-full inline-flex items-center gap-2 text-[14px] text-[var(--m-ink)] font-semibold border-b-2 border-[var(--m-cobalt)] -mb-px cursor-pointer whitespace-nowrap disabled:opacity-50'
+                    : 'h-full inline-flex items-center gap-2 text-[14px] text-[var(--m-muted)] hover:text-[var(--m-ink)] font-medium border-b-2 border-transparent -mb-px cursor-pointer whitespace-nowrap disabled:opacity-50'"
+                >
+                  <span>Live Translation</span>
+                </button>
               </div>
 
               <span class="hidden sm:inline text-[12px] text-[var(--m-muted)]">
@@ -204,6 +218,60 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
               <div class="flex flex-col gap-5 max-w-[1000px] w-full">
                 @if (activeTab() === 'upload') {
                   <app-upload-area (fileChange)="onFileSelected($event)"></app-upload-area>
+                } @else if (activeTab() === 'translate') {
+                  <!-- Two-Speaker Live Translation Stage (Figma 25:513 + iOS LiveStudioMode.conversation) -->
+                  <div class="flex flex-col gap-4 w-full">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 class="font-display text-[22px] font-bold text-[var(--m-ink)] tracking-[-0.4px]">Live Translation</h2>
+                        <p class="text-[13.5px] text-[var(--m-muted)] mt-0.5">Two-speaker real-time translation with optional spoken readout.</p>
+                      </div>
+                      <div class="flex items-center gap-3">
+                        <label class="inline-flex items-center gap-2 text-[12px] font-medium text-[var(--m-muted)] cursor-pointer select-none">
+                          <input type="checkbox" [(ngModel)]="autoReadout" class="rounded border-[var(--m-border)] accent-[var(--m-cobalt)]" />
+                          <span>Auto-Readout</span>
+                        </label>
+                        <span class="px-3 py-1.5 rounded-[6px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)]/25 text-[12px] font-semibold text-[var(--m-cobalt-text)]">
+                          {{ speaker1Lang() }} &harr; {{ speaker2Lang() }}
+                        </span>
+                      </div>
+                    </div>
+
+                    @if (livePartialText()) {
+                      <div class="p-4 rounded-[8px] bg-[var(--m-tint-cobalt)]/40 border border-[var(--m-border-cobalt)]/40 flex flex-col gap-1 motion-safe:animate-fade-in">
+                        <div class="text-[11px] font-semibold text-[var(--m-cobalt-text)]">
+                          Listening (Speaker {{ activeSpeakerMic() }})...
+                        </div>
+                        <div class="text-[14px] text-[var(--m-ink)]">{{ livePartialText() }}</div>
+                      </div>
+                    }
+
+                    @if (conversationBubbles().length === 0 && !livePartialText()) {
+                      <div class="p-5 rounded-[8px] bg-[var(--m-card)] border border-dashed border-[var(--m-border)] flex flex-col gap-1.5">
+                        <div class="text-[11px] font-semibold text-[var(--m-muted)]">Example transcript preview</div>
+                        <div class="text-[12px] font-semibold text-[var(--m-cobalt-text)]">Speaker 1 (hi-IN &rarr; en-IN)</div>
+                        <div class="text-[15px] font-medium text-[var(--m-ink)]">हमारी नई क्षेत्रीय वॉइस पाइपलाइन आज प्रोडक्शन के लिए तैयार है।</div>
+                        <div class="text-[13.5px] text-[var(--m-muted)]">Our new regional voice pipeline is ready for production today.</div>
+                      </div>
+                    }
+
+                    @for (b of conversationBubbles(); track b.id) {
+                      <div class="p-5 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] flex flex-col gap-1.5">
+                        <div
+                          class="text-[12px] font-semibold"
+                          [class]="b.speaker === 1 ? 'text-[var(--m-cobalt-text)]' : 'text-[var(--m-emerald-text)]'"
+                        >
+                          Speaker {{ b.speaker }} ({{ b.sourceLang }} &rarr; {{ b.targetLang }})
+                        </div>
+                        <div class="text-[15px] font-medium text-[var(--m-ink)]">{{ b.originalText }}</div>
+                        @if (b.isTranslating) {
+                          <div class="text-[13px] text-[var(--m-muted)]">Translating…</div>
+                        } @else if (b.translatedText) {
+                          <div class="text-[13.5px] text-[var(--m-muted)]">{{ b.translatedText }}</div>
+                        }
+                      </div>
+                    }
+                  </div>
                 } @else {
                   @if (recordedBlob()) {
                     <!-- Recorded Audio Review State -->
@@ -301,9 +369,54 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
               </div>
             </div>
 
-            <!-- Docked #111318 Bottom Transport Deck -->
-            <footer class="bg-[#111318] border-t border-[#2E3440] px-5 sm:px-9 py-4 flex flex-wrap items-center justify-between gap-4 shrink-0 text-white">
-              @if (activeTab() === 'upload') {
+            <!-- Docked #111318 80px Bottom Transport Deck -->
+            <footer class="min-h-[80px] bg-[var(--m-transport)] border-t border-[#2E3440] px-5 sm:px-9 py-4 flex flex-wrap items-center justify-between gap-4 shrink-0 text-white">
+              @if (activeTab() === 'translate') {
+                <div class="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    (click)="onLiveTranslateMic(1)"
+                    [class]="activeSpeakerMic() === 1
+                      ? 'h-[40px] px-4 rounded-[6px] bg-[var(--m-danger-text)] hover:opacity-90 text-white text-[13px] font-semibold inline-flex items-center gap-2 transition-opacity cursor-pointer'
+                      : 'h-[40px] px-4 rounded-[6px] bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] text-white text-[13px] font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer'"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <rect x="9" y="3" width="6" height="10" rx="3"></rect>
+                      <path stroke-linecap="round" d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21M8.5 21h7"></path>
+                    </svg>
+                    <span>{{ activeSpeakerMic() === 1 ? 'Stop Speaker 1' : 'Mic: Speaker 1 (' + speaker1Lang() + ')' }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="onLiveTranslateMic(2)"
+                    [class]="activeSpeakerMic() === 2
+                      ? 'h-[40px] px-4 rounded-[6px] bg-[var(--m-danger-text)] hover:opacity-90 text-white text-[13px] font-semibold inline-flex items-center gap-2 transition-opacity cursor-pointer'
+                      : 'h-[40px] px-4 rounded-[6px] bg-[#181B22] hover:bg-[#222732] border border-[#2E3440] text-white text-[13px] font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer'"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <rect x="9" y="3" width="6" height="10" rx="3"></rect>
+                      <path stroke-linecap="round" d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21M8.5 21h7"></path>
+                    </svg>
+                    <span>{{ activeSpeakerMic() === 2 ? 'Stop Speaker 2' : 'Mic: Speaker 2 (' + speaker2Lang() + ')' }}</span>
+                  </button>
+                </div>
+                <div class="flex items-center gap-3">
+                  @if (conversationBubbles().length > 0) {
+                    <button
+                      type="button"
+                      [disabled]="savingConversation()"
+                      (click)="saveConversationSession()"
+                      class="h-[40px] px-4 rounded-[6px] bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] disabled:opacity-50 text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                    >
+                      {{ savingConversation() ? 'Saving…' : 'Save Session' }}
+                    </button>
+                  } @else {
+                    <span class="hidden sm:inline text-[12.5px] text-[#9EA6B3]">
+                      Tap a speaker mic to start live translation
+                    </span>
+                  }
+                </div>
+              } @else if (activeTab() === 'upload') {
                 <div class="flex items-center gap-3 text-[13px] text-[#9EA6B3]">
                   <span
                     class="w-2 h-2 rounded-full shrink-0"
@@ -508,7 +621,7 @@ export class SttPageComponent implements OnInit, OnDestroy {
   narratorOptions = signal<DropdownOption[]>([]);
   isSarvamSupported = signal(false);
 
-  activeTab = signal<'upload' | 'record'>('record');
+  activeTab = signal<'upload' | 'record' | 'translate'>('record');
   isRecording = signal(false);
 
   recordedBlob = signal<Blob | null>(null);
@@ -520,6 +633,26 @@ export class SttPageComponent implements OnInit, OnDestroy {
 
   transcribeProgress = signal(0);
   private progressInterval?: any;
+
+  // Dual-mic Live Translation state
+  speaker1Lang = signal('hi-IN');
+  speaker2Lang = signal('en-IN');
+  activeSpeakerMic = signal<1 | 2 | null>(null);
+  livePartialText = signal('');
+  autoReadout = true;
+  savingConversation = signal(false);
+  conversationBubbles = signal<Array<{
+    id: string;
+    speaker: 1 | 2;
+    sourceLang: string;
+    targetLang: string;
+    originalText: string;
+    translatedText?: string;
+    isTranslating: boolean;
+  }>>([]);
+  private liveWs: WebSocket | null = null;
+  private pcmRecorder: LivePcmRecorder | null = null;
+  private conversationStartMs = 0;
 
   engines: DropdownOption[] = [
     { value: 'SARVAM', label: 'Indian' },
@@ -818,6 +951,177 @@ export class SttPageComponent implements OnInit, OnDestroy {
     );
   }
 
+  onLiveTranslateMic(speaker: 1 | 2): void {
+    const current = this.activeSpeakerMic();
+    if (current === speaker) {
+      this.stopLiveTranslateStream(true);
+      return;
+    }
+    if (current !== null) {
+      this.stopLiveTranslateStream(true);
+      setTimeout(() => this.startLiveTranslateStream(speaker), 250);
+      return;
+    }
+    this.startLiveTranslateStream(speaker);
+  }
+
+  private startLiveTranslateStream(speaker: 1 | 2): void {
+    const sourceLang = speaker === 1 ? this.speaker1Lang() : this.speaker2Lang();
+    this.activeSpeakerMic.set(speaker);
+    this.livePartialText.set('');
+    if (!this.conversationStartMs) {
+      this.conversationStartMs = Date.now();
+    }
+
+    this.authService.fetchWsTicket().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ ticket }) => {
+        const wsUrl = this.sttService.buildLiveSttWebSocketUrl(ticket, sourceLang, 'transcribe');
+        const ws = new WebSocket(wsUrl);
+        ws.binaryType = 'arraybuffer';
+        this.liveWs = ws;
+
+        ws.onopen = async () => {
+          ws.send(JSON.stringify({ model: 'saaras:v3-realtime', language_code: sourceLang, mode: 'transcribe' }));
+          try {
+            const rec = new LivePcmRecorder();
+            this.pcmRecorder = rec;
+            await rec.start((chunk) => {
+              if (ws.readyState === WebSocket.OPEN) {
+                ws.send(chunk);
+              }
+            });
+          } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Unable to access microphone.';
+            this.toast.error(msg);
+            this.stopLiveTranslateStream(false);
+          }
+        };
+
+        ws.onmessage = (evt) => {
+          try {
+            const data = JSON.parse(String(evt.data));
+            if (data.type === 'transcript.partial' && data.text) {
+              this.livePartialText.set(String(data.text));
+            } else if (data.type === 'transcript.final' && data.text) {
+              const finalText = String(data.text).trim();
+              this.livePartialText.set('');
+              if (finalText) {
+                this.appendAndTranslateBubble(speaker, finalText);
+              }
+            } else if (data.type === 'error') {
+              this.toast.error(data.message || 'Live transcription error.');
+            }
+          } catch {
+            // ignore non-JSON frames
+          }
+        };
+
+        ws.onerror = () => {
+          this.toast.error('Live translation WebSocket connection failed.');
+          this.stopLiveTranslateStream(false);
+        };
+
+        ws.onclose = () => {
+          if (this.activeSpeakerMic() === speaker) {
+            this.stopLiveTranslateStream(true);
+          }
+        };
+      },
+      error: () => {
+        this.activeSpeakerMic.set(null);
+        this.toast.error('Could not initialize live translation session.');
+      },
+    });
+  }
+
+  private stopLiveTranslateStream(commitPartial: boolean): void {
+    const speaker = this.activeSpeakerMic();
+    const partial = this.livePartialText().trim();
+    this.activeSpeakerMic.set(null);
+    this.livePartialText.set('');
+
+    if (this.pcmRecorder) {
+      this.pcmRecorder.stop();
+      this.pcmRecorder = null;
+    }
+    if (this.liveWs) {
+      try { this.liveWs.close(); } catch {}
+      this.liveWs = null;
+    }
+    if (commitPartial && speaker && partial) {
+      this.appendAndTranslateBubble(speaker, partial);
+    }
+  }
+
+  private appendAndTranslateBubble(speaker: 1 | 2, originalText: string): void {
+    const sourceLang = speaker === 1 ? this.speaker1Lang() : this.speaker2Lang();
+    const targetLang = speaker === 1 ? this.speaker2Lang() : this.speaker1Lang();
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const needsTranslation = sourceLang !== targetLang;
+
+    this.conversationBubbles.update((list) => [
+      ...list,
+      { id, speaker, sourceLang, targetLang, originalText, isTranslating: needsTranslation },
+    ]);
+
+    if (!needsTranslation) return;
+
+    this.sttService.translate(originalText, sourceLang, targetLang).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (res) => {
+        this.conversationBubbles.update((list) =>
+          list.map((b) => (b.id === id ? { ...b, translatedText: res.translatedText, isTranslating: false } : b))
+        );
+        if (this.autoReadout && res.translatedText && 'speechSynthesis' in window) {
+          const utter = new SpeechSynthesisUtterance(res.translatedText);
+          utter.lang = targetLang;
+          window.speechSynthesis.speak(utter);
+        }
+      },
+      error: () => {
+        this.conversationBubbles.update((list) =>
+          list.map((b) => (b.id === id ? { ...b, isTranslating: false } : b))
+        );
+        this.toast.error('Translation failed for turn.');
+      },
+    });
+  }
+
+  saveConversationSession(): void {
+    const bubbles = this.conversationBubbles();
+    if (!bubbles.length) return;
+    this.savingConversation.set(true);
+    const transcript = bubbles
+      .map((b) => `Speaker ${b.speaker}: ${b.originalText}${b.translatedText ? `\n→ ${b.translatedText}` : ''}`)
+      .join('\n\n');
+    const durationSeconds = this.conversationStartMs ? Math.max(1, Math.round((Date.now() - this.conversationStartMs) / 1000)) : 1;
+
+    this.sttService.saveLiveSession({
+      sessionType: 'CONVERSATION',
+      title: `Live Translation (${this.speaker1Lang()} ↔ ${this.speaker2Lang()})`,
+      language: `${this.speaker1Lang()},${this.speaker2Lang()}`,
+      mode: 'translate',
+      durationSeconds,
+      transcript,
+      characterCount: transcript.length,
+      turns: bubbles.map((b) => ({
+        speaker: `Speaker ${b.speaker}`,
+        sourceLanguage: b.sourceLang,
+        targetLanguage: b.targetLang,
+        originalText: b.originalText,
+        translatedText: b.translatedText,
+      })),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.savingConversation.set(false);
+        this.toast.success('Live translation session saved to history.');
+      },
+      error: () => {
+        this.savingConversation.set(false);
+        this.toast.error('Failed to save session.');
+      },
+    });
+  }
+
   onTranscribe() {
     const file = this.selectedFile();
     if (!file) return;
@@ -838,6 +1142,7 @@ export class SttPageComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopLiveTranslateStream(false);
     if (this.progressInterval) {
       clearInterval(this.progressInterval);
     }

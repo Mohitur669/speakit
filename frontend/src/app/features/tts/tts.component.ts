@@ -16,6 +16,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { FeatureFlagService } from '../../core/services/feature-flag.service';
 import { RazorpayService } from '../../core/services/razorpay.service';
 import { deriveVoiceType } from '../../shared';
+import { formatPlanName } from '../../shared/utils/plan.utils';
 import { ToastComponent } from '../../shared/components/toast/toast.component';
 import { NavbarComponent } from '../../shared/components/navbar/navbar.component';
 import { VoiceSelectorComponent } from './components/voice-selector/voice-selector.component';
@@ -43,6 +44,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
   styleUrls: ['./tts.component.scss'],
 })
 export class TtsComponent implements OnInit, OnDestroy {
+  protected readonly formatPlanName = formatPlanName;
   ttsService = inject(TtsService);
   private destroyRef = inject(DestroyRef);
   authService = inject(AuthService);

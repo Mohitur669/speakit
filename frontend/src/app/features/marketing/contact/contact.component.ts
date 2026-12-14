@@ -146,9 +146,6 @@ import { environment } from '../../../core/config/environment';
                             class="block text-xs font-semibold text-[var(--m-muted)]"
                             >Email Address</label
                           >
-                          <span class="text-xs font-medium text-[var(--m-cobalt-text)]"
-                            >Editable</span
-                          >
                         </div>
                         <input
                           id="contact-email"

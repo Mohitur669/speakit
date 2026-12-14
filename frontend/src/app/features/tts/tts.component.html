@@ -51,7 +51,7 @@
             </div>
             <div class="flex items-center justify-between py-1.5 border-b border-[var(--m-border)] text-[12px]">
               <span class="text-[var(--m-muted)]">Plan Tier</span>
-              <a routerLink="/settings/plan" class="font-semibold text-[var(--m-cobalt-text)] hover:underline">{{ authService.currentPlanType() }}</a>
+              <a routerLink="/settings/plan" class="font-semibold text-[var(--m-cobalt-text)] hover:underline">{{ formatPlanName(authService.currentPlanType()) }}</a>
             </div>
             <div class="flex items-center justify-between py-1.5 text-[12px]">
               <span class="text-[var(--m-muted)]">Chunking Pipeline</span>
@@ -138,14 +138,14 @@
             class="flex-1 flex flex-col min-h-0"
           ></app-tts-input>
         } @else {
-          <!-- Document to Audiobook Stage -->
-          <div class="flex flex-col gap-4 max-w-[1000px] w-full">
+          <!-- Document to Audiobook Stage (Figma 24:253 / 82:748) -->
+          <div class="flex flex-col gap-5 w-full">
             <div class="flex flex-col gap-1.5">
               <h1 class="font-display text-[26px] sm:text-[28px] font-bold tracking-[-0.6px] text-[var(--m-ink)] leading-tight">
                 Document to Audiobook
               </h1>
-              <p class="text-[14px]/[22px] text-[var(--m-muted)] max-w-[660px]">
-                Analyze multi-page PDF manuscripts, verify character count before synthesis, and process long chapters asynchronously without browser timeouts.
+              <p class="text-[14px]/[22px] text-[var(--m-muted)]">
+                Upload a PDF and turn it into a natural-sounding audiobook.
               </p>
             </div>
 
@@ -169,31 +169,58 @@
             }
 
             @if (!selectedFile() && !documentAnalysis()) {
+              <!-- Empty State Dashed Dropzone (Figma 82:748) -->
+              <label
+                (dragover)="onDragOver($event)"
+                (dragleave)="onDragLeave($event)"
+                (drop)="onFileDropped($event)"
+                [class]="isDragging()
+                  ? 'w-full min-h-[290px] px-6 py-10 rounded-[10px] bg-[var(--m-tint-cobalt)]/50 border border-dashed border-[var(--m-border-cobalt)] flex flex-col items-center justify-center text-center gap-3 cursor-pointer transition-colors'
+                  : 'w-full min-h-[290px] px-6 py-10 rounded-[10px] bg-[var(--m-bg)] border border-dashed border-[var(--m-border-cobalt)]/70 hover:bg-[var(--m-tint-cobalt)]/20 flex flex-col items-center justify-center text-center gap-3 cursor-pointer transition-colors'"
+              >
+                <div class="w-11 h-11 rounded-[8px] bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v11m0-11l-4 4m4-4l4 4"></path>
+                  </svg>
+                </div>
+                <h3 class="text-[17px] font-semibold text-[var(--m-ink)]">Upload PDF Document</h3>
+                <p class="text-[13.5px] text-[var(--m-muted)]">
+                  Drag &amp; drop your PDF file here, or click to browse (No file selected yet).
+                </p>
+                <p class="text-[12.5px] text-[var(--m-muted)]">
+                  Supported format: PDF (.pdf), up to 100 MB
+                </p>
+                <input
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  (change)="onFileSelected($event)"
+                  class="sr-only"
+                />
+              </label>
+            } @else {
+              <!-- Persistent Drag-and-Drop Strip above Loaded Card (Figma 24:253) -->
               <div
                 (dragover)="onDragOver($event)"
                 (dragleave)="onDragLeave($event)"
                 (drop)="onFileDropped($event)"
                 [class]="isDragging()
-                  ? 'w-full px-5 py-4.5 rounded-[8px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors'
-                  : 'w-full px-5 py-4.5 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors'"
+                  ? 'w-full px-5 py-4 rounded-[8px] bg-[var(--m-tint-cobalt)] border border-dashed border-[var(--m-border-cobalt)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors'
+                  : 'w-full px-5 py-4 rounded-[8px] bg-[var(--m-card)] border border-dashed border-[var(--m-border-cobalt)]/70 hover:bg-[var(--m-tint-cobalt)]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors'"
               >
                 <div class="flex items-center gap-3.5 min-w-0">
-                  <div class="w-[40px] h-[40px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] flex items-center justify-center shrink-0 text-[var(--m-cobalt-text)]">
+                  <div class="w-[40px] h-[40px] rounded-[6px] bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
                     <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v11m0-11l-4 4m4-4l4 4"></path>
                     </svg>
                   </div>
                   <div class="min-w-0">
-                    <h3 class="text-[15px] font-semibold text-[var(--m-ink)] truncate">
-                      Upload PDF Document
-                    </h3>
+                    <h3 class="text-[15px] font-semibold text-[var(--m-ink)] truncate">Upload PDF Document</h3>
                     <p class="text-[13px] text-[var(--m-muted)]">
-                      Drag and drop a manuscript (.pdf) or browse to analyze characters before generating.
+                      Drag &amp; drop your PDF file here, or click to browse.
                     </p>
                   </div>
                 </div>
-
-                <label class="h-[40px] px-4 rounded-[6px] bg-[#0F52BA] hover:bg-[#1967D2] text-white text-[13.5px] font-semibold inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors">
+                <label class="h-[38px] px-4 rounded-[6px] bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] text-white text-[13.5px] font-semibold inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors">
                   <span>Upload PDF</span>
                   <input
                     type="file"
@@ -285,15 +312,15 @@
         }
       </div>
 
-      <!-- Docked #111318 Bottom Transport Deck -->
-      <footer class="bg-[#111318] border-t border-[#2E3440] px-5 sm:px-9 py-4 flex flex-wrap items-center justify-between gap-4 shrink-0 text-white">
+      <!-- Docked #111318 80px Bottom Transport Deck -->
+      <footer class="min-h-[80px] bg-[var(--m-transport)] border-t border-[#2E3440] px-5 sm:px-9 py-4 flex flex-wrap items-center justify-between gap-4 shrink-0 text-white">
         @if (mode() === 'text') {
           <div class="flex items-center gap-4">
             <button
               type="button"
               (click)="convert()"
               [disabled]="loading() || !text.trim() || !selectedVoiceId"
-              class="h-[44px] px-5 rounded-[6px] bg-[#0F52BA] hover:bg-[#1967D2] disabled:opacity-45 disabled:cursor-not-allowed text-white text-[14px] font-semibold inline-flex items-center gap-2.5 transition-colors cursor-pointer shrink-0"
+              class="h-[42px] px-5 rounded-[6px] bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] disabled:opacity-45 disabled:cursor-not-allowed text-white text-[14px] font-semibold inline-flex items-center gap-2.5 transition-colors cursor-pointer shrink-0"
             >
               @if (loading()) {
                 <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">

@@ -74,4 +74,38 @@ describe('AuthService HttpOnly cookie session', () => {
     expect(localStorage.getItem('planType')).toBe('PRO_PLUS');
     expect(localStorage.getItem('planExpiry')).toBe('2027-01-01T00:00:00');
   });
+
+  it('uploads and deletes avatar and issues ws-ticket and account deletion', () => {
+    const file = new File(['abc'], 'avatar.png', { type: 'image/png' });
+    service.uploadAvatar(file).subscribe();
+    const upReq = httpMock.expectOne(`${environment.apiUrl}/api/v1/users/avatar`);
+    expect(upReq.request.method).toBe('POST');
+    expect(upReq.request.withCredentials).toBe(true);
+    upReq.flush({
+      avatarUrl: 'https://cdn.example.com/a.png',
+      dailyLimit: 3,
+      remainingChangesToday: 2,
+    });
+    expect(service.currentUserAvatarUrl()).toBe('https://cdn.example.com/a.png');
+
+    service.deleteAvatar().subscribe();
+    const delAvReq = httpMock.expectOne(`${environment.apiUrl}/api/v1/users/avatar`);
+    expect(delAvReq.request.method).toBe('DELETE');
+    delAvReq.flush({ avatarUrl: null, dailyLimit: 3, remainingChangesToday: 1 });
+    expect(service.currentUserAvatarUrl()).toBeNull();
+
+    service.fetchWsTicket().subscribe();
+    const tkReq = httpMock.expectOne(`${environment.apiUrl}/api/auth/ws-ticket`);
+    expect(tkReq.request.method).toBe('POST');
+    tkReq.flush({ ticket: 't-1' });
+
+    service.deleteAccount('Secret123!').subscribe();
+    const delAccReq = httpMock.expectOne(`${environment.apiUrl}/api/v1/users/me`);
+    expect(delAccReq.request.method).toBe('DELETE');
+    expect(delAccReq.request.body).toEqual({
+      password: 'Secret123!',
+      reason: 'User requested account deletion via settings',
+    });
+    delAccReq.flush(null);
+  });
 });

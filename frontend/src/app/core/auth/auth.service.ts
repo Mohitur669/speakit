@@ -9,7 +9,7 @@ import { Observable, tap } from 'rxjs';
 import { TtsService } from '../services/tts.service';
 import { ToastService } from '../services/toast.service';
 import { LoggerService } from '../services/logger.service';
-import { AuthResponse, LoginCredentials, RegisterCredentials, ResetPasswordCredentials, resolveEffectivePlanType } from './models';
+import { AuthResponse, AvatarResponse, LoginCredentials, RegisterCredentials, ResetPasswordCredentials, resolveEffectivePlanType } from './models';
 import { environment } from '../../../environments/environment';
 
 const DEFAULT_SESSION_DURATION = 2 * 60 * 60 * 1000; // 2 hours
@@ -32,6 +32,7 @@ export class AuthService implements OnDestroy {
   // Sensitive PII (phone number) is held strictly in-memory to prevent clear-text storage risks
   currentUserPhone = signal<string | null>(null);
   currentUserPendingEmail = signal<string | null>(localStorage.getItem('pendingEmail'));
+  currentUserAvatarUrl = signal<string | null>(localStorage.getItem('avatarUrl'));
 
   // Robust plan type tracking using internal signals + computed expiry-aware fallback
   private planTypeSignal = signal<string | null>(localStorage.getItem('planType'));
@@ -178,6 +179,37 @@ export class AuthService implements OnDestroy {
     });
   }
 
+  uploadAvatar(file: File): Observable<AvatarResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<AvatarResponse>(`${environment.apiUrl}/api/v1/users/avatar`, formData).pipe(
+      tap((res) => {
+        this.applyAvatarUrl(res.avatarUrl ?? null);
+      })
+    );
+  }
+
+  deleteAvatar(): Observable<AvatarResponse> {
+    return this.http.delete<AvatarResponse>(`${environment.apiUrl}/api/v1/users/avatar`).pipe(
+      tap((res) => {
+        this.applyAvatarUrl(res.avatarUrl ?? null);
+      })
+    );
+  }
+
+  fetchWsTicket(): Observable<{ ticket: string }> {
+    return this.http.post<{ ticket: string }>(`${this.apiUrl}/ws-ticket`, {});
+  }
+
+  private applyAvatarUrl(url: string | null): void {
+    this.currentUserAvatarUrl.set(url);
+    if (url) {
+      localStorage.setItem('avatarUrl', url);
+    } else {
+      localStorage.removeItem('avatarUrl');
+    }
+  }
+
   logout(reason?: string): void {
     if (this.isLoggingOut) return;
     this.isLoggingOut = true;
@@ -225,6 +257,7 @@ export class AuthService implements OnDestroy {
     this.currentUser.set(null);
     this.currentUserEmail.set(null);
     this.currentUserPhone.set(null);
+    this.currentUserAvatarUrl.set(null);
     
     this.planTypeSignal.set(null);
     this.subscriptionStatusSignal.set(null);
@@ -258,6 +291,7 @@ export class AuthService implements OnDestroy {
     localStorage.setItem('username', res.username);
     localStorage.setItem('email', res.email || '');
     this.applyPlanState(res);
+    this.applyAvatarUrl(res.avatarUrl ?? null);
     localStorage.setItem('loginTimestamp', Date.now().toString());
     localStorage.setItem('sessionVersion', String(res.sessionVersion));
     localStorage.setItem('sessionDurationMs', String(res.sessionDurationMs));
@@ -346,6 +380,7 @@ export class AuthService implements OnDestroy {
         this.currentUserPhone.set(res.phoneNumber || '');
         localStorage.setItem('email', this.currentUserEmail() || '');
         this.applyPlanState(res);
+    this.applyAvatarUrl(res.avatarUrl ?? null);
 
         const newEffectivePlan = this.currentPlanType();
         // CRITICAL: If effective plan has changed (upgrade, downgrade, or expiry), clear the voice cache
