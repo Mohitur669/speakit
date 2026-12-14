@@ -6,6 +6,7 @@ import {
   Component,
   inject,
   signal,
+  effect,
   Input,
   HostListener,
   ViewChild,
@@ -189,8 +190,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                   aria-label="Account menu"
                   class="w-9 h-9 rounded-full bg-[var(--m-dark-surface)] text-white flex items-center justify-center border border-[var(--m-border)] hover:border-[var(--m-border-cobalt)] transition-colors cursor-pointer select-none overflow-hidden"
                 >
-                  @if (avatarUrl(); as url) {
-                    <img [src]="url" alt="Account avatar" class="w-full h-full object-cover" />
+                  @if (!avatarLoadError() && avatarUrl(); as url) {
+                    <img [src]="url" alt="Account avatar" referrerpolicy="no-referrer" (error)="avatarLoadError.set(true)" class="w-full h-full object-cover" />
                   } @else {
                     <span class="text-[13px] font-semibold tracking-tight">{{
                       getInitials(user)
@@ -209,8 +210,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                       <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2.5 min-w-0">
                           <span class="w-8 h-8 rounded-full bg-[var(--m-dark-surface)] text-white flex items-center justify-center shrink-0 text-xs font-semibold overflow-hidden">
-                            @if (avatarUrl(); as url) {
-                              <img [src]="url" alt="Account avatar" class="w-full h-full object-cover" />
+                            @if (!avatarLoadError() && avatarUrl(); as url) {
+                              <img [src]="url" alt="Account avatar" referrerpolicy="no-referrer" (error)="avatarLoadError.set(true)" class="w-full h-full object-cover" />
                             } @else {
                               {{ getInitials(user) }}
                             }
@@ -627,6 +628,23 @@ export class NavbarComponent implements OnDestroy {
         this.showMobileMenu.set(false);
         this.showUserMenu.set(false);
       });
+
+    effect(() => {
+      this.avatarUrl();
+      this.avatarLoadError.set(false);
+    });
+
+    if (
+      typeof this.authService.isLoggedIn === 'function' &&
+      this.authService.isLoggedIn() &&
+      !this.avatarUrl() &&
+      typeof this.authService.refreshStatus === 'function'
+    ) {
+      this.authService.refreshStatus().subscribe({
+        next: () => this.avatarLoadError.set(false),
+        error: () => {},
+      });
+    }
   }
 
   ngOnDestroy(): void {
@@ -710,6 +728,7 @@ export class NavbarComponent implements OnDestroy {
   usageAnalytics = signal<UsageAnalyticsDto | null>(null);
   protected readonly Math = Math;
   protected readonly formatPlanName = formatPlanName;
+  avatarLoadError = signal(false);
 
   avatarUrl(): string | null {
     const fn = (this.authService as { currentUserAvatarUrl?: () => string | null }).currentUserAvatarUrl;

@@ -17,230 +17,263 @@ import { ConfirmModalComponent } from '../../../shared/components/confirm-modal/
     <div class="min-h-screen bg-[var(--m-sheet)] text-[var(--m-ink)] flex flex-col font-sans antialiased">
       <app-navbar mode="studio"></app-navbar>
 
-      <div class="max-w-[1440px] w-full mx-auto px-4 sm:px-8 lg:px-[72px] py-8 md:py-9 flex flex-col gap-6">
+      <div class="max-w-[1440px] w-full mx-auto px-4 sm:px-8 lg:px-[72px] py-8 md:py-9 flex flex-col gap-[22px]">
         <!-- Header -->
-        <div class="flex flex-col gap-1.5">
+        <div class="flex flex-col gap-[6px]">
           <h1 class="font-display text-[28px] sm:text-[32px] font-bold tracking-[-0.8px] text-[var(--m-ink)]">
-            Billing &amp; Plans
+            Billing and Plans
           </h1>
           <p class="text-[15px] text-[var(--m-muted)]">
-            Manage your subscription tier, upgrade with Razorpay, or inspect active quotas.
+            Manage your subscription tier, calculate proration quotes, or adjust billing preferences.
           </p>
         </div>
 
         <!-- 4-Tab Account Subnav -->
-        <nav aria-label="Account Navigation" class="flex overflow-x-auto border-b border-[var(--m-border)] gap-7">
+        <nav aria-label="Account Navigation" class="flex overflow-x-auto border-b border-[var(--m-border)] gap-[28px]">
           <a
             routerLink="/settings/history"
-            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
+            class="pb-[12px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
           >
             Activity History
           </a>
           <a
             routerLink="/settings/plan"
-            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-semibold border-b-2 border-[var(--m-cobalt)] text-[var(--m-ink)] -mb-px whitespace-nowrap"
+            class="pb-[12px] inline-flex items-center text-[14px] font-semibold border-b-2 border-[var(--m-cobalt)] text-[var(--m-ink)] -mb-px whitespace-nowrap"
           >
             Billing and Plans
           </a>
           <a
             routerLink="/settings/payments"
-            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
+            class="pb-[12px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
           >
             Payment History
           </a>
           <a
             routerLink="/settings/profile"
-            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
+            class="pb-[12px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
           >
             Profile Settings
           </a>
         </nav>
 
-        <!-- Current Active Plan Card -->
-        <div class="bg-[var(--m-card)] rounded-[8px] border border-[var(--m-border)] p-6">
+        <!-- Current Active Plan Banner -->
+        <div class="bg-[var(--m-card)] rounded-[6px] border border-[var(--m-border)] px-[24px] py-[20px]">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div class="flex items-center gap-2.5">
-                <span class="text-xs font-medium text-[var(--m-muted)]">Current Plan</span>
-                <span class="inline-flex items-center px-2 py-0.5 rounded-[4px] text-xs font-semibold bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)]">
-                  {{ currentPlan() }}
-                </span>
-              </div>
-              <h2 class="font-display text-2xl font-bold text-[var(--m-ink)] mt-1">
-                {{ planDisplayName(currentPlan()) }} Plan
+            <div class="flex flex-col gap-[4px]">
+              <span class="text-[12px] font-semibold text-[var(--m-cobalt-text)]">
+                Current Active Plan
+              </span>
+              <h2 class="font-display text-[22px] font-bold text-[var(--m-ink)]">
+                {{ planDisplayName(currentPlan()) }} ({{ currentPlanPriceLabel() }})
               </h2>
-              <p class="text-sm text-[var(--m-muted)] mt-1">
+              <p class="text-[13px] text-[var(--m-muted)]">
                 {{ planDescription(currentPlan()) }}
               </p>
             </div>
 
             @if (currentPlan() !== 'FREE') {
-              <button
-                (click)="showDowngradeModal.set(true)"
-                class="self-start sm:self-center min-h-[40px] px-4 py-2 text-xs font-semibold text-[var(--m-danger-text)] bg-[var(--m-tint-danger)] hover:opacity-90 rounded-[6px] border border-[var(--m-border-danger)] transition-opacity"
-              >
-                Downgrade to Free Tier
-              </button>
+              <div class="flex flex-wrap items-center gap-[10px] shrink-0">
+                <button
+                  type="button"
+                  (click)="showDowngradeModal.set(true)"
+                  class="h-[38px] px-[18px] rounded-[6px] bg-[var(--m-card)] hover:bg-[var(--m-control)] border border-[var(--m-border)] text-[13px] font-medium text-[var(--m-ink)] transition-colors cursor-pointer"
+                >
+                  Downgrade to Free
+                </button>
+                <button
+                  type="button"
+                  (click)="showCancelModal.set(true)"
+                  class="h-[38px] px-[14px] rounded-[6px] bg-[var(--m-tint-danger)] border border-[var(--m-border-danger)] text-[13px] font-semibold text-[var(--m-danger-text)] hover:opacity-90 transition-opacity cursor-pointer"
+                >
+                  Cancel Subscription
+                </button>
+              </div>
             }
           </div>
         </div>
 
-        <!-- Plan Comparison & Upgrade Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-3 border border-[var(--m-border)] rounded-[8px] overflow-visible divide-y md:divide-y-0 md:divide-x divide-[var(--m-border)] bg-[var(--m-card)] my-2">
-          <!-- Free Tier -->
-          <div class="p-7 flex flex-col justify-between">
-            <div>
-              <h3 class="font-display text-lg font-bold text-[var(--m-ink)]">Free</h3>
-              <div class="mt-3 flex items-baseline gap-1">
-                <span class="font-display text-3xl font-bold text-[var(--m-ink)]">₹0</span>
-                <span class="text-xs text-[var(--m-muted)]">/ forever</span>
+        <!-- 4-Column Billing Pricing Ledger -->
+        <div class="bg-[var(--m-card)] border border-[var(--m-border)] rounded-[6px] grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 items-stretch">
+          <!-- Basic (Free) Tier -->
+          <div class="p-[24px] flex flex-col justify-between min-h-[304px] border-b lg:border-b-0 md:border-r border-[var(--m-border)]">
+            <div class="flex flex-col gap-[8px]">
+              <h3 class="text-[14px] font-semibold text-[var(--m-muted)]">Basic</h3>
+              <div class="font-display text-[32px] font-bold text-[var(--m-ink)] leading-tight">
+                Free
               </div>
-              <p class="text-xs text-[var(--m-muted)] mt-2">Essential AI speech synthesis for testing.</p>
-
-              <ul class="mt-6 space-y-3 text-xs text-[var(--m-ink)]">
-                <li class="flex items-center gap-2">
-                  <svg class="w-4 h-4 text-[var(--m-emerald-text)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                  <span><strong>100</strong> chars per synthesis request</span>
+              <ul class="pt-[6px] flex flex-col gap-[8px] text-[13px] text-[var(--m-muted)] leading-[18px]">
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-muted)] shrink-0"></span>
+                  <span>300 characters per request</span>
                 </li>
-                <li class="flex items-center gap-2">
-                  <svg class="w-4 h-4 text-[var(--m-emerald-text)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                  <span><strong>3,000</strong> monthly character quota</span>
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-muted)] shrink-0"></span>
+                  <span>3 daily studio syntheses</span>
                 </li>
-                <li class="flex items-center gap-2">
-                  <svg class="w-4 h-4 text-[var(--m-emerald-text)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                  <span>5 daily syntheses • Standard Polly</span>
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-muted)] shrink-0"></span>
+                  <span>Standard neural voices</span>
+                </li>
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-muted)] shrink-0"></span>
+                  <span>MP3 browser playback</span>
                 </li>
               </ul>
             </div>
 
-            <div class="mt-8">
+            <div class="mt-6">
               @if (currentPlan() === 'FREE') {
-                <div class="w-full py-2.5 px-4 text-center rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-muted)] text-xs font-semibold">
+                <div class="w-full h-[38px] flex items-center justify-center rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] text-[var(--m-muted)] text-[13px] font-semibold">
                   Current Active Plan
                 </div>
               } @else {
                 <button
+                  type="button"
                   (click)="showDowngradeModal.set(true)"
-                  class="w-full min-h-[42px] py-2.5 px-4 text-center rounded-[6px] border border-[var(--m-border)] bg-[var(--m-control)] hover:bg-[var(--m-sheet)] text-[var(--m-ink)] text-xs font-semibold transition-colors"
+                  class="w-full h-[38px] flex items-center justify-center rounded-[6px] bg-[var(--m-card)] hover:bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-[13px] font-semibold transition-colors cursor-pointer"
                 >
-                  Downgrade to Free
+                  Start Free
                 </button>
               }
             </div>
           </div>
 
           <!-- Pro Tier -->
-          <div class="p-7 flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between">
-                <h3 class="font-display text-lg font-bold text-[var(--m-ink)]">Pro</h3>
-                <span class="px-2 py-0.5 rounded-[4px] text-[10px] font-semibold bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)]">CREATOR</span>
+          <div class="p-[24px] flex flex-col justify-between min-h-[304px] border-b lg:border-b-0 lg:border-r border-[var(--m-border)]">
+            <div class="flex flex-col gap-[8px]">
+              <h3 class="text-[14px] font-semibold text-[var(--m-muted)]">Pro</h3>
+              <div class="font-display text-[32px] font-bold text-[var(--m-ink)] leading-tight tabular-nums">
+                ₹{{ proPrice() }} / mo
               </div>
-              <div class="mt-3 flex items-baseline gap-1">
-                <span class="font-display text-3xl font-bold text-[var(--m-ink)] tabular-nums">₹{{ proPrice() }}</span>
-                <span class="text-xs text-[var(--m-muted)]">/ month</span>
-              </div>
-              <p class="text-xs text-[var(--m-muted)] mt-2">Enhanced limits, Neural AI voices, and STT.</p>
-
-              <ul class="mt-6 space-y-3 text-xs text-[var(--m-ink)]">
-                <li class="flex items-center gap-2">
-                  <svg class="w-4 h-4 text-[var(--m-emerald-text)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                  <span><strong>200</strong> chars per synthesis request</span>
+              <ul class="pt-[6px] flex flex-col gap-[8px] text-[13px] text-[var(--m-muted)] leading-[18px]">
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-cobalt)] shrink-0"></span>
+                  <span>5,000 characters per request</span>
                 </li>
-                <li class="flex items-center gap-2">
-                  <svg class="w-4 h-4 text-[var(--m-emerald-text)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                  <span><strong>5,000</strong> monthly character quota</span>
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-cobalt)] shrink-0"></span>
+                  <span>Indian Regional Voice engine</span>
                 </li>
-                <li class="flex items-center gap-2">
-                  <svg class="w-4 h-4 text-[var(--m-emerald-text)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                  <span>Neural Polly AI Voices • File STT</span>
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-cobalt)] shrink-0"></span>
+                  <span>Audio Noise Isolation tool</span>
+                </li>
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-cobalt)] shrink-0"></span>
+                  <span>File upload STT transcription</span>
                 </li>
               </ul>
             </div>
 
-            <div class="mt-8">
+            <div class="mt-6">
               @if (currentPlan() === 'PRO') {
-                <div class="w-full py-2.5 px-4 text-center rounded-[6px] bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] text-xs font-semibold border border-[var(--m-border-cobalt)]">
+                <div class="w-full h-[38px] flex items-center justify-center rounded-[6px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border-cobalt)] text-[var(--m-cobalt-text)] text-[13px] font-semibold">
                   Current Active Plan
                 </div>
               } @else if (currentPlan() === 'PRO_PLUS') {
                 <button
+                  type="button"
                   (click)="upgradeTo('PRO', proPrice())"
-                  class="w-full min-h-[42px] py-2.5 px-4 text-center rounded-[6px] border border-[var(--m-border)] bg-[var(--m-control)] hover:bg-[var(--m-sheet)] text-[var(--m-ink)] text-xs font-semibold transition-colors"
+                  class="w-full h-[38px] flex items-center justify-center rounded-[6px] bg-[var(--m-card)] hover:bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-[13px] font-semibold transition-colors cursor-pointer"
                 >
                   Downgrade to Pro
                 </button>
               } @else {
                 <button
+                  type="button"
                   (click)="upgradeTo('PRO', proPrice())"
-                  class="w-full min-h-[42px] py-2.5 px-4 text-center rounded-[6px] bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] text-white text-xs font-semibold transition-colors"
+                  class="w-full h-[38px] flex items-center justify-center rounded-[6px] bg-[var(--m-card)] hover:bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-[13px] font-semibold transition-colors cursor-pointer"
                 >
-                  Upgrade to Pro • ₹{{ proPrice() }}
+                  Select Pro
                 </button>
               }
             </div>
           </div>
 
-          <!-- Pro Plus Tier (Protruding Connected Card) -->
-          <div class="p-7 md:-my-2 md:py-9 bg-[var(--m-proplus)] border-2 border-[#0F52BA] rounded-[8px] shadow-[var(--shadow-surface)] z-10 flex flex-col justify-between">
-            <div>
+          <!-- Pro Plus Tier (Recommended) -->
+          <div class="px-[23px] py-[24px] flex flex-col justify-between min-h-[304px] bg-[var(--m-proplus)] border-[1.5px] border-t-[3px] border-[var(--m-border-cobalt)] rounded-[6px] shadow-[0px_2px_8px_0px_rgba(11,14,20,0.07),0px_12px_28px_0px_rgba(21,94,239,0.14)] z-10">
+            <div class="flex flex-col gap-[8px]">
               <div class="flex items-center justify-between gap-2">
-                <h3 class="font-display text-lg font-bold text-[var(--m-ink)]">Pro Plus</h3>
-                <span class="px-2 py-0.5 rounded-[4px] text-[10px] font-semibold bg-[var(--m-cobalt)] text-white">
-                  MOST POPULAR
+                <h3 class="text-[14px] font-semibold text-[var(--m-cobalt-text)]">Pro Plus</h3>
+                <span class="px-[8px] py-[3px] rounded-[4px] text-[11px] font-semibold bg-[var(--m-cobalt)] text-white">
+                  Recommended
                 </span>
               </div>
-              <div class="mt-3 flex items-baseline gap-1">
-                <span class="font-display text-3xl font-bold text-[var(--m-ink)] tabular-nums">₹{{ proPlusPrice() }}</span>
-                <span class="text-xs text-[var(--m-muted)]">/ month</span>
+              <div class="font-display text-[32px] font-bold text-[var(--m-ink)] leading-tight tabular-nums">
+                ₹{{ proPlusPrice() }} / mo
               </div>
-              <p class="text-xs text-[var(--m-muted)] mt-2">ElevenLabs Indian AI voices &amp; Live Mic STT.</p>
-
-              <ul class="mt-6 space-y-3 text-xs text-[var(--m-ink)]">
-                <li class="flex items-center gap-2">
-                  <svg class="w-4 h-4 text-[var(--m-emerald-text)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                  <span><strong>500</strong> chars per synthesis request</span>
+              <ul class="pt-[6px] flex flex-col gap-[8px] text-[13px] font-medium text-[var(--m-ink)] leading-[18px]">
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-cobalt)] shrink-0"></span>
+                  <span>20,000 characters per request</span>
                 </li>
-                <li class="flex items-center gap-2">
-                  <svg class="w-4 h-4 text-[var(--m-emerald-text)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                  <span><strong>10,000</strong> monthly character quota</span>
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-cobalt)] shrink-0"></span>
+                  <span>International Neural + Regional</span>
                 </li>
-                <li class="flex items-center gap-2">
-                  <svg class="w-4 h-4 text-[var(--m-emerald-text)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                  <span>ElevenLabs &amp; Indian Voices • Live Mic STT</span>
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-cobalt)] shrink-0"></span>
+                  <span>Live STT + Voice Changer + SFX</span>
+                </li>
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-cobalt)] shrink-0"></span>
+                  <span>Long-form PDF Audiobooks</span>
                 </li>
               </ul>
             </div>
 
-            <div class="mt-8">
+            <div class="mt-6">
               @if (currentPlan() === 'PRO_PLUS') {
-                <div class="w-full py-2.5 px-4 text-center rounded-[6px] bg-[var(--m-tint-emerald)] text-[var(--m-emerald-text)] text-xs font-semibold border border-[var(--m-border)]">
+                <div class="w-full h-[38px] flex items-center justify-center rounded-[6px] bg-[var(--m-tint-emerald)] border border-[var(--m-border)] text-[var(--m-emerald-text)] text-[13px] font-semibold">
                   Current Active Plan
                 </div>
               } @else {
                 <button
+                  type="button"
                   (click)="upgradeTo('PRO_PLUS', proPlusPrice())"
-                  class="w-full min-h-[42px] py-2.5 px-4 text-center rounded-[6px] bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] text-white text-xs font-semibold transition-colors"
+                  class="w-full h-[38px] flex items-center justify-center rounded-[6px] bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] text-white text-[13px] font-semibold transition-colors cursor-pointer"
                 >
-                  Upgrade to Pro Plus • ₹{{ proPlusPrice() }}
+                  Upgrade to Pro Plus
                 </button>
               }
             </div>
           </div>
-        </div>
 
-        <!-- Trust & Security Banner -->
-        <div class="p-4 bg-[var(--m-card)] rounded-[8px] border border-[var(--m-border)] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[var(--m-muted)]">
-          <div class="flex items-center gap-2">
-            <svg class="w-4 h-4 text-[var(--m-emerald-text)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-            <span>Secured by 256-Bit SSL Encryption via Razorpay Payment Gateway</span>
-          </div>
-          <div class="flex items-center gap-3 font-semibold text-[var(--m-ink)]">
-            <span>UPI</span>
-            <span>•</span>
-            <span>Credit/Debit Cards</span>
-            <span>•</span>
-            <span>Net Banking</span>
+          <!-- Enterprise Tier -->
+          <div class="p-[24px] flex flex-col justify-between min-h-[304px] border-t md:border-t-0 md:border-l lg:border-l-0 border-[var(--m-border)]">
+            <div class="flex flex-col gap-[8px]">
+              <h3 class="text-[14px] font-semibold text-[var(--m-muted)]">Enterprise</h3>
+              <div class="font-display text-[32px] font-bold text-[var(--m-ink)] leading-tight">
+                Custom
+              </div>
+              <ul class="pt-[6px] flex flex-col gap-[8px] text-[13px] text-[var(--m-muted)] leading-[18px]">
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-muted)] shrink-0"></span>
+                  <span>Custom monthly character quotas</span>
+                </li>
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-muted)] shrink-0"></span>
+                  <span>Dedicated account and SLA</span>
+                </li>
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-muted)] shrink-0"></span>
+                  <span>Multi-seat team governance</span>
+                </li>
+                <li class="flex items-center gap-[8px]">
+                  <span class="w-[5px] h-[5px] rounded-full bg-[var(--m-muted)] shrink-0"></span>
+                  <span>Direct API integration</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="mt-6">
+              <a
+                routerLink="/contact"
+                class="w-full h-[38px] flex items-center justify-center rounded-[6px] bg-[var(--m-card)] hover:bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-[13px] font-semibold transition-colors"
+              >
+                Contact Sales
+              </a>
+            </div>
           </div>
         </div>
       </div>
@@ -255,6 +288,19 @@ import { ConfirmModalComponent } from '../../../shared/components/confirm-modal/
           [isDanger]="true"
           (confirm)="executeDowngrade()"
           (cancelled)="showDowngradeModal.set(false)"
+        ></app-confirm-modal>
+      }
+
+      <!-- Cancel Subscription Confirmation Modal -->
+      @if (showCancelModal()) {
+        <app-confirm-modal
+          title="Cancel Subscription?"
+          message="Are you sure you want to cancel your active subscription? Your plan will remain active until the end of the current billing period."
+          confirmText="Yes, Cancel Subscription"
+          cancelText="Keep Subscription"
+          [isDanger]="true"
+          (confirm)="executeCancelSubscription()"
+          (cancelled)="showCancelModal.set(false)"
         ></app-confirm-modal>
       }
     </div>
@@ -272,6 +318,7 @@ export class ManagePlanComponent implements OnInit {
   proPrice = signal<number>(1);
   proPlusPrice = signal<number>(2);
   showDowngradeModal = signal<boolean>(false);
+  showCancelModal = signal<boolean>(false);
   isSubmitting = signal<boolean>(false);
 
   async ngOnInit(): Promise<void> {
@@ -322,6 +369,15 @@ export class ManagePlanComponent implements OnInit {
     }
   }
 
+  currentPlanPriceLabel(): string {
+    switch (this.currentPlan()) {
+      case 'PRO': return `₹${this.proPrice()} / month`;
+      case 'PRO_PLUS': return `₹${this.proPlusPrice()} / month`;
+      case 'ENTERPRISE': return 'Custom';
+      default: return 'Free';
+    }
+  }
+
   planDescription(plan: string): string {
     switch (plan) {
       case 'PRO': return 'Includes Neural Polly voices and 5,000 monthly character quota.';
@@ -344,6 +400,20 @@ export class ManagePlanComponent implements OnInit {
       this.toast.show('Plan successfully downgraded to Free tier.', 'info');
     } catch {
       this.toast.show('Failed to downgrade plan. Please try again.', 'error');
+    } finally {
+      this.isSubmitting.set(false);
+    }
+  }
+
+  async executeCancelSubscription(): Promise<void> {
+    this.showCancelModal.set(false);
+    this.isSubmitting.set(true);
+    try {
+      await firstValueFrom(this.razorpayService.cancelSubscription());
+      await firstValueFrom(this.authService.refreshStatus());
+      this.toast.show('Subscription cancelled successfully.', 'info');
+    } catch {
+      this.toast.show('Failed to cancel subscription. Please try again.', 'error');
     } finally {
       this.isSubmitting.set(false);
     }

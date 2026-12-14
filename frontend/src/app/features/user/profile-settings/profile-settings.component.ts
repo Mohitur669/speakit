@@ -26,66 +26,68 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
     <div class="min-h-screen bg-[var(--m-sheet)] text-[var(--m-ink)] flex flex-col font-sans antialiased">
       <app-navbar mode="studio"></app-navbar>
 
-      <div class="max-w-[1440px] w-full mx-auto px-4 sm:px-8 lg:px-[72px] py-8 md:py-9 flex flex-col gap-6">
+      <div class="max-w-[1440px] w-full mx-auto px-4 sm:px-8 lg:px-[72px] py-8 md:py-9 flex flex-col gap-[22px]">
         <!-- Header -->
-        <div class="flex flex-col gap-1.5">
+        <div class="flex flex-col gap-[6px]">
           <h1 class="font-display text-[28px] sm:text-[32px] font-bold tracking-[-0.8px] text-[var(--m-ink)]">
             Profile Settings
           </h1>
           <p class="text-[15px] text-[var(--m-muted)]">
-            Manage your profile details, security credentials, and verified contact settings.
+            Manage your profile details, display photo, password settings, and account removal.
           </p>
         </div>
 
         <!-- 4-Tab Account Subnav -->
-        <nav aria-label="Account Navigation" class="flex overflow-x-auto border-b border-[var(--m-border)] gap-7">
+        <nav aria-label="Account Navigation" class="flex overflow-x-auto border-b border-[var(--m-border)] gap-[28px]">
           <a
             routerLink="/settings/history"
-            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
+            class="pb-[12px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
           >
             Activity History
           </a>
           <a
             routerLink="/settings/plan"
-            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
+            class="pb-[12px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
           >
             Billing and Plans
           </a>
           <a
             routerLink="/settings/payments"
-            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
+            class="pb-[12px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
           >
             Payment History
           </a>
           <a
             routerLink="/settings/profile"
-            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-semibold border-b-2 border-[var(--m-cobalt)] text-[var(--m-ink)] -mb-px whitespace-nowrap"
+            class="pb-[12px] inline-flex items-center text-[14px] font-semibold border-b-2 border-[var(--m-cobalt)] text-[var(--m-ink)] -mb-px whitespace-nowrap"
           >
             Profile Settings
           </a>
         </nav>
 
-        <!-- Two-Column Account Overview + Details Form (nzMxy.html) -->
+        <!-- Two-Column Account Overview + Details Form -->
         <div class="flex flex-col lg:flex-row gap-[28px] items-start">
           <!-- Left Column: Identity + Password & Security + Delete Account (20px gaps) -->
-          <div class="w-full lg:w-[380px] shrink-0 flex flex-col gap-5">
+          <div class="w-full lg:w-[380px] shrink-0 flex flex-col gap-[20px]">
             <!-- Profile Identity Card -->
-            <div class="bg-[var(--m-card)] rounded-[10px] border border-[var(--m-border)] p-5 flex flex-col gap-4">
-              <div class="flex items-center gap-4">
+            <div class="bg-[var(--m-card)] rounded-[6px] border border-[var(--m-border)] p-[24px] flex flex-col gap-[16px]">
+              <div class="flex items-center gap-[16px]">
                 <div class="w-[56px] h-[56px] rounded-full bg-[#111318] text-white font-display font-bold text-[18px] flex items-center justify-center shrink-0 overflow-hidden border border-[var(--m-border)]">
-                  @if (authService.currentUserAvatarUrl(); as avatarUrl) {
-                    <img [src]="avatarUrl" alt="Profile avatar" class="w-full h-full object-cover" />
+                  @if (!avatarLoadError() && authService.currentUserAvatarUrl(); as avatarUrl) {
+                    <img [src]="avatarUrl" alt="Profile avatar" referrerpolicy="no-referrer" (error)="onAvatarImageError(avatarUrl)" class="w-full h-full object-cover" />
                   } @else {
-                    <span>{{ (authService.currentUser() || 'U').slice(0, 2).toUpperCase() }}</span>
+                    <span>{{ (authService.currentUserFullName() || authService.currentUser() || 'U').slice(0, 2).toUpperCase() }}</span>
                   }
                 </div>
                 <div class="min-w-0">
                   <div class="text-[15px] font-semibold text-[var(--m-ink)] truncate">
-                    {{ authService.currentUser() || 'Account' }}
+                    {{ authService.currentUserFullName() || authService.currentUser() || 'Account' }}
                   </div>
-                  <div class="text-[12px] text-[var(--m-muted)] truncate mt-0.5">
+                  <div class="text-[12px] text-[var(--m-muted)] truncate mt-[4px]">
                     @if (avatarQuotaText()) {
                       {{ avatarQuotaText() }}
+                    } @else if (authService.avatarDailyLimit() !== null && authService.avatarRemainingChanges() !== null) {
+                      {{ authService.avatarRemainingChanges() }} of {{ authService.avatarDailyLimit() }} daily photo uploads left
                     } @else {
                       {{ authService.currentUserEmail() }}
                     }
@@ -101,12 +103,12 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
                 (change)="onAvatarFileSelected($event)"
               />
 
-              <div class="flex items-center gap-2.5">
+              <div class="flex items-center gap-[10px]">
                 <button
                   type="button"
                   [disabled]="avatarUploading()"
                   (click)="avatarFileInput.click()"
-                  class="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[6px] bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] disabled:opacity-50 text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                  class="inline-flex items-center justify-center h-[36px] px-[18px] rounded-[6px] bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] disabled:opacity-50 text-white text-[13px] font-semibold transition-colors cursor-pointer"
                 >
                   {{ avatarUploading() ? 'Uploading…' : 'Update Avatar' }}
                 </button>
@@ -114,30 +116,23 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
                   type="button"
                   [disabled]="avatarUploading() || !authService.currentUserAvatarUrl()"
                   (click)="onDeleteAvatar()"
-                  class="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[6px] bg-[var(--m-card)] hover:bg-[var(--m-tint-danger)] disabled:opacity-45 disabled:cursor-not-allowed border border-[var(--m-border)] hover:border-[var(--m-border-danger)] text-[var(--m-danger-text)] text-[13px] font-semibold transition-colors cursor-pointer"
+                  class="inline-flex items-center justify-center h-[36px] px-[18px] rounded-[6px] bg-[var(--m-card)] hover:bg-[var(--m-tint-danger)] disabled:opacity-45 disabled:cursor-not-allowed border border-[var(--m-border)] hover:border-[var(--m-border-danger)] text-[var(--m-danger-text)] text-[13px] font-medium transition-colors cursor-pointer"
                 >
                   Delete
                 </button>
               </div>
-
-              <div class="pt-3.5 border-t border-[var(--m-border)] flex items-center justify-between text-[13px]">
-                <span class="text-[var(--m-muted)]">Subscription Tier</span>
-                <span class="px-2 py-0.5 rounded-[4px] bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] text-[11px] font-semibold">
-                  {{ formatPlanName(authService.currentPlanType()) }}
-                </span>
-              </div>
             </div>
 
             <!-- Password & Security Card -->
-            <div class="bg-[var(--m-card)] rounded-[10px] border border-[var(--m-border)] p-5 flex flex-col gap-3">
-              <h2 class="font-display text-[15px] font-bold text-[var(--m-ink)]">Password &amp; Security</h2>
-              <p class="text-[13px] text-[var(--m-muted)] leading-relaxed">
+            <div class="bg-[var(--m-card)] rounded-[10px] border border-[var(--m-border)] p-[20px] flex flex-col gap-[12px]">
+              <h2 class="text-[15px] font-semibold text-[var(--m-ink)]">Password &amp; Security</h2>
+              <p class="text-[13px] text-[var(--m-muted)] leading-normal">
                 Change your password anytime to keep your account protected.
               </p>
               <div>
                 <a
                   routerLink="/settings/profile/password"
-                  class="inline-flex items-center justify-center h-[38px] px-4 rounded-[6px] bg-[var(--m-control)] hover:bg-[var(--m-sheet)] border border-[var(--m-border)] text-[var(--m-ink)] text-[13px] font-semibold transition-colors"
+                  class="inline-flex items-center justify-center h-[38px] px-[16px] rounded-[6px] bg-[var(--m-control)] hover:bg-[var(--m-sheet)] border border-[var(--m-border)] text-[var(--m-ink)] text-[13px] font-semibold transition-colors"
                 >
                   Change Password
                 </a>
@@ -145,16 +140,16 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
             </div>
 
             <!-- Delete Account Permanently Card -->
-            <div class="bg-[var(--m-card)] rounded-[10px] border border-[var(--m-border-danger)] p-5 flex flex-col gap-3">
-              <h2 class="font-display text-[15px] font-bold text-[var(--m-danger-text)]">Delete Account Permanently</h2>
-              <p class="text-[13px] text-[var(--m-muted)] leading-relaxed">
+            <div class="bg-[var(--m-card)] rounded-[6px] border border-[var(--m-border-danger)] p-[24px] flex flex-col gap-[12px]">
+              <h2 class="font-display text-[16px] font-bold text-[var(--m-danger-text)]">Delete Account Permanently</h2>
+              <p class="text-[13px] text-[var(--m-muted)] leading-[20px]">
                 Permanently deletes your profile details, saved history, and audio recordings. This action cannot be undone.
               </p>
               <div>
                 <button
                   type="button"
                   (click)="openDeleteModal()"
-                  class="inline-flex items-center justify-center h-[38px] px-4 rounded-[6px] bg-[var(--m-danger-text)] hover:opacity-90 text-white text-[13px] font-semibold transition-opacity cursor-pointer"
+                  class="inline-flex items-center justify-center h-[38px] px-[16px] rounded-[6px] bg-[var(--m-danger-text)] hover:opacity-90 text-white text-[13px] font-semibold transition-opacity cursor-pointer"
                 >
                   Delete Account
                 </button>
@@ -164,22 +159,21 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
 
           <!-- Right Account Details Card -->
           <div class="flex-1 w-full bg-[var(--m-card)] rounded-[6px] border border-[var(--m-border)] p-[28px]">
-            <form (submit)="onSubmit()" class="space-y-6">
-              <div>
-                <app-profile-form
-                  [(username)]="username"
-                  [(email)]="email"
-                  [(phoneNumber)]="phoneNumber"
-                  [(selectedCountry)]="selectedCountry"
-                  [usernameTaken]="availability.usernameTaken()"
-                  [emailTaken]="availability.emailTaken()"
-                  [phoneTaken]="availability.phoneTaken()"
-                  [usernameSubject]="availability.usernameSubject"
-                  [emailSubject]="availability.emailSubject"
-                  [phoneSubject]="availability.phoneSubject"
-                >
-                </app-profile-form>
-              </div>
+            <form (submit)="onSubmit()" class="flex flex-col gap-[20px]">
+              <app-profile-form
+                [(fullName)]="fullName"
+                [(username)]="username"
+                [(email)]="email"
+                [(phoneNumber)]="phoneNumber"
+                [(selectedCountry)]="selectedCountry"
+                [usernameTaken]="availability.usernameTaken()"
+                [emailTaken]="availability.emailTaken()"
+                [phoneTaken]="availability.phoneTaken()"
+                [usernameSubject]="availability.usernameSubject"
+                [emailSubject]="availability.emailSubject"
+                [phoneSubject]="availability.phoneSubject"
+              >
+              </app-profile-form>
 
               @if (error()) {
                 <div
@@ -310,6 +304,7 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
   `,
 })
 export class ProfileSettingsComponent implements OnInit, OnDestroy {
+  fullName = '';
   username = '';
   email = '';
   phoneNumber = '';
@@ -326,6 +321,7 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
   deleting = signal(false);
   avatarUploading = signal(false);
   avatarQuotaText = signal('');
+  avatarLoadError = signal(false);
 
   protected readonly availability = createAvailabilityState();
   protected readonly formatPlanName = formatPlanName;
@@ -341,13 +337,14 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
   }
 
   hasChanges(): boolean {
+    const originalFullName = this.authService.currentUserFullName() || '';
     const originalUsername = this.authService.currentUser() || '';
     const originalEmail = this.authService.currentUserEmail() || '';
     const originalPhone = this.authService.currentUserPhone() || '';
     const currentPhone = this.phoneNumber && this.phoneNumber.trim().length > 0
       ? (this.selectedCountry ? this.selectedCountry.code + this.phoneNumber.trim() : this.phoneNumber.trim())
       : '';
-    return this.username !== originalUsername || this.email !== originalEmail || currentPhone !== originalPhone;
+    return this.fullName !== originalFullName || this.username !== originalUsername || this.email !== originalEmail || currentPhone !== originalPhone;
   }
 
   ngOnInit(): void {
@@ -361,6 +358,7 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.fullName = this.authService.currentUserFullName() || '';
     this.username = this.authService.currentUser() || '';
     this.email = this.authService.currentUserEmail() || '';
     const rawPhone = this.authService.currentUserPhone() || '';
@@ -377,6 +375,16 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
       email: this.email,
       phone: rawPhone,
     });
+
+    this.authService.refreshStatus().subscribe({
+      next: (res) => {
+        this.avatarLoadError.set(false);
+        if (res.fullName && !this.fullName) {
+          this.fullName = res.fullName;
+        }
+      },
+      error: () => {},
+    });
   }
 
   ngOnDestroy(): void {
@@ -392,6 +400,7 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
       : null;
 
     const request = {
+      fullName: this.fullName?.trim() || null,
       username: this.username,
       email: this.email,
       phoneNumber: fullPhone,
@@ -417,6 +426,11 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
     });
   }
 
+  onAvatarImageError(url: string): void {
+    console.warn('[Avatar] Failed to load profile image URL:', url);
+    this.avatarLoadError.set(true);
+  }
+
   onAvatarFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -430,6 +444,7 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
     this.authService.uploadAvatar(file).subscribe({
       next: (res) => {
         this.avatarUploading.set(false);
+        this.avatarLoadError.set(false);
         this.avatarQuotaText.set(`${res.remainingChangesToday} of ${res.dailyLimit} daily photo uploads left`);
         this.toastService.success('Profile avatar updated.');
       },

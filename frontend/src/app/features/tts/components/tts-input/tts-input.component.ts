@@ -25,7 +25,7 @@ import { FormsModule } from '@angular/forms';
           (ngModelChange)="onTextChange($event)"
           [maxlength]="maxChars > 0 ? maxChars + 500 : null"
           placeholder="Start typing or paste your script here..."
-          class="w-full flex-1 min-h-[260px] bg-transparent border-0 py-1 px-0 rounded-[4px] text-[16px]/[27px] text-[var(--m-ink)] placeholder:text-[var(--m-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--m-halo)] resize-none font-sans"
+          class="w-full flex-1 min-h-[260px] bg-transparent border-0 px-3.5 py-2.5 rounded-[6px] text-[16px]/[27px] text-[var(--m-ink)] placeholder:text-[var(--m-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--m-halo)] resize-none font-sans"
         ></textarea>
       </div>
 

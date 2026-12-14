@@ -12,7 +12,7 @@ import { CommonModule } from '@angular/common';
       (drop)="onDrop($event)"
       [class.border-[var(--m-border-cobalt)]]="isDragging()"
       [class.bg-[var(--m-tint-cobalt)]]="isDragging()"
-      class="relative group cursor-pointer border border-dashed border-[var(--m-border)] bg-[var(--m-card)] rounded-[8px] p-8 sm:p-10 text-center transition-colors hover:border-[var(--m-border-cobalt)]"
+      class="relative group cursor-pointer border-[1.5px] border-dashed border-[var(--m-border-cobalt)] bg-[var(--m-card)] hover:bg-[var(--m-tint-cobalt)]/20 rounded-[12px] px-[24px] py-[42px] text-center transition-colors"
     >
       <label for="stt-audio-upload" class="sr-only">Upload audio file for transcription</label>
       <input
@@ -24,45 +24,34 @@ import { CommonModule } from '@angular/common';
         #fileInput
       />
 
-      <div class="flex flex-col items-center gap-3">
+      <div class="flex flex-col items-center justify-center gap-[12px]">
         <div
-          class="w-12 h-12 rounded-[6px] bg-[var(--m-tint-cobalt)] border border-[var(--m-border)] flex items-center justify-center text-[var(--m-cobalt-text)]"
+          class="w-[48px] h-[48px] rounded-full bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0"
         >
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
-            ></path>
+          <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v11m0-11l-4 4m4-4l4 4"></path>
           </svg>
         </div>
 
         @if (!selectedFile()) {
-          <div>
-            <h3 class="font-display text-base sm:text-lg font-bold text-[var(--m-ink)] mb-1">
-              Drag and drop audio file
-            </h3>
-            <p class="text-sm text-[var(--m-muted)]">or click to browse from computer</p>
-          </div>
+          <h3 class="font-display text-[18px] font-bold text-[var(--m-ink)]">
+            Drag and drop audio file
+          </h3>
+          <p class="text-[13.5px] text-[var(--m-muted)]">
+            or click to browse from computer (No audio file selected yet).
+          </p>
         } @else {
-          <div>
-            <h3 class="font-display text-base sm:text-lg font-bold text-[var(--m-cobalt-text)] mb-1">{{ selectedFile()?.name }}</h3>
-            <p class="text-sm text-[var(--m-muted)] tabular-nums">
-              {{ (selectedFile()?.size || 0) / 1024 / 1024 | number: '1.1-2' }} MB
-            </p>
-          </div>
+          <h3 class="font-display text-[18px] font-bold text-[var(--m-cobalt-text)]">
+            {{ selectedFile()?.name }}
+          </h3>
+          <p class="text-[13.5px] text-[var(--m-muted)] tabular-nums">
+            {{ (selectedFile()?.size || 0) / 1024 / 1024 | number: '1.1-2' }} MB selected — click to replace
+          </p>
         }
 
-        <div class="mt-2 flex flex-wrap justify-center gap-2">
-          @for (fmt of ['MP3', 'WAV', 'M4A', 'OGG']; track fmt) {
-            <span
-              class="px-2.5 py-0.5 text-[11px] font-semibold rounded-[4px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-muted)]"
-            >
-              {{ fmt }}
-            </span>
-          }
-        </div>
+        <p class="text-[13px] text-[var(--m-muted)]">
+          Supported formats: MP3, WAV, M4A, OGG, FLAC (max 500 MB)
+        </p>
       </div>
     </div>
   `,

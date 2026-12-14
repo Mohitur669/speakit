@@ -169,21 +169,21 @@ export type AudioToolTab = 'isolation' | 'voice-changer' | 'sound-effects';
                 </p>
               </div>
               <label
-                class="w-full min-h-[260px] rounded-[10px] border border-dashed border-[var(--m-border-cobalt)]/60 bg-[var(--m-tint-cobalt)]/25 hover:bg-[var(--m-tint-cobalt)]/40 flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer transition-colors"
+                class="w-full rounded-[12px] border-[1.5px] border-dashed border-[var(--m-border-cobalt)] bg-[var(--m-card)] hover:bg-[var(--m-tint-cobalt)]/20 flex flex-col items-center justify-center gap-[12px] px-[24px] py-[42px] text-center cursor-pointer transition-colors"
               >
                 <input type="file" accept="audio/*" class="sr-only" (change)="onFileSelected($event)" />
-                <div class="w-11 h-11 rounded-full bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] flex items-center justify-center">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12L8 8m4-4l4 4"></path>
+                <div class="w-[48px] h-[48px] rounded-full bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
+                  <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v11m0-11l-4 4m4-4l4 4"></path>
                   </svg>
                 </div>
-                <div class="text-[16px] font-semibold text-[var(--m-ink)]">
+                <div class="font-display text-[18px] font-bold text-[var(--m-ink)]">
                   {{ selectedFileName() || 'Drag and drop audio file' }}
                 </div>
-                <div class="text-[13px] text-[var(--m-muted)]">
-                  {{ selectedFileName() ? 'Click to replace audio file.' : 'or click to browse from computer (No file selected yet).' }}
+                <div class="text-[13.5px] text-[var(--m-muted)]">
+                  {{ selectedFileName() ? 'Click to replace audio file.' : 'or click to browse from computer (No audio file selected yet).' }}
                 </div>
-                <div class="text-[12px] text-[var(--m-muted)]">
+                <div class="text-[13px] text-[var(--m-muted)]">
                   Supported formats: MP3, WAV, M4A, OGG, FLAC (max 50 MB)
                 </div>
               </label>
@@ -197,21 +197,21 @@ export type AudioToolTab = 'isolation' | 'voice-changer' | 'sound-effects';
                 </p>
               </div>
               <label
-                class="w-full min-h-[260px] rounded-[10px] border border-dashed border-[var(--m-border-cobalt)]/60 bg-[var(--m-tint-cobalt)]/25 hover:bg-[var(--m-tint-cobalt)]/40 flex flex-col items-center justify-center gap-3 p-6 text-center cursor-pointer transition-colors"
+                class="w-full rounded-[12px] border-[1.5px] border-dashed border-[var(--m-border-cobalt)] bg-[var(--m-card)] hover:bg-[var(--m-tint-cobalt)]/20 flex flex-col items-center justify-center gap-[12px] px-[24px] py-[42px] text-center cursor-pointer transition-colors"
               >
                 <input type="file" accept="audio/*" class="sr-only" (change)="onFileSelected($event)" />
-                <div class="w-11 h-11 rounded-full bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] flex items-center justify-center">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                <div class="w-[48px] h-[48px] rounded-full bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
+                  <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v11m0-11l-4 4m4-4l4 4"></path>
                   </svg>
                 </div>
-                <div class="text-[16px] font-semibold text-[var(--m-ink)]">
+                <div class="font-display text-[18px] font-bold text-[var(--m-ink)]">
                   {{ selectedFileName() || 'Upload source speech track' }}
                 </div>
-                <div class="text-[13px] text-[var(--m-muted)]">
-                  {{ selectedFileName() ? 'Click to replace audio file.' : 'or click to browse from computer (No file selected yet).' }}
+                <div class="text-[13.5px] text-[var(--m-muted)]">
+                  {{ selectedFileName() ? 'Click to replace audio file.' : 'or click to browse from computer (No audio file selected yet).' }}
                 </div>
-                <div class="text-[12px] text-[var(--m-muted)]">
+                <div class="text-[13px] text-[var(--m-muted)]">
                   Supported formats: MP3, WAV, M4A, OGG, FLAC (max 50 MB)
                 </div>
               </label>

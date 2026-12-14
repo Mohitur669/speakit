@@ -175,19 +175,19 @@
                 (dragleave)="onDragLeave($event)"
                 (drop)="onFileDropped($event)"
                 [class]="isDragging()
-                  ? 'w-full min-h-[290px] px-6 py-10 rounded-[10px] bg-[var(--m-tint-cobalt)]/50 border border-dashed border-[var(--m-border-cobalt)] flex flex-col items-center justify-center text-center gap-3 cursor-pointer transition-colors'
-                  : 'w-full min-h-[290px] px-6 py-10 rounded-[10px] bg-[var(--m-bg)] border border-dashed border-[var(--m-border-cobalt)]/70 hover:bg-[var(--m-tint-cobalt)]/20 flex flex-col items-center justify-center text-center gap-3 cursor-pointer transition-colors'"
+                  ? 'w-full px-[24px] py-[42px] rounded-[12px] bg-[var(--m-tint-cobalt)]/40 border-[1.5px] border-dashed border-[var(--m-border-cobalt)] flex flex-col items-center justify-center text-center gap-[12px] cursor-pointer transition-colors'
+                  : 'w-full px-[24px] py-[42px] rounded-[12px] bg-[var(--m-card)] border-[1.5px] border-dashed border-[var(--m-border-cobalt)] hover:bg-[var(--m-tint-cobalt)]/20 flex flex-col items-center justify-center text-center gap-[12px] cursor-pointer transition-colors'"
               >
-                <div class="w-11 h-11 rounded-[8px] bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <div class="w-[48px] h-[48px] rounded-full bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
+                  <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v11m0-11l-4 4m4-4l4 4"></path>
                   </svg>
                 </div>
-                <h3 class="text-[17px] font-semibold text-[var(--m-ink)]">Upload PDF Document</h3>
+                <h3 class="font-display text-[18px] font-bold text-[var(--m-ink)]">Upload PDF Document</h3>
                 <p class="text-[13.5px] text-[var(--m-muted)]">
                   Drag &amp; drop your PDF file here, or click to browse (No file selected yet).
                 </p>
-                <p class="text-[12.5px] text-[var(--m-muted)]">
+                <p class="text-[13px] text-[var(--m-muted)]">
                   Supported format: PDF (.pdf), up to 100 MB
                 </p>
                 <input

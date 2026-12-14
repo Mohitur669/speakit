@@ -1,18 +1,18 @@
-import { Component, OnInit, signal, computed, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { TtsService, TtsHistoryDto } from '../../../core/services/tts.service';
+import { TtsService, TtsHistoryDto, TtsUsage, UsageAnalyticsDto } from '../../../core/services/tts.service';
+import { AuthService } from '../../../core/auth/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { NavbarComponent } from '../../../shared/components/navbar/navbar.component';
 import { ConfirmModalComponent } from '../../../shared/components/confirm-modal/confirm-modal.component';
 import {
-  getVoiceTypeLabel,
-  getVoiceTypeClass,
   getVoiceLabelFromType,
   getVoiceClassFromType,
   loadPagedHistory,
 } from '../../../shared';
+import { formatPlanName } from '../../../shared/utils/plan.utils';
 
 @Component({
   selector: 'app-chat-history',
@@ -23,53 +23,94 @@ import {
       <app-navbar mode="studio"></app-navbar>
 
       <div
-        class="max-w-[1440px] w-full mx-auto px-4 sm:px-8 lg:px-[72px] py-8 md:py-9 flex flex-col gap-6"
+        class="max-w-[1440px] w-full mx-auto px-4 sm:px-8 lg:px-[72px] py-8 md:py-9 flex flex-col gap-[22px]"
       >
         <!-- Page Header -->
-        <div class="flex flex-col gap-1.5">
-          <h1 class="font-display text-[28px] sm:text-[32px] font-bold tracking-[-0.8px] text-[var(--m-ink)]">Account and Activity</h1>
+        <div class="flex flex-col gap-[6px]">
+          <h1 class="font-display text-[28px] sm:text-[32px] font-bold tracking-[-0.8px] text-[var(--m-ink)]">
+            Account and Activity
+          </h1>
           <p class="text-[15px] text-[var(--m-muted)]">
-            Review generated broadcasts, manage live transcripts, and manage saved activity.
+            Review generated broadcasts, manage live transcripts, and track character quota consumption.
           </p>
         </div>
 
         <!-- 4-Tab Account Subnav -->
-        <nav aria-label="Account Navigation" class="flex overflow-x-auto border-b border-[var(--m-border)] gap-7">
+        <nav aria-label="Account Navigation" class="flex overflow-x-auto border-b border-[var(--m-border)] gap-[28px]">
           <a
             routerLink="/settings/history"
-            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-semibold border-b-2 border-[var(--m-cobalt)] text-[var(--m-ink)] -mb-px whitespace-nowrap"
+            class="pb-[12px] inline-flex items-center text-[14px] font-semibold border-b-2 border-[var(--m-cobalt)] text-[var(--m-ink)] -mb-px whitespace-nowrap"
           >
             Activity History
           </a>
           <a
             routerLink="/settings/plan"
-            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
+            class="pb-[12px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
           >
             Billing and Plans
           </a>
           <a
             routerLink="/settings/payments"
-            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
+            class="pb-[12px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
           >
             Payment History
           </a>
           <a
             routerLink="/settings/profile"
-            class="pb-3 min-h-[42px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
+            class="pb-[12px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
           >
             Profile Settings
           </a>
         </nav>
 
-        <!-- Filter Tabs & Top Action Strip -->
+        <!-- Quota Strip -->
+        <div class="bg-[var(--m-card)] border border-[var(--m-border)] rounded-[6px] px-[20px] py-[16px] flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-6 sm:gap-[36px]">
+            <div class="flex flex-col gap-[2px]">
+              <span class="text-[12px] font-medium text-[var(--m-muted)]">Active Plan</span>
+              <span class="text-[15px] font-semibold text-[var(--m-cobalt-text)]">
+                {{ formatPlanName(activePlan()) }}
+              </span>
+            </div>
+            <div class="flex flex-col gap-[2px]">
+              <span class="text-[12px] font-medium text-[var(--m-muted)]">Monthly Quota</span>
+              <span class="text-[15px] font-semibold text-[var(--m-ink)] tabular-nums">
+                {{ charactersUsed() | number }} / {{ monthlyLimit() | number }} chars
+              </span>
+            </div>
+            <div class="flex flex-col gap-[2px]">
+              <span class="text-[12px] font-medium text-[var(--m-muted)]">Syntheses Today</span>
+              <span class="text-[15px] font-semibold text-[var(--m-ink)] tabular-nums">
+                {{ dailyCount() | number }} runs
+              </span>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-[6px] w-full md:w-[240px] shrink-0">
+            <div class="flex items-center justify-between text-[12px]">
+              <span class="text-[var(--m-muted)]">Current Usage</span>
+              <span class="font-semibold text-[var(--m-ink)] tabular-nums">
+                {{ usagePercentage() | number: '1.0-1' }}%
+              </span>
+            </div>
+            <div class="h-[6px] w-full rounded-[3px] bg-[var(--m-sheet)] overflow-hidden">
+              <div
+                class="h-full bg-[var(--m-cobalt)] rounded-[3px] transition-[width] duration-300"
+                [style.width.%]="usagePercentage()"
+              ></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- History Filter Bar -->
         <div class="flex flex-wrap items-center justify-between gap-4">
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-[8px]">
             <button
               type="button"
               (click)="setFilter('ALL')"
               [attr.aria-pressed]="filterType() === 'ALL'"
-              [ngClass]="filterType() === 'ALL' ? 'bg-[var(--m-cobalt)] text-white border-[var(--m-cobalt)]' : 'bg-[var(--m-card)] text-[var(--m-muted)] border-[var(--m-border)] hover:text-[var(--m-ink)] hover:bg-[var(--m-control)]'"
-              class="min-h-[38px] px-3.5 py-1.5 rounded-[6px] border text-xs font-semibold transition-colors cursor-pointer"
+              [ngClass]="filterType() === 'ALL' ? 'bg-[var(--m-ink)] text-[var(--m-bg)] border-[var(--m-ink)] font-semibold' : 'bg-[var(--m-card)] text-[var(--m-muted)] border-[var(--m-border)] font-medium hover:text-[var(--m-ink)] hover:bg-[var(--m-control)]'"
+              class="h-[34px] px-[14px] rounded-[6px] border text-[13px] transition-colors cursor-pointer"
             >
               All Activity
             </button>
@@ -77,42 +118,29 @@ import {
               type="button"
               (click)="setFilter('TTS')"
               [attr.aria-pressed]="filterType() === 'TTS'"
-              [ngClass]="filterType() === 'TTS' ? 'bg-[var(--m-cobalt)] text-white border-[var(--m-cobalt)]' : 'bg-[var(--m-card)] text-[var(--m-muted)] border-[var(--m-border)] hover:text-[var(--m-ink)] hover:bg-[var(--m-control)]'"
-              class="min-h-[38px] px-3.5 py-1.5 rounded-[6px] border text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+              [ngClass]="filterType() === 'TTS' ? 'bg-[var(--m-ink)] text-[var(--m-bg)] border-[var(--m-ink)] font-semibold' : 'bg-[var(--m-card)] text-[var(--m-muted)] border-[var(--m-border)] font-medium hover:text-[var(--m-ink)] hover:bg-[var(--m-control)]'"
+              class="h-[34px] px-[14px] rounded-[6px] border text-[13px] transition-colors cursor-pointer"
             >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 100-6 3 3 0 000 6z" />
-              </svg>
-              Text-to-Speech
+              Text to Speech
             </button>
             <button
               type="button"
               (click)="setFilter('STT')"
               [attr.aria-pressed]="filterType() === 'STT'"
-              [ngClass]="filterType() === 'STT' ? 'bg-[var(--m-cobalt)] text-white border-[var(--m-cobalt)]' : 'bg-[var(--m-card)] text-[var(--m-muted)] border-[var(--m-border)] hover:text-[var(--m-ink)] hover:bg-[var(--m-control)]'"
-              class="min-h-[38px] px-3.5 py-1.5 rounded-[6px] border text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+              [ngClass]="filterType() === 'STT' ? 'bg-[var(--m-ink)] text-[var(--m-bg)] border-[var(--m-ink)] font-semibold' : 'bg-[var(--m-card)] text-[var(--m-muted)] border-[var(--m-border)] font-medium hover:text-[var(--m-ink)] hover:bg-[var(--m-control)]'"
+              class="h-[34px] px-[14px] rounded-[6px] border text-[13px] transition-colors cursor-pointer"
             >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 100-6 3 3 0 000 6z" />
-              </svg>
-              Speech-to-Text
+              Speech to Text
             </button>
           </div>
 
           @if (history().length > 0) {
-            <div class="flex items-center gap-2.5">
-              <button
-                type="button"
-                (click)="toggleSelectAll()"
-                class="min-h-[38px] px-3.5 rounded-[6px] bg-[var(--m-card)] hover:bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-xs font-semibold transition-colors cursor-pointer"
-              >
-                {{ isAllSelected() ? 'Deselect All' : 'Select All' }}
-              </button>
+            <div class="flex items-center gap-[10px]">
               @if (selectedIds().size > 0) {
                 <button
                   type="button"
                   (click)="deleteSelected()"
-                  class="min-h-[38px] px-3.5 rounded-[6px] bg-[var(--m-danger-text)] hover:opacity-90 text-white text-xs font-semibold transition-opacity cursor-pointer"
+                  class="h-[34px] px-[18px] rounded-[6px] bg-[var(--m-tint-danger)] border border-[var(--m-border-danger)] text-[var(--m-danger-text)] hover:opacity-90 text-[13px] font-semibold transition-opacity cursor-pointer"
                 >
                   Delete ({{ selectedIds().size }})
                 </button>
@@ -120,7 +148,7 @@ import {
               <button
                 type="button"
                 (click)="clearAll()"
-                class="min-h-[38px] px-3.5 rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] text-[var(--m-danger-text)] hover:bg-[var(--m-tint-danger)] text-xs font-semibold transition-colors cursor-pointer"
+                class="h-[34px] px-[18px] rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] text-[var(--m-muted)] hover:text-[var(--m-ink)] hover:bg-[var(--m-control)] text-[13px] font-medium transition-colors cursor-pointer"
               >
                 Clear All
               </button>
@@ -128,100 +156,91 @@ import {
           }
         </div>
 
-        <!-- History Table -->
+        <!-- Activity Ledger -->
         <div
-          class="bg-[var(--m-card)] rounded-[8px] border border-[var(--m-border)] overflow-hidden motion-safe:animate-slide-up"
+          class="bg-[var(--m-card)] rounded-[6px] border border-[var(--m-border)] overflow-hidden motion-safe:animate-slide-up"
         >
           <div class="overflow-x-auto max-h-150 custom-scrollbar">
             <table class="w-full text-left border-separate border-spacing-0">
               <thead class="sticky top-0 z-10">
-                <tr
-                  class="bg-[var(--m-table-head)]"
-                >
+                <tr class="bg-[var(--m-sheet)]">
                   <th
-                    class="px-4 py-3.5 w-12 border-b border-r border-[var(--m-border)] text-center font-display text-xs font-semibold text-[var(--m-muted)]"
+                    class="pl-[20px] pr-2 py-[12px] w-[48px] border-b border-[var(--m-border)]"
                   >
-                    Sel
+                    <input
+                      type="checkbox"
+                      [checked]="isAllSelected()"
+                      (change)="toggleSelectAll()"
+                      aria-label="Select all activity items"
+                      class="w-[18px] h-[18px] rounded-[4px] border border-[var(--m-border)] accent-[var(--m-cobalt)] cursor-pointer align-middle"
+                    />
                   </th>
                   <th
-                    class="px-4 py-3.5 font-display text-xs font-semibold text-[var(--m-muted)] border-b border-r border-[var(--m-border)] whitespace-nowrap"
+                    class="px-3 py-[12px] w-[210px] text-[12px] font-semibold text-[var(--m-muted)] border-b border-[var(--m-border)] whitespace-nowrap"
                   >
-                    Voice
+                    Voice or Mode
                   </th>
                   <th
-                    class="px-4 py-3.5 font-display text-xs font-semibold text-[var(--m-muted)] border-b border-r border-[var(--m-border)] whitespace-nowrap"
+                    class="px-3 py-[12px] text-[12px] font-semibold text-[var(--m-muted)] border-b border-[var(--m-border)] whitespace-nowrap"
                   >
-                    Text Snippet
+                    Script or Transcript Snippet
                   </th>
                   <th
-                    class="px-4 py-3.5 font-display text-xs font-semibold text-[var(--m-muted)] border-b border-r border-[var(--m-border)] text-right whitespace-nowrap"
+                    class="px-3 py-[12px] w-[140px] text-[12px] font-semibold text-[var(--m-muted)] border-b border-[var(--m-border)] whitespace-nowrap"
                   >
-                    Chars
+                    Type
                   </th>
                   <th
-                    class="px-4 py-3.5 font-display text-xs font-semibold text-[var(--m-muted)] border-b border-[var(--m-border)] whitespace-nowrap"
+                    class="px-3 py-[12px] w-[100px] text-right text-[12px] font-semibold text-[var(--m-muted)] border-b border-[var(--m-border)] whitespace-nowrap"
                   >
-                    Date &amp; Time
+                    Length
+                  </th>
+                  <th
+                    class="pl-3 pr-[20px] py-[12px] w-[210px] text-right text-[12px] font-semibold text-[var(--m-muted)] border-b border-[var(--m-border)] whitespace-nowrap"
+                  >
+                    Audio and Export
                   </th>
                 </tr>
               </thead>
               <tbody>
                 @if (!loading()) {
-                  @for (item of history(); track item) {
+                  @for (item of history(); track item.id) {
                     <tr
-                      class="hover:bg-[var(--m-control)] transition-colors group"
+                      class="transition-colors group"
+                      [ngClass]="selectedIds().has(item.id) ? 'bg-[var(--m-tint-cobalt)]' : 'hover:bg-[var(--m-control)]'"
                     >
-                      <td
-                        class="px-4 py-3.5 border-b border-r border-[var(--m-border)] align-top text-center"
-                      >
+                      <td class="pl-[20px] pr-2 py-[15px] border-b border-[var(--m-border)] align-middle">
                         <input
                           type="checkbox"
                           [checked]="selectedIds().has(item.id)"
                           (change)="toggleSelect(item.id)"
                           aria-label="Select history item"
-                          class="w-4 h-4 rounded border-[var(--m-border)] accent-[var(--m-cobalt)]"
+                          class="w-[18px] h-[18px] rounded-[4px] border border-[var(--m-border)] accent-[var(--m-cobalt)] cursor-pointer align-middle"
                         />
                       </td>
-                      <td
-                        class="px-4 py-3.5 border-b border-r border-[var(--m-border)] whitespace-nowrap align-top"
-                      >
-                        <div class="flex items-center gap-2">
-                          <span
-                            class="px-1.5 py-0.5 rounded-[4px] text-[10px] font-semibold"
-                            [ngClass]="getVoiceClass(item)"
-                          >
-                            {{ getVoiceLabel(item) }}
+                      <td class="px-3 py-[15px] border-b border-[var(--m-border)] whitespace-nowrap align-middle">
+                        <div class="flex flex-col gap-[2px]">
+                          <span class="text-[14px] font-semibold text-[var(--m-ink)]">
+                            {{ item.voiceName || item.voiceId }}
                           </span>
-                          <span
-                            class="text-xs sm:text-sm text-[var(--m-ink)] font-medium"
-                            >{{ item.voiceName || item.voiceId }}</span
-                          >
+                          <span class="text-[12px] font-medium text-[var(--m-muted)]">
+                            {{ getVoiceSubtitle(item) }}
+                          </span>
                         </div>
                       </td>
-                      <td
-                        class="px-4 py-3.5 border-b border-r border-[var(--m-border)] min-w-37.5 max-w-xs align-top"
-                      >
-                        <div class="flex items-start justify-between gap-2 group/text">
+                      <td class="px-3 py-[15px] border-b border-[var(--m-border)] min-w-[220px] max-w-md align-middle">
+                        <div class="flex items-center justify-between gap-2 group/text">
                           <div class="flex-1 min-w-0">
                             <p
-                              class="text-xs sm:text-sm text-[var(--m-muted)] md:line-clamp-2 md:whitespace-normal leading-relaxed"
+                              class="text-[14px] text-[var(--m-ink)] truncate"
                               [title]="item.fullText || item.textSnippet"
                             >
-                              <span class="md:hidden"
-                                >"{{ formatMobileSnippet(item.textSnippet) }}"</span
-                              >
-                              <span class="hidden md:inline"
-                                >"{{
-                                  item.textSnippet.length > 60
-                                    ? (item.textSnippet | slice: 0 : 60) + '...'
-                                    : item.textSnippet
-                                }}"</span
-                              >
+                              {{ item.textSnippet }}
                             </p>
                             @if (item.transliteration) {
-                              <div class="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--m-muted)]">
-                                <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded-[4px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)]">Translit</span>
-                                <span class="truncate">"{{ item.transliteration.length > 45 ? (item.transliteration | slice: 0 : 45) + '...' : item.transliteration }}"</span>
+                              <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--m-muted)]">
+                                <span class="font-semibold px-1.5 py-0.5 rounded-[4px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)]">Translit</span>
+                                <span class="truncate">{{ item.transliteration }}</span>
                               </div>
                             }
                           </div>
@@ -229,15 +248,10 @@ import {
                             type="button"
                             aria-label="Copy snippet to clipboard"
                             (click)="copyToClipboard(item.fullText || item.textSnippet)"
-                            class="min-w-[34px] min-h-[34px] flex items-center justify-center p-1.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-muted)] hover:text-[var(--m-cobalt-text)] opacity-0 group-hover/text:opacity-100 focus:opacity-100 transition-opacity shrink-0 cursor-pointer"
+                            class="w-[28px] h-[28px] flex items-center justify-center rounded-[5px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-muted)] hover:text-[var(--m-cobalt-text)] opacity-0 group-hover/text:opacity-100 focus:opacity-100 transition-opacity shrink-0 cursor-pointer"
                             title="Copy to Clipboard"
                           >
-                            <svg
-                              class="w-3.5 h-3.5"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path
                                 stroke-linecap="round"
                                 stroke-linejoin="round"
@@ -248,32 +262,99 @@ import {
                           </button>
                         </div>
                       </td>
-                      <td
-                        class="px-4 py-3.5 border-b border-r border-[var(--m-border)] text-right whitespace-nowrap align-top"
-                      >
-                        <span class="text-xs sm:text-sm font-mono tabular-nums text-[var(--m-ink)] font-medium">{{
-                          item.characterCount | number
-                        }}</span>
-                      </td>
-                      <td
-                        class="px-4 py-3.5 border-b border-[var(--m-border)] whitespace-nowrap align-top"
-                      >
-                        <div class="flex items-baseline gap-2">
+                      <td class="px-3 py-[15px] border-b border-[var(--m-border)] whitespace-nowrap align-middle">
+                        @if (isSttItem(item)) {
+                          <span class="inline-flex items-center px-[10px] py-[4px] rounded-[4px] bg-[var(--m-tint-emerald)] border border-[var(--m-border)] text-[12px] font-semibold text-[var(--m-emerald-text)]">
+                            {{ item.mode || 'Live STT' }}
+                          </span>
+                        } @else {
                           <span
-                            class="text-xs sm:text-sm font-medium text-[var(--m-ink)]"
-                            >{{ item.createdAt | date: 'mediumDate' }}</span
+                            class="inline-flex items-center px-[10px] py-[4px] rounded-[4px] bg-[var(--m-sheet)] border border-[var(--m-border)] text-[12px] font-semibold"
+                            [ngClass]="item.filename ? 'text-[var(--m-cobalt-text)]' : 'text-[var(--m-ink)]'"
                           >
-                          <span class="text-[10px] sm:text-xs text-[var(--m-muted)] font-mono">{{
-                            item.createdAt | date: 'shortTime'
-                          }}</span>
-                        </div>
+                            {{ item.filename ? 'PDF Audiobook' : 'Text to Speech' }}
+                          </span>
+                        }
+                      </td>
+                      <td class="px-3 py-[15px] border-b border-[var(--m-border)] text-right whitespace-nowrap align-middle">
+                        <span class="text-[13px] font-medium text-[var(--m-muted)] tabular-nums">
+                          {{ item.characterCount | number }} chars
+                        </span>
+                      </td>
+                      <td class="pl-3 pr-[20px] py-[15px] border-b border-[var(--m-border)] whitespace-nowrap align-middle">
+                        @if (isSttItem(item)) {
+                          <div class="flex items-center justify-end gap-[8px]">
+                            <button
+                              type="button"
+                              (click)="copyToClipboard(item.fullText || item.textSnippet)"
+                              class="h-[28px] px-[10px] rounded-[4px] border border-[var(--m-border)] bg-[var(--m-card)] hover:bg-[var(--m-control)] text-[12px] font-semibold text-[var(--m-ink)] transition-colors cursor-pointer"
+                            >
+                              Copy Text
+                            </button>
+                            <button
+                              type="button"
+                              (click)="exportSrt(item)"
+                              class="h-[28px] px-[10px] rounded-[4px] border border-[var(--m-border)] bg-[var(--m-card)] hover:bg-[var(--m-control)] text-[12px] font-semibold text-[var(--m-ink)] transition-colors cursor-pointer"
+                            >
+                              Export SRT
+                            </button>
+                          </div>
+                        } @else {
+                          <div class="flex items-center justify-end gap-[10px]">
+                            @if (item.audioUrl) {
+                              <button
+                                type="button"
+                                (click)="togglePlay(item)"
+                                [attr.aria-label]="playingId() === item.id ? 'Pause audio' : 'Play audio'"
+                                class="w-[28px] h-[28px] rounded-full bg-[var(--m-ink)] text-[var(--m-bg)] flex items-center justify-center shrink-0 hover:opacity-85 transition-opacity cursor-pointer"
+                              >
+                                @if (playingId() === item.id) {
+                                  <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                                  </svg>
+                                } @else {
+                                  <svg class="w-3 h-3 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M8 5v14l11-7z" />
+                                  </svg>
+                                }
+                              </button>
+                            }
+                            <div class="flex items-center gap-[2px] h-[18px]" aria-hidden="true">
+                              <span class="w-[2px] h-[8px]" [ngClass]="playingId() === item.id || selectedIds().has(item.id) ? 'bg-[var(--m-cobalt)]' : 'bg-[var(--m-border)]'"></span>
+                              <span class="w-[2px] h-[14px]" [ngClass]="playingId() === item.id || selectedIds().has(item.id) ? 'bg-[var(--m-cobalt)]' : 'bg-[var(--m-border)]'"></span>
+                              <span class="w-[2px] h-[18px]" [ngClass]="playingId() === item.id || selectedIds().has(item.id) ? 'bg-[var(--m-cobalt)]' : 'bg-[var(--m-border)]'"></span>
+                              <span class="w-[2px] h-[10px] bg-[var(--m-border)]"></span>
+                              <span class="w-[2px] h-[14px] bg-[var(--m-border)]"></span>
+                              <span class="w-[2px] h-[9px] bg-[var(--m-border)]"></span>
+                              <span class="w-[2px] h-[12px] bg-[var(--m-border)]"></span>
+                            </div>
+                            <span class="text-[12px] font-medium text-[var(--m-muted)] tabular-nums">
+                              {{ item.createdAt | date: 'MMM d' }}
+                            </span>
+                            @if (item.audioUrl) {
+                              <a
+                                [href]="item.audioUrl"
+                                [attr.download]="'speakit-' + item.id + '.' + (item.outputFormat || 'mp3').toLowerCase()"
+                                target="_blank"
+                                rel="noopener"
+                                class="text-[12px] font-semibold text-[var(--m-cobalt-text)] hover:underline uppercase"
+                              >
+                                {{ item.outputFormat || 'MP3' }}
+                              </a>
+                            } @else {
+                              <span class="text-[12px] font-semibold text-[var(--m-cobalt-text)] uppercase">
+                                {{ item.outputFormat || 'MP3' }}
+                              </span>
+                            }
+                          </div>
+                        }
                       </td>
                     </tr>
                   }
                   <!-- Empty State -->
                   @if (history().length === 0) {
                     <tr>
-                      <td colspan="5" class="p-16 text-center">
+                      <td colspan="6" class="p-16 text-center">
                         <div class="flex flex-col items-center gap-4">
                           <div
                             class="w-14 h-14 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] flex items-center justify-center text-[var(--m-muted)]"
@@ -313,38 +394,24 @@ import {
                 } @else {
                   @for (i of [1, 2, 3, 4, 5]; track i) {
                     <tr class="motion-safe:animate-pulse">
-                      <td
-                        class="px-4 py-4 border-b border-r border-[var(--m-border)]"
-                      >
-                        <div
-                          class="w-4 h-4 bg-[var(--m-control)] rounded mx-auto"
-                        ></div>
+                      <td class="pl-[20px] pr-2 py-4 border-b border-[var(--m-border)]">
+                        <div class="w-[18px] h-[18px] bg-[var(--m-control)] rounded-[4px]"></div>
                       </td>
-                      <td
-                        class="px-4 py-4 border-b border-r border-[var(--m-border)]"
-                      >
-                        <div class="flex items-center gap-2">
-                          <div class="w-12 h-4 bg-[var(--m-control)] rounded"></div>
-                          <div class="w-20 h-4 bg-[var(--m-control)] rounded"></div>
-                        </div>
+                      <td class="px-3 py-4 border-b border-[var(--m-border)]">
+                        <div class="w-28 h-4 bg-[var(--m-control)] rounded mb-1.5"></div>
+                        <div class="w-16 h-3 bg-[var(--m-control)] rounded"></div>
                       </td>
-                      <td
-                        class="px-4 py-4 border-b border-r border-[var(--m-border)]"
-                      >
-                        <div
-                          class="w-full h-4 bg-[var(--m-control)] rounded mb-2"
-                        ></div>
-                        <div class="w-2/3 h-4 bg-[var(--m-control)] rounded"></div>
+                      <td class="px-3 py-4 border-b border-[var(--m-border)]">
+                        <div class="w-full h-4 bg-[var(--m-control)] rounded"></div>
                       </td>
-                      <td
-                        class="px-4 py-4 border-b border-r border-[var(--m-border)]"
-                      >
-                        <div
-                          class="w-10 h-4 bg-[var(--m-control)] rounded ml-auto"
-                        ></div>
+                      <td class="px-3 py-4 border-b border-[var(--m-border)]">
+                        <div class="w-24 h-6 bg-[var(--m-control)] rounded-[4px]"></div>
                       </td>
-                      <td class="px-4 py-4 border-b border-[var(--m-border)]">
-                        <div class="w-24 h-4 bg-[var(--m-control)] rounded"></div>
+                      <td class="px-3 py-4 border-b border-[var(--m-border)]">
+                        <div class="w-16 h-4 bg-[var(--m-control)] rounded ml-auto"></div>
+                      </td>
+                      <td class="pl-3 pr-[20px] py-4 border-b border-[var(--m-border)]">
+                        <div class="w-32 h-6 bg-[var(--m-control)] rounded ml-auto"></div>
                       </td>
                     </tr>
                   }
@@ -356,7 +423,7 @@ import {
           <!-- Pagination -->
           @if (totalPages() > 1) {
             <div
-              class="py-2.5 px-4 bg-[var(--m-card)] border-t border-[var(--m-border)] flex items-center justify-between"
+              class="py-2.5 px-[20px] bg-[var(--m-card)] border-t border-[var(--m-border)] flex items-center justify-between"
             >
               <span class="text-xs text-[var(--m-muted)] font-medium tabular-nums">
                 Showing {{ history().length }} of {{ totalElements() }} entries
@@ -418,22 +485,28 @@ import {
       :host {
         display: block;
       }
-      .line-clamp-1 {
-        display: -webkit-box;
-        -webkit-line-clamp: 1;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
     `,
   ],
 })
-export class ChatHistoryComponent implements OnInit {
+export class ChatHistoryComponent implements OnInit, OnDestroy {
   private ttsService = inject(TtsService);
+  private authService = inject(AuthService);
   private toast = inject(ToastService);
+  protected readonly formatPlanName = formatPlanName;
 
   history = signal<TtsHistoryDto[]>([]);
   loading = signal(false);
   filterType = signal<'ALL' | 'TTS' | 'STT'>('ALL');
+  usage = signal<TtsUsage | null>(null);
+  analytics = signal<UsageAnalyticsDto | null>(null);
+  playingId = signal<number | null>(null);
+  private activeAudio: HTMLAudioElement | null = null;
+
+  activePlan = computed(() => this.analytics()?.plan || this.usage()?.plan || this.authService.currentPlanType());
+  charactersUsed = computed(() => this.analytics()?.charactersUsed ?? 0);
+  monthlyLimit = computed(() => this.analytics()?.monthlyLimit ?? 3000);
+  dailyCount = computed(() => this.usage()?.dailyCount ?? this.totalElements());
+  usagePercentage = computed(() => Math.min(100, Math.max(0, this.analytics()?.usagePercentage ?? 0)));
 
   currentPage = signal(0);
   totalPages = signal(0);
@@ -457,6 +530,77 @@ export class ChatHistoryComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadHistory();
+    this.loadQuotaSummary();
+  }
+
+  ngOnDestroy(): void {
+    this.stopAudio();
+  }
+
+  private loadQuotaSummary(): void {
+    this.ttsService.getUsage().subscribe({
+      next: (u) => this.usage.set(u),
+      error: () => {},
+    });
+    this.ttsService.getUsageAnalytics().subscribe({
+      next: (a) => this.analytics.set(a),
+      error: () => {},
+    });
+  }
+
+  isSttItem(item: TtsHistoryDto): boolean {
+    return item.engineType === 'STT' || item.voiceType === 'STT';
+  }
+
+  getVoiceSubtitle(item: TtsHistoryDto): string {
+    if (this.isSttItem(item)) return 'Speech to Text';
+    switch (item.voiceType) {
+      case 'INDIAN': return 'Indian AI';
+      case 'NATURAL': return 'Natural AI';
+      case 'NEURAL': return 'Neural AI';
+      default: return 'Standard AI';
+    }
+  }
+
+  togglePlay(item: TtsHistoryDto): void {
+    if (!item.audioUrl) return;
+    if (this.playingId() === item.id) {
+      this.stopAudio();
+      return;
+    }
+    this.stopAudio();
+    const audio = new Audio(item.audioUrl);
+    this.activeAudio = audio;
+    this.playingId.set(item.id);
+    audio.onended = () => this.playingId.set(null);
+    audio.onerror = () => {
+      this.playingId.set(null);
+      this.toast.show('Unable to play audio clip.', 'error');
+    };
+    audio.play().catch(() => {
+      this.playingId.set(null);
+      this.toast.show('Unable to play audio clip.', 'error');
+    });
+  }
+
+  private stopAudio(): void {
+    if (this.activeAudio) {
+      this.activeAudio.pause();
+      this.activeAudio = null;
+    }
+    this.playingId.set(null);
+  }
+
+  exportSrt(item: TtsHistoryDto): void {
+    const content = `1\n00:00:00,000 --> 00:00:10,000\n${item.fullText || item.textSnippet}\n`;
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `speakit-transcript-${item.id}.srt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    this.toast.show('SRT transcript exported.', 'success');
   }
 
   setFilter(type: 'ALL' | 'TTS' | 'STT'): void {

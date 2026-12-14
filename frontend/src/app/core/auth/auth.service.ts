@@ -33,6 +33,9 @@ export class AuthService implements OnDestroy {
   currentUserPhone = signal<string | null>(null);
   currentUserPendingEmail = signal<string | null>(localStorage.getItem('pendingEmail'));
   currentUserAvatarUrl = signal<string | null>(localStorage.getItem('avatarUrl'));
+  currentUserFullName = signal<string | null>(localStorage.getItem('fullName'));
+  avatarDailyLimit = signal<number | null>(null);
+  avatarRemainingChanges = signal<number | null>(null);
 
   // Robust plan type tracking using internal signals + computed expiry-aware fallback
   private planTypeSignal = signal<string | null>(localStorage.getItem('planType'));
@@ -185,6 +188,8 @@ export class AuthService implements OnDestroy {
     return this.http.post<AvatarResponse>(`${environment.apiUrl}/api/v1/users/avatar`, formData).pipe(
       tap((res) => {
         this.applyAvatarUrl(res.avatarUrl ?? null);
+        this.avatarDailyLimit.set(res.dailyLimit);
+        this.avatarRemainingChanges.set(res.remainingChangesToday);
       })
     );
   }
@@ -193,6 +198,8 @@ export class AuthService implements OnDestroy {
     return this.http.delete<AvatarResponse>(`${environment.apiUrl}/api/v1/users/avatar`).pipe(
       tap((res) => {
         this.applyAvatarUrl(res.avatarUrl ?? null);
+        this.avatarDailyLimit.set(res.dailyLimit);
+        this.avatarRemainingChanges.set(res.remainingChangesToday);
       })
     );
   }
@@ -202,9 +209,13 @@ export class AuthService implements OnDestroy {
   }
 
   private applyAvatarUrl(url: string | null): void {
-    this.currentUserAvatarUrl.set(url);
-    if (url) {
-      localStorage.setItem('avatarUrl', url);
+    const trimmed = typeof url === 'string' ? url.trim() : '';
+    const resolved = trimmed
+      ? (trimmed.startsWith('/') ? `${environment.apiUrl.replace(/\/$/, '')}${trimmed}` : trimmed)
+      : null;
+    this.currentUserAvatarUrl.set(resolved);
+    if (resolved) {
+      localStorage.setItem('avatarUrl', resolved);
     } else {
       localStorage.removeItem('avatarUrl');
     }
@@ -290,8 +301,16 @@ export class AuthService implements OnDestroy {
     localStorage.removeItem('token');
     localStorage.setItem('username', res.username);
     localStorage.setItem('email', res.email || '');
+    if (res.fullName) {
+      localStorage.setItem('fullName', res.fullName);
+      this.currentUserFullName.set(res.fullName);
+    } else {
+      localStorage.removeItem('fullName');
+      this.currentUserFullName.set(null);
+    }
     this.applyPlanState(res);
     this.applyAvatarUrl(res.avatarUrl ?? null);
+    this.applyAvatarQuota(res);
     localStorage.setItem('loginTimestamp', Date.now().toString());
     localStorage.setItem('sessionVersion', String(res.sessionVersion));
     localStorage.setItem('sessionDurationMs', String(res.sessionDurationMs));
@@ -377,10 +396,20 @@ export class AuthService implements OnDestroy {
       tap((res) => {
         const oldEffectivePlan = this.currentPlanType();
         this.currentUserEmail.set(res.email || '');
+        if (res.fullName !== undefined) {
+          if (res.fullName) {
+            localStorage.setItem('fullName', res.fullName);
+            this.currentUserFullName.set(res.fullName);
+          } else {
+            localStorage.removeItem('fullName');
+            this.currentUserFullName.set(null);
+          }
+        }
         this.currentUserPhone.set(res.phoneNumber || '');
         localStorage.setItem('email', this.currentUserEmail() || '');
         this.applyPlanState(res);
-    this.applyAvatarUrl(res.avatarUrl ?? null);
+        this.applyAvatarUrl(res.avatarUrl ?? null);
+        this.applyAvatarQuota(res);
 
         const newEffectivePlan = this.currentPlanType();
         // CRITICAL: If effective plan has changed (upgrade, downgrade, or expiry), clear the voice cache
@@ -391,6 +420,14 @@ export class AuthService implements OnDestroy {
         }
       })
     );
+  }
+
+  private applyAvatarQuota(res: AuthResponse): void {
+    if (typeof res.avatarDailyLimit === 'number') {
+      this.avatarDailyLimit.set(res.avatarDailyLimit);
+      const used = typeof res.avatarChangeCount === 'number' ? res.avatarChangeCount : 0;
+      this.avatarRemainingChanges.set(Math.max(0, res.avatarDailyLimit - used));
+    }
   }
 
   private applyPlanState(res: AuthResponse): void {
