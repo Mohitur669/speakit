@@ -6,26 +6,31 @@ import { CommonModule } from '@angular/common';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="flex flex-col items-center justify-center p-8 sm:p-11 bg-[var(--m-card)] border border-[var(--m-border)] rounded-[8px] transition-colors">
+    <div
+      (click)="status() === 'inactive' && startRecording()"
+      [class.cursor-pointer]="status() === 'inactive'"
+      [class.hover:bg-[var(--m-tint-cobalt)]/20]="status() === 'inactive'"
+      class="w-full min-h-[248px] flex flex-col items-center justify-center gap-[12px] px-[24px] py-[42px] bg-[var(--m-card)] border-[1.5px] border-dashed border-[var(--m-border-cobalt)] rounded-[12px] text-center transition-colors"
+    >
       @if (status() === 'inactive') {
         <!-- Idle State -->
         <button
           type="button"
           aria-label="Start recording voice"
-          (click)="startRecording()"
-          class="w-16 h-16 rounded-full bg-[#0F52BA] hover:bg-[#1967D2] text-white flex items-center justify-center transition-colors cursor-pointer"
+          (click)="startRecording(); $event.stopPropagation()"
+          class="w-[48px] h-[48px] rounded-full bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] hover:bg-[var(--m-cobalt)] hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
         >
-          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path
               stroke-linecap="round"
               stroke-linejoin="round"
-              stroke-width="2"
               d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z M19 10v1a7 7 0 01-14 0v-1 M12 18v4 M8 22h8"
             ></path>
           </svg>
         </button>
-        <p class="mt-4 font-display text-sm font-bold text-[var(--m-ink)]">Click to record voice</p>
-        <p class="text-xs text-[var(--m-muted)] mt-1">Supports up to 10 minutes</p>
+        <p class="font-display text-[18px] font-bold text-[var(--m-ink)]">Click to record voice</p>
+        <p class="text-[13.5px] text-[var(--m-muted)]">Click microphone to start live recording</p>
+        <p class="text-[13px] text-[var(--m-muted)]">Supports up to 10 minutes</p>
       } @else {
         <!-- Recording / Paused State -->
         <div class="w-full max-w-sm flex flex-col items-center">

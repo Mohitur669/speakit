@@ -12,7 +12,7 @@ import { CommonModule } from '@angular/common';
       (drop)="onDrop($event)"
       [class.border-[var(--m-border-cobalt)]]="isDragging()"
       [class.bg-[var(--m-tint-cobalt)]]="isDragging()"
-      class="relative group cursor-pointer border-[1.5px] border-dashed border-[var(--m-border-cobalt)] bg-[var(--m-card)] hover:bg-[var(--m-tint-cobalt)]/20 rounded-[12px] px-[24px] py-[42px] text-center transition-colors"
+      class="relative group cursor-pointer w-full min-h-[248px] flex flex-col items-center justify-center border-[1.5px] border-dashed border-[var(--m-border-cobalt)] bg-[var(--m-card)] hover:bg-[var(--m-tint-cobalt)]/20 rounded-[12px] px-[24px] py-[42px] text-center transition-colors"
     >
       <label for="stt-audio-upload" class="sr-only">Upload audio file for transcription</label>
       <input

@@ -247,11 +247,16 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                     }
 
                     @if (conversationBubbles().length === 0 && !livePartialText()) {
-                      <div class="p-5 rounded-[8px] bg-[var(--m-card)] border border-dashed border-[var(--m-border)] flex flex-col gap-1.5">
-                        <div class="text-[11px] font-semibold text-[var(--m-muted)]">Example transcript preview</div>
-                        <div class="text-[12px] font-semibold text-[var(--m-cobalt-text)]">Speaker 1 (hi-IN &rarr; en-IN)</div>
-                        <div class="text-[15px] font-medium text-[var(--m-ink)]">हमारी नई क्षेत्रीय वॉइस पाइपलाइन आज प्रोडक्शन के लिए तैयार है।</div>
-                        <div class="text-[13.5px] text-[var(--m-muted)]">Our new regional voice pipeline is ready for production today.</div>
+                      <div class="w-full min-h-[248px] px-[24px] py-[42px] rounded-[12px] bg-[var(--m-card)] border-[1.5px] border-dashed border-[var(--m-border-cobalt)] flex flex-col items-center justify-center text-center gap-[12px]">
+                        <div class="w-[48px] h-[48px] rounded-full bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
+                          <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"></path>
+                          </svg>
+                        </div>
+                        <div class="font-display text-[18px] font-bold text-[var(--m-ink)]">No live translation turns yet</div>
+                        <div class="text-[13.5px] text-[var(--m-muted)]">
+                          Use Speaker 1 or Speaker 2 mic below to start translating in real time.
+                        </div>
                       </div>
                     }
 

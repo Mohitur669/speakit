@@ -169,7 +169,7 @@ export type AudioToolTab = 'isolation' | 'voice-changer' | 'sound-effects';
                 </p>
               </div>
               <label
-                class="w-full rounded-[12px] border-[1.5px] border-dashed border-[var(--m-border-cobalt)] bg-[var(--m-card)] hover:bg-[var(--m-tint-cobalt)]/20 flex flex-col items-center justify-center gap-[12px] px-[24px] py-[42px] text-center cursor-pointer transition-colors"
+                class="w-full min-h-[248px] rounded-[12px] border-[1.5px] border-dashed border-[var(--m-border-cobalt)] bg-[var(--m-card)] hover:bg-[var(--m-tint-cobalt)]/20 flex flex-col items-center justify-center gap-[12px] px-[24px] py-[42px] text-center cursor-pointer transition-colors"
               >
                 <input type="file" accept="audio/*" class="sr-only" (change)="onFileSelected($event)" />
                 <div class="w-[48px] h-[48px] rounded-full bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
@@ -197,7 +197,7 @@ export type AudioToolTab = 'isolation' | 'voice-changer' | 'sound-effects';
                 </p>
               </div>
               <label
-                class="w-full rounded-[12px] border-[1.5px] border-dashed border-[var(--m-border-cobalt)] bg-[var(--m-card)] hover:bg-[var(--m-tint-cobalt)]/20 flex flex-col items-center justify-center gap-[12px] px-[24px] py-[42px] text-center cursor-pointer transition-colors"
+                class="w-full min-h-[248px] rounded-[12px] border-[1.5px] border-dashed border-[var(--m-border-cobalt)] bg-[var(--m-card)] hover:bg-[var(--m-tint-cobalt)]/20 flex flex-col items-center justify-center gap-[12px] px-[24px] py-[42px] text-center cursor-pointer transition-colors"
               >
                 <input type="file" accept="audio/*" class="sr-only" (change)="onFileSelected($event)" />
                 <div class="w-[48px] h-[48px] rounded-full bg-[var(--m-tint-cobalt)] text-[var(--m-cobalt-text)] flex items-center justify-center shrink-0">
