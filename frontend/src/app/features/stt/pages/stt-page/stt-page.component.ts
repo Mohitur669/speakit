@@ -66,84 +66,218 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
 
             <!-- Desktop Configuration Stack -->
             <div class="hidden md:flex flex-col justify-between flex-1 gap-6 min-h-0">
-              <div class="flex flex-col gap-3.5">
-                <div class="flex items-center justify-between gap-2 pb-1 border-b border-[var(--m-border)]">
-                  <h2 class="font-display text-[16px] font-bold text-[var(--m-ink)] tracking-[-0.2px]">
-                    Capture Setup
+              @if (activeTab() === 'translate') {
+                <!-- Live Translation Left Rail (Figma 25:513) -->
+                <div class="flex flex-col gap-[16px]">
+                  <h2 class="text-[15px] font-bold text-[var(--m-ink)]">
+                    Translation Routing
                   </h2>
-                  <span class="text-[12px] font-medium text-[var(--m-cobalt-text)]">
-                    {{ selectedMode }}
-                  </span>
-                </div>
 
-                <div>
-                  <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-1.5">Engine</label>
-                  <app-custom-dropdown
-                    [options]="engines"
-                    [value]="selectedProvider"
-                    (valueChange)="onProviderChange($event)"
-                    [disabled]="isProviderLocked() || isRecording()"
-                    placeholder="Sarvam (Default)"
-                    direction="down"
-                  ></app-custom-dropdown>
-                  @if (isProviderLocked()) {
-                    <p class="mt-1.5 text-[11px] text-[var(--m-muted)] font-medium">
-                      Pro Plus required for additional engines.
-                    </p>
-                  }
-                </div>
+                  <div class="bg-[var(--m-control)] border border-[var(--m-border)] rounded-[6px] px-[12px] py-[10px] flex flex-col gap-[8px]">
+                    <div class="flex items-center justify-between gap-2">
+                      @if (editingSpeaker() === 1) {
+                        <input
+                          type="text"
+                          [ngModel]="speaker1Name()"
+                          (ngModelChange)="speaker1Name.set($event || 'Speaker 1')"
+                          (blur)="editingSpeaker.set(null)"
+                          (keydown.enter)="editingSpeaker.set(null)"
+                          autofocus
+                          class="flex-1 min-w-0 h-[26px] px-2 rounded-[4px] bg-[var(--m-card)] border border-[var(--m-border-cobalt)] text-[13px] font-semibold text-[var(--m-ink)] focus:outline-none"
+                        />
+                      } @else {
+                        <span class="text-[13px] font-semibold text-[var(--m-ink)] truncate">
+                          Speaker 1: {{ speaker1Name() }}
+                        </span>
+                      }
+                      <button
+                        type="button"
+                        (click)="editingSpeaker.set(editingSpeaker() === 1 ? null : 1)"
+                        aria-label="Edit Speaker 1 name"
+                        class="text-[var(--m-muted)] hover:text-[var(--m-ink)] transition-colors cursor-pointer shrink-0"
+                      >
+                        <svg class="w-[14px] h-[14px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                        </svg>
+                      </button>
+                    </div>
 
-                <div>
-                  <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-1.5">Language</label>
-                  <app-custom-dropdown
-                    [options]="languages"
-                    [value]="selectedLanguage"
-                    (valueChange)="onLanguageChange($event)"
-                    [disabled]="isRecording()"
-                    placeholder="English (IN)"
-                    direction="down"
-                  ></app-custom-dropdown>
-                </div>
+                    <div class="border-t border-[var(--m-border)] pt-[8px] flex items-center justify-between gap-2">
+                      @if (editingSpeaker() === 2) {
+                        <input
+                          type="text"
+                          [ngModel]="speaker2Name()"
+                          (ngModelChange)="speaker2Name.set($event || 'Speaker 2')"
+                          (blur)="editingSpeaker.set(null)"
+                          (keydown.enter)="editingSpeaker.set(null)"
+                          autofocus
+                          class="flex-1 min-w-0 h-[26px] px-2 rounded-[4px] bg-[var(--m-card)] border border-[var(--m-border-cobalt)] text-[13px] font-semibold text-[var(--m-ink)] focus:outline-none"
+                        />
+                      } @else {
+                        <span class="text-[13px] font-semibold text-[var(--m-ink)] truncate">
+                          Speaker 2: {{ speaker2Name() }}
+                        </span>
+                      }
+                      <button
+                        type="button"
+                        (click)="editingSpeaker.set(editingSpeaker() === 2 ? null : 2)"
+                        aria-label="Edit Speaker 2 name"
+                        class="text-[var(--m-muted)] hover:text-[var(--m-ink)] transition-colors cursor-pointer shrink-0"
+                      >
+                        <svg class="w-[14px] h-[14px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
 
-                <div>
-                  <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-1.5">Processing Mode</label>
-                  <app-custom-dropdown
-                    [options]="modes"
-                    [value]="selectedMode"
-                    (valueChange)="selectedMode = $event"
-                    [disabled]="isRecording()"
-                    placeholder="Standard (Transcribe)"
-                    direction="down"
-                  ></app-custom-dropdown>
-                </div>
+                  <div>
+                    <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-[6px]">Engine</label>
+                    <app-custom-dropdown
+                      [options]="engines"
+                      [value]="selectedProvider"
+                      (valueChange)="onProviderChange($event)"
+                      [disabled]="isProviderLocked() || activeSpeakerMic() !== null"
+                      placeholder="Sarvam (Default)"
+                      direction="down"
+                    ></app-custom-dropdown>
+                    @if (isProviderLocked()) {
+                      <p class="mt-1.5 text-[11px] text-[var(--m-muted)] font-medium">
+                        Pro Plus required for additional engines.
+                      </p>
+                    }
+                  </div>
 
-                @if (isSarvamSupported()) {
-                  <div class="motion-safe:animate-slide-up">
-                    <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-1.5">Narrator Voice</label>
+                  <div>
+                    <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-[6px]">
+                      {{ speaker1Name() }}'s Language
+                    </label>
+                    <app-custom-dropdown
+                      [options]="languages"
+                      [value]="speaker1Lang()"
+                      (valueChange)="speaker1Lang.set($event)"
+                      [disabled]="activeSpeakerMic() !== null"
+                      placeholder="Hindi (hi-IN)"
+                      direction="down"
+                    ></app-custom-dropdown>
+                  </div>
+
+                  <div>
+                    <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-[6px]">
+                      {{ speaker2Name() }}'s Language
+                    </label>
+                    <app-custom-dropdown
+                      [options]="languages"
+                      [value]="speaker2Lang()"
+                      (valueChange)="speaker2Lang.set($event)"
+                      [disabled]="activeSpeakerMic() !== null"
+                      placeholder="English (en-IN)"
+                      direction="down"
+                    ></app-custom-dropdown>
+                  </div>
+
+                  <div>
+                    <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-[6px]">
+                      Auto-Readout Voice
+                    </label>
                     <app-custom-dropdown
                       [options]="narratorOptions()"
                       [value]="selectedNarrator()"
                       (valueChange)="selectedNarrator.set($event)"
-                      [disabled]="isRecording()"
-                      placeholder="Select Speaker..."
+                      [disabled]="activeSpeakerMic() !== null"
+                      placeholder="Kavya (Bilingual)"
                       direction="down"
                     ></app-custom-dropdown>
                   </div>
-                }
-              </div>
+                </div>
 
-              <!-- STT Session Quota Footer -->
-              <div class="pt-5 border-t border-[var(--m-border)] w-full flex flex-col gap-2">
-                <div class="text-[13px] font-semibold text-[var(--m-ink)] mb-0.5">Session Limits</div>
-                <div class="flex items-center justify-between py-1.5 border-b border-[var(--m-border)] text-[12px]">
-                  <span class="text-[var(--m-muted)]">Max File Size</span>
-                  <span class="font-semibold text-[var(--m-ink)] tabular-nums">{{ maxFileSize }} MB</span>
+                <!-- Two-Speaker Bridge Footer -->
+                <div class="pt-[16px] border-t border-[var(--m-border)] w-full flex flex-col gap-[6px]">
+                  <div class="text-[12px] font-semibold text-[var(--m-ink)]">Two-Speaker Bridge</div>
+                  <p class="text-[12px] text-[var(--m-muted)] leading-normal">
+                    Instant bilingual turn detection with optional spoken readout.
+                  </p>
                 </div>
-                <div class="flex items-center justify-between py-1.5 text-[12px]">
-                  <span class="text-[var(--m-muted)]">Max Audio Length</span>
-                  <span class="font-semibold text-[var(--m-cobalt-text)] tabular-nums">{{ maxDuration }} minutes</span>
+              } @else {
+                <div class="flex flex-col gap-3.5">
+                  <div class="flex items-center justify-between gap-2 pb-1 border-b border-[var(--m-border)]">
+                    <h2 class="font-display text-[16px] font-bold text-[var(--m-ink)] tracking-[-0.2px]">
+                      Capture Setup
+                    </h2>
+                    <span class="text-[12px] font-medium text-[var(--m-cobalt-text)]">
+                      {{ selectedMode }}
+                    </span>
+                  </div>
+
+                  <div>
+                    <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-1.5">Engine</label>
+                    <app-custom-dropdown
+                      [options]="engines"
+                      [value]="selectedProvider"
+                      (valueChange)="onProviderChange($event)"
+                      [disabled]="isProviderLocked() || isRecording()"
+                      placeholder="Sarvam (Default)"
+                      direction="down"
+                    ></app-custom-dropdown>
+                    @if (isProviderLocked()) {
+                      <p class="mt-1.5 text-[11px] text-[var(--m-muted)] font-medium">
+                        Pro Plus required for additional engines.
+                      </p>
+                    }
+                  </div>
+
+                  <div>
+                    <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-1.5">Language</label>
+                    <app-custom-dropdown
+                      [options]="languages"
+                      [value]="selectedLanguage"
+                      (valueChange)="onLanguageChange($event)"
+                      [disabled]="isRecording()"
+                      placeholder="English (IN)"
+                      direction="down"
+                    ></app-custom-dropdown>
+                  </div>
+
+                  <div>
+                    <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-1.5">Processing Mode</label>
+                    <app-custom-dropdown
+                      [options]="modes"
+                      [value]="selectedMode"
+                      (valueChange)="selectedMode = $event"
+                      [disabled]="isRecording()"
+                      placeholder="Standard (Transcribe)"
+                      direction="down"
+                    ></app-custom-dropdown>
+                  </div>
+
+                  @if (isSarvamSupported()) {
+                    <div class="motion-safe:animate-slide-up">
+                      <label class="block text-[12px] font-semibold text-[var(--m-muted)] mb-1.5">Narrator Voice</label>
+                      <app-custom-dropdown
+                        [options]="narratorOptions()"
+                        [value]="selectedNarrator()"
+                        (valueChange)="selectedNarrator.set($event)"
+                        [disabled]="isRecording()"
+                        placeholder="Select Speaker..."
+                        direction="down"
+                      ></app-custom-dropdown>
+                    </div>
+                  }
                 </div>
-              </div>
+
+                <!-- STT Session Quota Footer -->
+                <div class="pt-5 border-t border-[var(--m-border)] w-full flex flex-col gap-2">
+                  <div class="text-[13px] font-semibold text-[var(--m-ink)] mb-0.5">Session Limits</div>
+                  <div class="flex items-center justify-between py-1.5 border-b border-[var(--m-border)] text-[12px]">
+                    <span class="text-[var(--m-muted)]">Max File Size</span>
+                    <span class="font-semibold text-[var(--m-ink)] tabular-nums">{{ maxFileSize }} MB</span>
+                  </div>
+                  <div class="flex items-center justify-between py-1.5 text-[12px]">
+                    <span class="text-[var(--m-muted)]">Max Audio Length</span>
+                    <span class="font-semibold text-[var(--m-cobalt-text)] tabular-nums">{{ maxDuration }} minutes</span>
+                  </div>
+                </div>
+              }
             </div>
           </aside>
 
@@ -266,7 +400,7 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                           class="text-[12px] font-semibold"
                           [class]="b.speaker === 1 ? 'text-[var(--m-cobalt-text)]' : 'text-[var(--m-emerald-text)]'"
                         >
-                          Speaker {{ b.speaker }} ({{ b.sourceLang }} &rarr; {{ b.targetLang }})
+                          {{ b.speaker === 1 ? speaker1Name() : speaker2Name() }} ({{ b.sourceLang }} &rarr; {{ b.targetLang }})
                         </div>
                         <div class="text-[15px] font-medium text-[var(--m-ink)]">{{ b.originalText }}</div>
                         @if (b.isTranslating) {
@@ -292,48 +426,49 @@ import { getSpeakersForLanguage, DEFAULT_SPEAKERS } from '../../models/sarvam-vo
                         <p class="text-xs text-[var(--m-muted)] mt-1">Review your captured audio before starting transcription</p>
                       </div>
 
-                      <div class="w-full max-w-md bg-[#111318] rounded-[8px] border border-[#2E3440] p-4 text-[#F3F5F9]">
-                        <div class="flex items-center gap-4 w-full">
+                      <div class="w-full max-w-lg bg-[#111318] rounded-[6px] px-[16px] py-[12px] text-[#DCE0E6]">
+                        <div class="flex items-center gap-[14px] w-full">
                           <button
                             type="button"
                             [attr.aria-label]="isPlaying() ? 'Pause recorded audio' : 'Play recorded audio'"
                             (click)="togglePlayback(audioPlayer)"
-                            class="w-10 h-10 rounded-full bg-[#0F52BA] hover:bg-[#1967D2] text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                            class="w-[42px] h-[42px] rounded-full bg-[#0F52BA] hover:bg-[#1967D2] text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
                           >
                             @if (!isPlaying()) {
-                              <svg class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M8 5v14l11-7z" />
+                              <svg class="w-[16px] h-[16px] ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M8 5.14v14l11-7-11-7z" />
                               </svg>
                             } @else {
-                              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
+                              <svg class="w-[16px] h-[16px]" fill="currentColor" viewBox="0 0 24 24">
+                                <rect x="6" y="5" width="4" height="14" rx="1"></rect>
+                                <rect x="14" y="5" width="4" height="14" rx="1"></rect>
                               </svg>
                             }
                           </button>
 
-                          <div class="flex-1 min-w-0">
-                            <div class="flex justify-between text-xs text-[#9EA6B3] tabular-nums mb-1">
-                              <span>{{ formatTime(currentTime()) }}</span>
-                              <span>{{ formatTime(duration()) }}</span>
-                            </div>
-                            <button
-                              type="button"
-                              role="slider"
-                              aria-label="Recording playback timeline"
-                              [attr.aria-valuemin]="0"
-                              [attr.aria-valuemax]="duration()"
-                              [attr.aria-valuenow]="currentTime()"
-                              (click)="seekAudio(audioPlayer, $event)"
-                              class="w-full h-8 flex items-center cursor-pointer relative"
-                            >
-                              <span class="w-full h-1.5 bg-[#2E3440] rounded-full overflow-hidden block">
-                                <span
-                                  class="block h-full bg-[#3B82F6] rounded-full"
-                                  [style.width.%]="(currentTime() / (duration() || 1)) * 100"
-                                ></span>
-                              </span>
-                            </button>
+                          <div
+                            role="slider"
+                            tabindex="0"
+                            aria-label="Recording playback timeline"
+                            [attr.aria-valuemin]="0"
+                            [attr.aria-valuemax]="duration()"
+                            [attr.aria-valuenow]="currentTime()"
+                            (click)="seekAudio(audioPlayer, $event)"
+                            class="flex-1 min-w-0 flex items-center justify-between gap-[3px] h-[26px] cursor-pointer"
+                          >
+                            @for (barH of [10, 18, 24, 14, 22, 16, 26, 12, 20, 14, 24, 18, 10, 22, 16, 12, 20, 14, 8, 15]; track $index) {
+                              <span
+                                class="w-[3px] rounded-[1px] transition-colors duration-150"
+                                [style.height.px]="barH"
+                                [class.bg-[#0F52BA]]="duration() > 0 && ($index + 1) / 20 <= (currentTime() / duration())"
+                                [class.bg-[#3E4552]]="!(duration() > 0 && ($index + 1) / 20 <= (currentTime() / duration()))"
+                              ></span>
+                            }
                           </div>
+
+                          <span class="text-[12px] font-medium text-[#DCE0E6] tabular-nums shrink-0 whitespace-nowrap">
+                            {{ formatTime(currentTime()) }} / {{ formatTime(duration()) }}
+                          </span>
                         </div>
 
                         <audio
@@ -640,6 +775,9 @@ export class SttPageComponent implements OnInit, OnDestroy {
   private progressInterval?: any;
 
   // Dual-mic Live Translation state
+  speaker1Name = signal('Aarav');
+  speaker2Name = signal('Maya');
+  editingSpeaker = signal<1 | 2 | null>(null);
   speaker1Lang = signal('hi-IN');
   speaker2Lang = signal('en-IN');
   activeSpeakerMic = signal<1 | 2 | null>(null);

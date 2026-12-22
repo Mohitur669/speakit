@@ -16,156 +16,223 @@ export type AudioToolTab = 'isolation' | 'voice-changer' | 'sound-effects';
 
       <div class="flex-1 flex flex-col lg:flex-row min-h-[calc(100vh-64px)]">
         <!-- Left Setup Rail (340px desktop) -->
-        <aside class="w-full lg:w-[340px] shrink-0 bg-[var(--m-sheet)] border-b lg:border-b-0 lg:border-r border-[var(--m-border)] p-6 flex flex-col justify-between gap-6">
-          <div class="flex flex-col gap-5">
-            <h2 class="font-display text-[16px] font-bold text-[var(--m-ink)]">
-              @switch (activeTab()) {
-                @case ('isolation') { Isolation Setup }
-                @case ('voice-changer') { Voice Changer Setup }
-                @case ('sound-effects') { Sound Effect Setup }
-              }
-            </h2>
+        <aside class="w-full lg:w-[340px] shrink-0 bg-[var(--m-sheet)] border-b lg:border-b-0 lg:border-r border-[var(--m-border)] p-[24px] flex flex-col justify-between gap-6">
+          <div class="flex flex-col gap-[16px]">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-[15px] font-bold text-[var(--m-ink)]">
+                @switch (activeTab()) {
+                  @case ('isolation') { Processing Setup }
+                  @case ('voice-changer') { Voice Changer Setup }
+                  @case ('sound-effects') { Sound Effects Setup }
+                }
+              </h2>
+              <span class="text-[12px] font-semibold text-[var(--m-cobalt-text)]">
+                {{ activeTab() === 'isolation' ? 'Pro & Pro Plus' : 'Pro Plus' }}
+              </span>
+            </div>
 
             @if (activeTab() === 'isolation') {
-              <div class="flex flex-col gap-1.5">
-                <label for="noise-mode" class="text-[12px] font-semibold text-[var(--m-muted)]">Noise Reduction Mode</label>
+              <div class="flex flex-col gap-[6px]">
+                <span class="text-[12px] font-semibold text-[var(--m-muted)]">Active Utility</span>
+                <div class="h-[42px] px-[14px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] flex items-center justify-between">
+                  <span class="text-[14px] font-medium text-[var(--m-ink)]">Audio Isolation</span>
+                  <span class="text-[12px] font-semibold text-[var(--m-emerald-text)]">Pro</span>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-[6px]">
+                <label for="noise-mode" class="text-[12px] font-semibold text-[var(--m-muted)]">Noise Floor Target</label>
                 <select
                   id="noise-mode"
                   [(ngModel)]="noiseMode"
-                  class="w-full h-[40px] px-3 rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] text-[14px] text-[var(--m-ink)] focus:outline-none focus:border-[var(--m-border-cobalt)]"
+                  class="w-full h-[42px] px-[14px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[14px] font-medium text-[var(--m-ink)] focus:outline-none focus:border-[var(--m-border-cobalt)]"
                 >
-                  <option value="standard">Studio Clean (Balanced)</option>
-                  <option value="aggressive">Heavy Ambient Removal</option>
-                  <option value="podcast">Podcast Voice Focus</option>
+                  <option value="standard">Broadcast Clean (-36 dB)</option>
+                  <option value="aggressive">Heavy Ambient (-48 dB)</option>
+                  <option value="podcast">Podcast Voice Focus (-28 dB)</option>
                 </select>
               </div>
-              <div class="flex flex-col gap-1.5">
-                <div class="flex items-center justify-between text-[12px] font-semibold text-[var(--m-muted)]">
-                  <label for="isolation-strength">Strength</label>
-                  <span class="tabular-nums text-[var(--m-ink)]">{{ isolationStrength }}%</span>
+
+              <div class="flex flex-col gap-[6px]">
+                <span class="text-[12px] font-semibold text-[var(--m-muted)]">Output Codec</span>
+                <div class="grid grid-cols-2 gap-[8px]">
+                  <button
+                    type="button"
+                    (click)="outputCodec = 'mp3'"
+                    [class]="outputCodec === 'mp3'
+                      ? 'h-[38px] rounded-[6px] bg-[var(--m-ink)] text-[var(--m-bg)] text-[13px] font-semibold cursor-pointer transition-colors'
+                      : 'h-[38px] rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] text-[var(--m-muted)] hover:text-[var(--m-ink)] text-[13px] font-medium cursor-pointer transition-colors'"
+                  >
+                    MP3 48k
+                  </button>
+                  <button
+                    type="button"
+                    (click)="outputCodec = 'wav'"
+                    [class]="outputCodec === 'wav'
+                      ? 'h-[38px] rounded-[6px] bg-[var(--m-ink)] text-[var(--m-bg)] text-[13px] font-semibold cursor-pointer transition-colors'
+                      : 'h-[38px] rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] text-[var(--m-muted)] hover:text-[var(--m-ink)] text-[13px] font-medium cursor-pointer transition-colors'"
+                  >
+                    WAV
+                  </button>
                 </div>
-                <input
-                  id="isolation-strength"
-                  type="range"
-                  min="10"
-                  max="100"
-                  [(ngModel)]="isolationStrength"
-                  class="w-full accent-[var(--m-cobalt)]"
-                />
               </div>
             }
 
             @if (activeTab() === 'voice-changer') {
-              <div class="flex flex-col gap-1.5">
-                <label for="target-voice" class="text-[12px] font-semibold text-[var(--m-muted)]">Target Voice</label>
+              <div class="flex flex-col gap-[6px]">
+                <label for="target-voice" class="text-[12px] font-semibold text-[var(--m-muted)]">Target Speaker</label>
                 <select
                   id="target-voice"
                   [(ngModel)]="targetVoice"
-                  class="w-full h-[40px] px-3 rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] text-[14px] text-[var(--m-ink)] focus:outline-none focus:border-[var(--m-border-cobalt)]"
+                  class="w-full h-[42px] px-[14px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[14px] font-medium text-[var(--m-ink)] focus:outline-none focus:border-[var(--m-border-cobalt)]"
                 >
+                  <option value="adam">Adam (Deep Narration)</option>
                   <option value="kavya">Kavya (hi-IN, Natural)</option>
                   <option value="aarav">Aarav (en-IN, Studio)</option>
-                  <option value="adam">Adam (en-US, Broadcast)</option>
                   <option value="rachel">Rachel (en-US, Warm)</option>
                 </select>
               </div>
-              <div class="flex flex-col gap-1.5">
-                <label for="pitch-shift" class="text-[12px] font-semibold text-[var(--m-muted)]">Cadence Preservation</label>
+              <div class="flex flex-col gap-[6px]">
+                <label for="vocal-stability" class="text-[12px] font-semibold text-[var(--m-muted)]">Vocal Stability</label>
                 <select
-                  id="pitch-shift"
-                  [(ngModel)]="cadenceMode"
-                  class="w-full h-[40px] px-3 rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] text-[14px] text-[var(--m-ink)] focus:outline-none focus:border-[var(--m-border-cobalt)]"
+                  id="vocal-stability"
+                  [(ngModel)]="vocalStability"
+                  class="w-full h-[42px] px-[14px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[14px] font-medium text-[var(--m-ink)] focus:outline-none focus:border-[var(--m-border-cobalt)]"
                 >
-                  <option value="natural">Preserve Speaker Emotion</option>
-                  <option value="neutral">Smooth Studio Neutral</option>
+                  <option value="0.75">0.75 (Balanced)</option>
+                  <option value="0.50">0.50 (Expressive)</option>
+                  <option value="0.90">0.90 (Consistent)</option>
+                </select>
+              </div>
+              <div class="flex flex-col gap-[6px]">
+                <label for="pre-denoise" class="text-[12px] font-semibold text-[var(--m-muted)]">Pre-denoise Source</label>
+                <select
+                  id="pre-denoise"
+                  [(ngModel)]="preDenoise"
+                  class="w-full h-[42px] px-[14px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[14px] font-medium text-[var(--m-ink)] focus:outline-none focus:border-[var(--m-border-cobalt)]"
+                >
+                  <option value="enabled">Enabled (-36 dB)</option>
+                  <option value="disabled">Disabled (Raw)</option>
                 </select>
               </div>
             }
 
             @if (activeTab() === 'sound-effects') {
-              <div class="flex flex-col gap-1.5">
-                <div class="flex items-center justify-between text-[12px] font-semibold text-[var(--m-muted)]">
-                  <label for="sfx-duration">Duration</label>
-                  <span class="tabular-nums text-[var(--m-ink)]">{{ sfxDuration }}s</span>
-                </div>
-                <input
+              <div class="flex flex-col gap-[6px]">
+                <label for="sfx-duration" class="text-[12px] font-semibold text-[var(--m-muted)]">Duration (seconds)</label>
+                <select
                   id="sfx-duration"
-                  type="range"
-                  min="1"
-                  max="20"
                   [(ngModel)]="sfxDuration"
-                  class="w-full accent-[var(--m-cobalt)]"
-                />
+                  class="w-full h-[42px] px-[14px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[14px] font-medium text-[var(--m-ink)] focus:outline-none focus:border-[var(--m-border-cobalt)]"
+                >
+                  <option [ngValue]="5">5.0 seconds</option>
+                  <option [ngValue]="10">10.0 seconds</option>
+                  <option [ngValue]="15">15.0 seconds</option>
+                  <option [ngValue]="22">22.0 seconds</option>
+                </select>
               </div>
-              <div class="flex flex-col gap-1.5">
+              <div class="flex flex-col gap-[6px]">
+                <label for="sfx-adherence" class="text-[12px] font-semibold text-[var(--m-muted)]">Prompt Adherence</label>
+                <select
+                  id="sfx-adherence"
+                  [(ngModel)]="promptAdherence"
+                  class="w-full h-[42px] px-[14px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[14px] font-medium text-[var(--m-ink)] focus:outline-none focus:border-[var(--m-border-cobalt)]"
+                >
+                  <option value="high">High (0.65)</option>
+                  <option value="balanced">Balanced (0.45)</option>
+                  <option value="strict">Strict (0.85)</option>
+                </select>
+              </div>
+              <div class="flex flex-col gap-[6px]">
                 <label for="sfx-format" class="text-[12px] font-semibold text-[var(--m-muted)]">Output Format</label>
                 <select
                   id="sfx-format"
                   [(ngModel)]="outputFormat"
-                  class="w-full h-[40px] px-3 rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] text-[14px] text-[var(--m-ink)] focus:outline-none focus:border-[var(--m-border-cobalt)]"
+                  class="w-full h-[42px] px-[14px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[14px] font-medium text-[var(--m-ink)] focus:outline-none focus:border-[var(--m-border-cobalt)]"
                 >
-                  <option value="mp3">MP3 (44.1 kHz)</option>
+                  <option value="mp3">MP3 44.1 kHz</option>
                   <option value="wav">WAV (Lossless)</option>
                 </select>
               </div>
             }
           </div>
 
-          <div class="pt-4 border-t border-[var(--m-border)] text-[12px] text-[var(--m-muted)] leading-relaxed">
-            <div class="font-semibold text-[var(--m-ink)] mb-1">Audio Tools Preview</div>
-            UI ready for backend integration. Connect audio processing endpoints to enable live output.
+          <div class="pt-[16px] border-t border-[var(--m-border)] text-[12px] text-[var(--m-muted)] leading-normal flex flex-col gap-[6px]">
+            <div class="font-semibold text-[var(--m-ink)]">
+              @switch (activeTab()) {
+                @case ('isolation') { Audio Utilities Quota }
+                @case ('voice-changer') { Speech-to-Speech Transfer }
+                @case ('sound-effects') { Custom Foley Generation }
+              }
+            </div>
+            <span>
+              @switch (activeTab()) {
+                @case ('isolation') { Isolate ambient noise on Pro, or unlock Speech-to-Speech Voice Changer and Sound Effects on Pro Plus. }
+                @case ('voice-changer') { Preserves original timing, pauses, and vocal inflection onto target voice. }
+                @case ('sound-effects') { Describe acoustic environment, texture, and timing cues up to 22 seconds. }
+              }
+            </span>
           </div>
         </aside>
 
         <!-- Main Stage + 80px Bottom Dock -->
         <main class="flex-1 flex flex-col min-w-0">
           <!-- Submenu Tabs Bar -->
-          <div class="h-[52px] px-6 sm:px-9 border-b border-[var(--m-border)] flex items-center gap-6 overflow-x-auto shrink-0">
-            <button
-              type="button"
-              (click)="activeTab.set('isolation')"
-              class="h-full inline-flex items-center text-[14px] border-b-2 -mb-px whitespace-nowrap transition-colors cursor-pointer"
-              [ngClass]="
-                activeTab() === 'isolation'
-                  ? 'border-[var(--m-cobalt)] text-[var(--m-ink)] font-semibold'
-                  : 'border-transparent text-[var(--m-muted)] hover:text-[var(--m-ink)] font-medium'
-              "
-            >
-              Audio Isolation
-            </button>
-            <button
-              type="button"
-              (click)="activeTab.set('voice-changer')"
-              class="h-full inline-flex items-center text-[14px] border-b-2 -mb-px whitespace-nowrap transition-colors cursor-pointer"
-              [ngClass]="
-                activeTab() === 'voice-changer'
-                  ? 'border-[var(--m-cobalt)] text-[var(--m-ink)] font-semibold'
-                  : 'border-transparent text-[var(--m-muted)] hover:text-[var(--m-ink)] font-medium'
-              "
-            >
-              Voice Changer
-            </button>
-            <button
-              type="button"
-              (click)="activeTab.set('sound-effects')"
-              class="h-full inline-flex items-center text-[14px] border-b-2 -mb-px whitespace-nowrap transition-colors cursor-pointer"
-              [ngClass]="
-                activeTab() === 'sound-effects'
-                  ? 'border-[var(--m-cobalt)] text-[var(--m-ink)] font-semibold'
-                  : 'border-transparent text-[var(--m-muted)] hover:text-[var(--m-ink)] font-medium'
-              "
-            >
-              Sound Effects
-            </button>
+          <div class="h-[52px] px-6 sm:px-[36px] border-b border-[var(--m-border)] flex items-center justify-between gap-4 overflow-x-auto shrink-0">
+            <div class="flex items-center gap-[24px] h-full">
+              <button
+                type="button"
+                (click)="activeTab.set('isolation')"
+                class="h-full inline-flex items-center text-[14px] border-b-2 -mb-px whitespace-nowrap transition-colors cursor-pointer"
+                [ngClass]="
+                  activeTab() === 'isolation'
+                    ? 'border-[var(--m-cobalt)] text-[var(--m-ink)] font-semibold'
+                    : 'border-transparent text-[var(--m-muted)] hover:text-[var(--m-ink)] font-medium'
+                "
+              >
+                Audio Isolation
+              </button>
+              <button
+                type="button"
+                (click)="activeTab.set('voice-changer')"
+                class="h-full inline-flex items-center text-[14px] border-b-2 -mb-px whitespace-nowrap transition-colors cursor-pointer"
+                [ngClass]="
+                  activeTab() === 'voice-changer'
+                    ? 'border-[var(--m-cobalt)] text-[var(--m-ink)] font-semibold'
+                    : 'border-transparent text-[var(--m-muted)] hover:text-[var(--m-ink)] font-medium'
+                "
+              >
+                Voice Changer
+              </button>
+              <button
+                type="button"
+                (click)="activeTab.set('sound-effects')"
+                class="h-full inline-flex items-center text-[14px] border-b-2 -mb-px whitespace-nowrap transition-colors cursor-pointer"
+                [ngClass]="
+                  activeTab() === 'sound-effects'
+                    ? 'border-[var(--m-cobalt)] text-[var(--m-ink)] font-semibold'
+                    : 'border-transparent text-[var(--m-muted)] hover:text-[var(--m-ink)] font-medium'
+                "
+              >
+                Sound Effects
+              </button>
+            </div>
+            <span class="hidden sm:inline text-[12px] font-medium text-[var(--m-muted)] whitespace-nowrap">
+              @switch (activeTab()) {
+                @case ('isolation') { Max upload 50 MB }
+                @case ('voice-changer') { Speech-to-Speech Pro Plus }
+                @case ('sound-effects') { Custom SFX 0.5s to 22s }
+              }
+            </span>
           </div>
 
           <!-- Active Tool Workspace -->
-          <div class="flex-1 p-6 sm:p-10 lg:px-12 flex flex-col gap-6">
+          <div class="flex-1 p-6 sm:p-10 lg:px-[48px] lg:py-[32px] flex flex-col gap-[20px]">
             @if (activeTab() === 'isolation') {
               <div>
-                <h1 class="font-display text-[28px] font-bold tracking-[-0.6px] text-[var(--m-ink)]">Audio Isolation</h1>
-                <p class="text-[14px] text-[var(--m-muted)] mt-1">
-                  Remove background noise and isolate clean speech from field recordings.
+                <h1 class="font-display text-[26px] font-bold tracking-[-0.6px] text-[var(--m-ink)]">Audio Isolation Workbench</h1>
+                <p class="text-[15px] text-[var(--m-muted)] mt-1">
+                  Upload field recordings, interviews, or voice memos to remove ambient hum and isolate clean vocals.
                 </p>
               </div>
               <label
@@ -191,9 +258,9 @@ export type AudioToolTab = 'isolation' | 'voice-changer' | 'sound-effects';
 
             @if (activeTab() === 'voice-changer') {
               <div>
-                <h1 class="font-display text-[28px] font-bold tracking-[-0.6px] text-[var(--m-ink)]">Voice Changer</h1>
-                <p class="text-[14px] text-[var(--m-muted)] mt-1">
-                  Transform recorded speech into another studio voice while keeping pacing intact.
+                <h1 class="font-display text-[26px] font-bold tracking-[-0.6px] text-[var(--m-ink)]">Voice Changer Workbench</h1>
+                <p class="text-[15px] text-[var(--m-muted)] mt-1">
+                  Transfer cadence and delivery from source speech onto any target international or regional voice.
                 </p>
               </div>
               <label
@@ -219,17 +286,44 @@ export type AudioToolTab = 'isolation' | 'voice-changer' | 'sound-effects';
 
             @if (activeTab() === 'sound-effects') {
               <div>
-                <h1 class="font-display text-[28px] font-bold tracking-[-0.6px] text-[var(--m-ink)]">Sound Effects</h1>
-                <p class="text-[14px] text-[var(--m-muted)] mt-1">
-                  Describe the ambience or effect you need and generate downloadable audio.
+                <h1 class="font-display text-[26px] font-bold tracking-[-0.6px] text-[var(--m-ink)]">Sound Effects Workbench</h1>
+                <p class="text-[15px] text-[var(--m-muted)] mt-1">
+                  Generate broadcast-ready ambient foley, transitions, and sound beds from natural language prompts.
                 </p>
               </div>
-              <textarea
-                [(ngModel)]="sfxPrompt"
-                rows="6"
-                placeholder="Describe a sound effect, e.g. Soft monsoon rain on a tin roof with distant thunder..."
-                class="w-full p-4 rounded-[8px] bg-[var(--m-card)] border border-[var(--m-border)] text-[14px] text-[var(--m-ink)] leading-relaxed focus:outline-none focus:border-[var(--m-border-cobalt)] resize-y"
-              ></textarea>
+              <div class="bg-[var(--m-card)] border border-[var(--m-border)] rounded-[8px] p-[20px] flex flex-col gap-[12px]">
+                <label for="sfx-prompt" class="text-[12px] font-semibold text-[var(--m-muted)]">Acoustic Prompt</label>
+                <textarea
+                  id="sfx-prompt"
+                  [(ngModel)]="sfxPrompt"
+                  rows="3"
+                  placeholder="Gentle rain falling on a corrugated tin roof at night with distant low rolling thunder."
+                  class="w-full px-[14px] py-[12px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[14px] text-[var(--m-ink)] leading-relaxed focus:outline-none focus:border-[var(--m-border-cobalt)] resize-y"
+                ></textarea>
+                <div class="flex flex-wrap items-center gap-[8px]">
+                  <button
+                    type="button"
+                    (click)="sfxPrompt = 'Gentle rain falling on a corrugated tin roof at night with distant low rolling thunder.'"
+                    class="px-[10px] py-[5px] rounded-[4px] bg-[var(--m-control)] border border-[var(--m-border)] text-[12px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] transition-colors cursor-pointer"
+                  >
+                    Rain and Thunder
+                  </button>
+                  <button
+                    type="button"
+                    (click)="sfxPrompt = 'Crisp broadcast newsroom transition sting with subtle synth swell.'"
+                    class="px-[10px] py-[5px] rounded-[4px] bg-[var(--m-control)] border border-[var(--m-border)] text-[12px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] transition-colors cursor-pointer"
+                  >
+                    Broadcast Sting
+                  </button>
+                  <button
+                    type="button"
+                    (click)="sfxPrompt = 'Warm ambient espresso bar murmur with soft ceramic cup clinks.'"
+                    class="px-[10px] py-[5px] rounded-[4px] bg-[var(--m-control)] border border-[var(--m-border)] text-[12px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] transition-colors cursor-pointer"
+                  >
+                    Studio Cafe Ambience
+                  </button>
+                </div>
+              </div>
             }
           </div>
 
@@ -243,7 +337,7 @@ export type AudioToolTab = 'isolation' | 'voice-changer' | 'sound-effects';
               @switch (activeTab()) {
                 @case ('isolation') { Isolate Audio }
                 @case ('voice-changer') { Convert Voice }
-                @case ('sound-effects') { Generate Effect }
+                @case ('sound-effects') { Generate Sound Effect }
               }
             </button>
 
@@ -270,11 +364,13 @@ export class AudioToolsComponent {
   activeTab = signal<AudioToolTab>('isolation');
   selectedFileName = signal('');
   noiseMode = 'standard';
-  isolationStrength = 75;
-  targetVoice = 'kavya';
-  cadenceMode = 'natural';
+  outputCodec: 'mp3' | 'wav' = 'mp3';
+  targetVoice = 'adam';
+  vocalStability = '0.75';
+  preDenoise = 'enabled';
   sfxPrompt = '';
-  sfxDuration = 6;
+  sfxDuration = 5;
+  promptAdherence = 'high';
   outputFormat = 'mp3';
 
   onFileSelected(event: Event): void {

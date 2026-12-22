@@ -5,7 +5,7 @@ import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleCh
   standalone: true,
   template: `
     @if (audioUrl) {
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="flex flex-wrap sm:flex-nowrap items-center gap-4 w-full min-w-0">
         <audio
           #audioPlayer
           [src]="audioUrl"
@@ -17,8 +17,8 @@ import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleCh
           preload="metadata"
         ></audio>
 
-        <!-- Studio Dark Player Pill -->
-        <div class="h-[46px] px-2.5 rounded-[6px] bg-[#181B22] border border-[#2E3440] flex items-center gap-3.5 min-w-[260px] sm:min-w-[340px]">
+        <!-- Figma Deck Player (24:225) -->
+        <div class="flex-1 min-w-[220px] flex items-center gap-[14px] px-[16px] py-[8px] rounded-[6px]">
           <button
             type="button"
             (click)="togglePlayPause()"
@@ -26,18 +26,18 @@ import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleCh
             class="w-[42px] h-[42px] rounded-full bg-[#0F52BA] hover:bg-[#1967D2] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
           >
             @if (isPlaying) {
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+              <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="currentColor">
                 <rect x="6" y="5" width="4" height="14" rx="1"></rect>
                 <rect x="14" y="5" width="4" height="14" rx="1"></rect>
               </svg>
             } @else {
-              <svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+              <svg class="w-[16px] h-[16px] ml-0.5" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M8 5.14v14l11-7-11-7z"></path>
               </svg>
             }
           </button>
 
-          <!-- Interactive 20-bar Equalizer Scrubber -->
+          <!-- Interactive 20-bar Waveform Track -->
           <div
             role="slider"
             tabindex="0"
@@ -48,30 +48,30 @@ import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleCh
             (click)="seekAudio($event)"
             (keydown.arrowright)="nudgeTime(2)"
             (keydown.arrowleft)="nudgeTime(-2)"
-            class="flex-1 flex items-center justify-between gap-[3px] h-[24px] cursor-pointer py-0.5 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#60A5FA] rounded-[3px]"
+            class="flex-1 min-w-0 flex items-center justify-between gap-[3px] h-[26px] cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#60A5FA] rounded-[3px]"
           >
             @for (barH of eqBars; track $index) {
               <span
-                class="w-[3px] rounded-[2px] transition-[height,background-color] duration-150"
-                [style.height.px]="isPlaying && isBarActive($index) ? Math.min(22, barH + (($index % 2 === 0) ? 2 : -1)) : barH"
-                [class.bg-[#3B82F6]]="isBarActive($index)"
-                [class.bg-[#3E4656]]="!isBarActive($index)"
+                class="w-[3px] rounded-[1px] transition-[height,background-color] duration-150"
+                [style.height.px]="isPlaying && isBarActive($index) ? Math.min(26, barH + (($index % 2 === 0) ? 2 : -1)) : barH"
+                [class.bg-[#0F52BA]]="isBarActive($index)"
+                [class.bg-[#3E4552]]="!isBarActive($index)"
               ></span>
             }
           </div>
 
-          <span class="text-[12px] text-[#9EA6B3] tabular-nums shrink-0">
+          <span class="text-[12px] font-medium text-[#DCE0E6] tabular-nums shrink-0 whitespace-nowrap">
             {{ formatTime(currentTime) }} / {{ formatTime(duration) }}
           </span>
         </div>
 
-        <!-- Download MP3 Button -->
+        <!-- Deck Download Btn (24:251) -->
         <button
           type="button"
           (click)="download.emit()"
-          class="h-[42px] px-4 rounded-[6px] bg-[#181B22] hover:bg-[#222732] border border-[#2E3440] text-white text-[13px] font-semibold inline-flex items-center gap-2 transition-colors shrink-0 cursor-pointer"
+          class="h-[42px] px-[18px] rounded-[6px] bg-[#1C2029] hover:bg-[#252A36] border border-[#2E3440] text-white text-[14px] font-medium inline-flex items-center gap-[8px] transition-colors shrink-0 cursor-pointer"
         >
-          <svg class="w-4 h-4 text-[#9EA6B3]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <svg class="w-[15px] h-[15px] text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path>
           </svg>
           <span>Download MP3</span>
@@ -79,6 +79,15 @@ import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleCh
       </div>
     }
   `,
+  styles: [
+    `
+      :host {
+        display: flex;
+        flex: 1 1 0%;
+        min-width: 0;
+      }
+    `,
+  ],
 })
 export class TtsOutputComponent implements OnChanges {
   @Input() audioUrl: string | null = null;
@@ -87,7 +96,7 @@ export class TtsOutputComponent implements OnChanges {
   @ViewChild('audioPlayer') audioPlayerRef?: ElementRef<HTMLAudioElement>;
 
   protected readonly Math = Math;
-  readonly eqBars = [10, 18, 13, 20, 16, 11, 19, 14, 22, 12, 17, 15, 21, 11, 16, 18, 12, 19, 14, 10];
+  readonly eqBars = [10, 18, 24, 14, 22, 16, 26, 12, 20, 14, 24, 18, 10, 22, 16, 12, 20, 14, 8, 15];
 
   isPlaying = false;
   currentTime = 0;

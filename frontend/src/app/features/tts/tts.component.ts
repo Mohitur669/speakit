@@ -5,7 +5,7 @@
  */
 import { Component, inject, signal, HostListener, effect, OnInit, OnDestroy, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription, interval } from 'rxjs';
+import { Subscription, timer } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 
 import { FormsModule } from '@angular/forms';
@@ -79,6 +79,7 @@ export class TtsComponent implements OnInit, OnDestroy {
   jobAudioUrl = signal<string | null>(null);
   jobComplete = signal(false);
   private pollingSubscription: Subscription | null = null;
+  private documentErrorTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     effect(() => {
@@ -91,6 +92,10 @@ export class TtsComponent implements OnInit, OnDestroy {
         void this.refreshLimits();
         void this.refreshUsage();
       }
+    });
+
+    effect(() => {
+      this.saveDocumentState();
     });
   }
 
@@ -105,6 +110,7 @@ export class TtsComponent implements OnInit, OnDestroy {
   }
 
   async ngOnInit() {
+    this.restoreDocumentState();
     await this.checkAutostart();
     this.route.queryParams.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async (params) => {
       const autostart = params['autostart'];
@@ -248,9 +254,10 @@ export class TtsComponent implements OnInit, OnDestroy {
       const remaining = Math.max(0, monthlyLimit - usedChars);
       const msg = `Monthly character quota exceeded (${usedChars.toLocaleString()}/${monthlyLimit.toLocaleString()} used, ${remaining.toLocaleString()} remaining). Please upgrade your plan.`;
       if (assignDocumentError) {
-        this.documentError.set(msg);
+        this.setDocumentError(msg);
+      } else {
+        this.showNotification(msg, 'error');
       }
-      this.showNotification(msg, 'error');
       return false;
     }
     return true;
@@ -373,8 +380,7 @@ export class TtsComponent implements OnInit, OnDestroy {
       error: (err) => {
         this.analyzingDocument.set(false);
         const msg = err.error?.error || err.error?.message || 'Failed to analyze document.';
-        this.documentError.set(msg);
-        this.showNotification(msg, 'error');
+        this.setDocumentError(msg);
       },
     });
   }
@@ -382,12 +388,108 @@ export class TtsComponent implements OnInit, OnDestroy {
   clearDocument(): void {
     this.selectedFile.set(null);
     this.documentAnalysis.set(null);
-    this.documentError.set(null);
+    this.setDocumentError(null);
     this.activeJob.set(null);
     this.jobComplete.set(false);
     this.jobAudioUrl.set(null);
     this.synthesizingJob.set(false);
     this.stopPolling();
+    try {
+      sessionStorage.removeItem(this.docStateStorageKey());
+    } catch {}
+  }
+
+  jobProgressPercent(): number {
+    const job = this.activeJob();
+    if (!job) return 0;
+    if (job.status === 'COMPLETED') return 100;
+    if (typeof job.progressPercent === 'number' && job.progressPercent > 0) {
+      return Math.min(100, Math.round(job.progressPercent));
+    }
+    if (job.totalChunks > 0 && job.completedChunks > 0) {
+      return Math.min(100, Math.round((job.completedChunks / job.totalChunks) * 100));
+    }
+    return 0;
+  }
+
+  jobChunkLabel(): string {
+    const job = this.activeJob();
+    if (!job) return '';
+    if (job.totalChunks > 0) {
+      return `Chapter ${job.completedChunks} / ${job.totalChunks}`;
+    }
+    return job.status === 'QUEUED' ? 'Queued...' : 'Processing...';
+  }
+
+  private docStateStorageKey(): string {
+    const user = this.authService.currentUser() || 'anon';
+    return `speakit_tts_doc_state_${user}`;
+  }
+
+  private saveDocumentState(): void {
+    const mode = this.mode();
+    const doc = this.documentAnalysis();
+    const job = this.activeJob();
+    const complete = this.jobComplete();
+    const audioUrl = this.jobAudioUrl();
+    const synth = this.synthesizingJob();
+
+    if (!doc && !job && mode !== 'document') {
+      return;
+    }
+
+    try {
+      sessionStorage.setItem(
+        this.docStateStorageKey(),
+        JSON.stringify({ mode, doc, job, complete, audioUrl, synth })
+      );
+    } catch {}
+  }
+
+  private restoreDocumentState(): void {
+    try {
+      const raw = sessionStorage.getItem(this.docStateStorageKey());
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as {
+        mode?: 'text' | 'document';
+        doc?: DocumentAnalysisDto | null;
+        job?: LongFormJobStatusDto | null;
+        complete?: boolean;
+        audioUrl?: string | null;
+        synth?: boolean;
+      };
+      if (parsed.mode === 'document') {
+        this.mode.set('document');
+      }
+      if (parsed.doc) {
+        this.documentAnalysis.set(parsed.doc);
+      }
+      if (parsed.job) {
+        this.activeJob.set(parsed.job);
+      }
+      if (parsed.audioUrl) {
+        this.jobAudioUrl.set(parsed.audioUrl);
+      }
+      if (parsed.complete) {
+        this.jobComplete.set(true);
+      }
+      const inProgress =
+        parsed.synth ||
+        parsed.job?.status === 'QUEUED' ||
+        parsed.job?.status === 'PROCESSING';
+      if (inProgress && parsed.job?.jobId) {
+        this.synthesizingJob.set(true);
+        this.startPolling(parsed.job.jobId);
+      }
+    } catch {}
+  }
+
+  resynthesizeDocument(): void {
+    if (this.synthesizingJob()) return;
+    this.jobComplete.set(false);
+    this.jobAudioUrl.set(null);
+    this.activeJob.set(null);
+    this.synthesizeDocument();
   }
 
   synthesizeDocument(): void {
@@ -427,15 +529,14 @@ export class TtsComponent implements OnInit, OnDestroy {
       error: (err) => {
         this.synthesizingJob.set(false);
         const msg = err.error?.error || err.error?.message || 'Failed to submit synthesis job.';
-        this.documentError.set(msg);
-        this.showNotification(msg, 'error');
+        this.setDocumentError(msg);
       },
     });
   }
 
   private startPolling(jobId: string): void {
     this.stopPolling();
-    this.pollingSubscription = interval(2500)
+    this.pollingSubscription = timer(0, 2000)
       .pipe(
         switchMap(() => this.ttsService.getJobStatus(jobId)),
         takeUntilDestroyed(this.destroyRef)
@@ -484,6 +585,20 @@ export class TtsComponent implements OnInit, OnDestroy {
     a.download = `${this.documentAnalysis()?.fileName || 'audiobook'}.mp3`;
     a.click();
     this.showNotification('Audiobook download started.');
+  }
+
+  private setDocumentError(msg: string | null): void {
+    if (this.documentErrorTimer) {
+      clearTimeout(this.documentErrorTimer);
+      this.documentErrorTimer = null;
+    }
+    this.documentError.set(msg);
+    if (msg) {
+      this.documentErrorTimer = setTimeout(() => {
+        this.documentError.set(null);
+        this.documentErrorTimer = null;
+      }, 5000);
+    }
   }
 
   showNotification(message: string, type: 'success' | 'error' = 'success'): void {

@@ -265,6 +265,18 @@
                     >
                       Change Document
                     </button>
+                    <button
+                      type="button"
+                      (click)="resynthesizeDocument()"
+                      [disabled]="synthesizingJob() || !selectedVoiceId"
+                      aria-label="Resynthesize audiobook"
+                      title="Resynthesize audiobook"
+                      class="w-[30px] h-[30px] rounded-[6px] hover:bg-[var(--m-control)] text-[var(--m-muted)] hover:text-[var(--m-cobalt-text)] disabled:opacity-45 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      <svg class="w-[15px] h-[15px]" [class.animate-spin]="synthesizingJob()" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                      </svg>
+                    </button>
                   </div>
                 </div>
 
@@ -289,21 +301,27 @@
 
                 @if (synthesizingJob()) {
                   <div class="pt-4 border-t border-[var(--m-border)] flex flex-col gap-2">
-                    <div class="flex items-center justify-between text-[13px]">
-                      <span class="font-semibold text-[var(--m-ink)]">Synthesizing Audiobook Chapters...</span>
-                      <span class="font-semibold text-[var(--m-cobalt-text)] tabular-nums">{{ activeJob()?.progressPercent || 0 }}%</span>
+                    <div class="flex items-center justify-between text-[13px] gap-3">
+                      <span class="font-semibold text-[var(--m-ink)]">
+                        Synthesizing Audiobook Chapters...
+                        @if (jobChunkLabel()) {
+                          <span class="font-normal text-[var(--m-muted)] ml-1.5">({{ jobChunkLabel() }})</span>
+                        }
+                      </span>
+                      <span class="font-semibold text-[var(--m-cobalt-text)] tabular-nums">{{ jobProgressPercent() }}%</span>
                     </div>
                     <div class="w-full h-[6px] bg-[var(--m-control)] rounded-[3px] overflow-hidden">
                       <div
                         class="bg-[var(--m-cobalt)] h-full rounded-[3px] transition-[width] duration-300"
-                        [style.width.%]="activeJob()?.progressPercent || 0"
+                        [style.width.%]="jobProgressPercent()"
+                        [style.min-width]="synthesizingJob() ? '6px' : '0px'"
                       ></div>
                     </div>
                   </div>
                 } @else if (jobComplete() && jobAudioUrl()) {
-                  <div class="pt-4 border-t border-[var(--m-border)] flex flex-col gap-3">
-                    <div class="text-[13px] font-semibold text-[var(--m-emerald-text)]">Audiobook Ready for Playback</div>
-                    <audio [src]="jobAudioUrl()" controls class="w-full rounded-[6px]"></audio>
+                  <div class="pt-4 border-t border-[var(--m-border)] flex items-center justify-between gap-3">
+                    <span class="text-[13px] font-semibold text-[var(--m-emerald-text)]">Audiobook Ready for Playback</span>
+                    <span class="text-[12px] text-[var(--m-muted)]">Use the player bar below to listen or download</span>
                   </div>
                 }
               </div>
@@ -352,18 +370,8 @@
             @if (jobComplete() && jobAudioUrl()) {
               <button
                 type="button"
-                (click)="downloadAudiobook()"
-                class="h-[44px] px-5 rounded-[6px] bg-[#0F52BA] hover:bg-[#1967D2] text-white text-[14px] font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path>
-                </svg>
-                <span>Download Audiobook</span>
-              </button>
-              <button
-                type="button"
                 (click)="clearDocument()"
-                class="h-[44px] px-4 rounded-[6px] bg-[#181B22] hover:bg-[#222732] border border-[#2E3440] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                class="h-[42px] px-[18px] rounded-[6px] bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] text-white text-[14px] font-semibold transition-colors cursor-pointer shrink-0"
               >
                 New Document
               </button>
@@ -382,6 +390,10 @@
               </span>
             }
           </div>
+
+          @if (jobComplete() && jobAudioUrl()) {
+            <app-tts-output [audioUrl]="jobAudioUrl()" (download)="downloadAudiobook()"></app-tts-output>
+          }
         }
       </footer>
     </main>
