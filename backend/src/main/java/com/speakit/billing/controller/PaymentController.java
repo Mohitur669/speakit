@@ -47,6 +47,9 @@ public class PaymentController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.speakit.billing.service.PaymentReceiptPdfService paymentReceiptPdfService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.speakit.billing.repository.PaymentReceiptAuditRepository paymentReceiptAuditRepository;
+
     @org.springframework.beans.factory.annotation.Value("${apple.storekit.sandbox-mode-enabled:false}")
     private boolean sandboxModeEnabled;
 
@@ -392,6 +395,7 @@ public class PaymentController {
                 pdfFilename
         );
 
+        recordReceiptAudit(payment, user, "EMAIL_RECEIPT", user.getEmail(), "SUCCESS", null, request);
         return ResponseEntity.ok(java.util.Map.of("message", "Receipt sent to " + user.getEmail()));
     }
 
@@ -417,6 +421,7 @@ public class PaymentController {
         }
 
         User user = userService.getUserById(userId);
+        String actionType = inline ? "VIEW_PDF" : "DOWNLOAD_PDF";
         try {
             byte[] pdfBytes = paymentReceiptPdfService.generateReceiptPdf(payment, user);
             String txRef = payment.getRazorpayPaymentId() != null && !payment.getRazorpayPaymentId().isBlank()
@@ -425,13 +430,53 @@ public class PaymentController {
             String safeRef = txRef.replaceAll("[^a-zA-Z0-9._-]", "_");
             String disposition = (inline ? "inline" : "attachment") + "; filename=\"speakit-receipt-" + safeRef + ".pdf\"";
 
+            recordReceiptAudit(payment, user, actionType, null, "SUCCESS", null, request);
             return ResponseEntity.ok()
                     .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
                     .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, disposition)
                     .body(pdfBytes);
         } catch (java.io.IOException e) {
             log.error("Failed to generate PDF receipt for payment {} (user {}): {}", id, userId, e.getMessage());
+            recordReceiptAudit(payment, user, actionType, null, "FAILED", e.getMessage(), request);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    private void recordReceiptAudit(
+            Payment payment,
+            User user,
+            String actionType,
+            String recipientEmail,
+            String status,
+            String errorMessage,
+            HttpServletRequest request) {
+        if (paymentReceiptAuditRepository == null) return;
+        try {
+            String forwardedFor = request != null ? request.getHeader("X-Forwarded-For") : null;
+            String ipAddress = (forwardedFor != null && !forwardedFor.isBlank())
+                    ? forwardedFor.split(",")[0].trim()
+                    : (request != null ? request.getRemoteAddr() : null);
+            String userAgent = request != null ? request.getHeader("User-Agent") : null;
+            if (userAgent != null && userAgent.length() > 500) {
+                userAgent = userAgent.substring(0, 500);
+            }
+            String safeError = errorMessage != null && errorMessage.length() > 1000
+                    ? errorMessage.substring(0, 1000)
+                    : errorMessage;
+
+            paymentReceiptAuditRepository.save(com.speakit.billing.entity.PaymentReceiptAudit.builder()
+                    .payment(payment)
+                    .user(user)
+                    .actionType(actionType)
+                    .recipientEmail(recipientEmail)
+                    .status(status)
+                    .ipAddress(ipAddress != null && ipAddress.length() > 64 ? ipAddress.substring(0, 64) : ipAddress)
+                    .userAgent(userAgent)
+                    .errorMessage(safeError)
+                    .build());
+        } catch (Exception ex) {
+            log.warn("Failed to persist payment receipt audit ({} for payment {}): {}",
+                    actionType, payment != null ? payment.getId() : null, ex.getMessage());
         }
     }
 }
