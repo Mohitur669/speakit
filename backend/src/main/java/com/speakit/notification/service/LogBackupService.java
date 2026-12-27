@@ -61,6 +61,15 @@ public class LogBackupService {
     @Value("${cloudflare.r2.logs.secret-access-key:${cloudflare.r2.secret-access-key:}}")
     private String secretAccessKey;
 
+    @Value("${cloudflare.r2.dev-logs.bucket-name:}")
+    private String devBucketName;
+
+    @Value("${cloudflare.r2.dev-logs.access-key-id:}")
+    private String devAccessKeyId;
+
+    @Value("${cloudflare.r2.dev-logs.secret-access-key:}")
+    private String devSecretAccessKey;
+
     @Value("${cloudflare.r2.logs.coolify-dir:/app/logs}")
     private String coolifyLogsDir;
 
@@ -72,6 +81,9 @@ public class LogBackupService {
 
     @Value("${cloudflare.r2.logs.timezone:${TZ:Asia/Kolkata}}")
     private String logTimezone;
+
+    @Value("${cloudflare.r2.logs.scheduled-enabled:false}")
+    private boolean scheduledEnabled;
 
     private S3Client s3Client;
     private boolean r2Enabled = false;
@@ -93,12 +105,20 @@ public class LogBackupService {
 
     @PostConstruct
     public void init() {
+        boolean isProd = "prod".equalsIgnoreCase(logEnvironment != null ? logEnvironment.trim() : "");
+        if (!isProd && isConfigured(devBucketName) && isConfigured(devAccessKeyId) && isConfigured(devSecretAccessKey)) {
+            this.bucketName = devBucketName;
+            this.accessKeyId = devAccessKeyId;
+            this.secretAccessKey = devSecretAccessKey;
+        }
+
         if (isConfigured(accountId) && isConfigured(bucketName) &&
             isConfigured(accessKeyId) && isConfigured(secretAccessKey)) {
             try {
                 this.s3Client = R2ClientFactory.buildS3Client(accountId, accessKeyId, secretAccessKey);
                 this.r2Enabled = true;
-                log.info("Cloudflare R2 Log Backup client initialized successfully for bucket: {}", bucketName.trim());
+                log.info("Cloudflare R2 Log Backup client initialized successfully for bucket: {} (env: {})",
+                        bucketName.trim(), logEnvironment);
             } catch (Exception e) {
                 log.error("Failed to initialize Cloudflare R2 Log Backup client.", e);
                 this.r2Enabled = false;
@@ -106,9 +126,9 @@ public class LogBackupService {
         } else {
             List<String> missing = new ArrayList<>();
             if (!isConfigured(accountId)) missing.add("R2_ACCOUNT_ID");
-            if (!isConfigured(bucketName)) missing.add("R2_LOG_BUCKET_NAME");
-            if (!isConfigured(accessKeyId)) missing.add("R2_LOG_ACCESS_KEY_ID");
-            if (!isConfigured(secretAccessKey)) missing.add("R2_LOG_SECRET_ACCESS_KEY");
+            if (!isConfigured(bucketName)) missing.add(isProd ? "R2_LOG_BUCKET_NAME" : "R2_DEV_LOG_BUCKET_NAME");
+            if (!isConfigured(accessKeyId)) missing.add(isProd ? "R2_LOG_ACCESS_KEY_ID" : "R2_DEV_LOG_ACCESS_KEY_ID");
+            if (!isConfigured(secretAccessKey)) missing.add(isProd ? "R2_LOG_SECRET_ACCESS_KEY" : "R2_DEV_LOG_SECRET_ACCESS_KEY");
             log.info("Cloudflare R2 Log Backup disabled. Missing configuration: {}", String.join(", ", missing));
             this.r2Enabled = false;
         }
@@ -116,9 +136,15 @@ public class LogBackupService {
 
     /**
      * Nightly scheduled backup running at 12:00 AM (midnight) in the configured timezone.
+     * Guarded by R2_SCHEDULED_LOG_ENABLED=true and LOG_ENVIRONMENT=prod.
      */
     @Scheduled(cron = "0 0 0 * * *", zone = "${cloudflare.r2.logs.timezone:Asia/Kolkata}")
     public void scheduledMidnightBackup() {
+        boolean isProd = "prod".equalsIgnoreCase(logEnvironment != null ? logEnvironment.trim() : "");
+        if (!scheduledEnabled || !isProd) {
+            log.debug("Scheduled midnight log backup skipped (scheduledEnabled={}, env={}).", scheduledEnabled, logEnvironment);
+            return;
+        }
         log.info("Starting scheduled midnight log backup to Cloudflare R2...");
         try {
             LogBackupResult result = backupActiveLog("scheduled");
