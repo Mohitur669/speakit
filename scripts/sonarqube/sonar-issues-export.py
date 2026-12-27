@@ -10,6 +10,7 @@ Defaults to exporting ALL open issues to reports/sonarqube/sonarqube-issue.xlsx.
 """
 
 import os
+import subprocess
 import sys
 import argparse
 import base64
@@ -114,7 +115,7 @@ def create_session_with_retries():
     return session
 
 
-def flatten_issue(issue):
+def flatten_issue(issue, pull_request=None):
     """Extract and flatten useful fields from a SonarQube issue JSON."""
     text_range = issue.get('textRange', {})
     tags = issue.get('tags', [])
@@ -124,6 +125,7 @@ def flatten_issue(issue):
     flow_steps = sum(len(f.get('locations', [])) for f in flows if isinstance(f, dict))
 
     return {
+        'pullRequest': f"PR #{pull_request}" if pull_request else "Main",
         'key': issue.get('key'),
         'rule': issue.get('rule'),
         'severity': issue.get('severity'),
@@ -312,6 +314,9 @@ def parse_arguments():
     parser.add_argument('--summary', action='store_true', default=True, help="Generate summary audit report")
     parser.add_argument('--no-summary', dest='summary', action='store_false', help="Skip summary audit report")
     parser.add_argument('--keep-csv', action='store_true', help="Keep intermediate CSV when exporting to Excel")
+    parser.add_argument('--include-open-prs', action='store_true', default=True, help="Also export issues from open/unmerged Pull Requests")
+    parser.add_argument('--no-open-prs', dest='include_open_prs', action='store_false', help="Skip open/unmerged Pull Request issues")
+    parser.add_argument('--pr', help="Comma-separated Pull Request numbers to export (overrides auto-discovery)")
     return parser.parse_args()
 
 
@@ -340,7 +345,7 @@ def _build_params(project_key, args):
     return params
 
 
-def _probe_total_count(session, sonar_url, headers, base_params, args, project_key):
+def _probe_total_count(session, sonar_url, headers, base_params, args, project_key, fail_on_error=True):
     probe_params = dict(base_params)
     probe_params['ps'] = 1
     probe_params['p'] = 1
@@ -353,15 +358,53 @@ def _probe_total_count(session, sonar_url, headers, base_params, args, project_k
         resp = session.get(sonar_url, headers=headers, params=probe_params, timeout=30)  # NOSONAR
         if resp.status_code == 200:
             return resp.json().get('total', 0)
-        logger.error(f"❌ Probe request failed: HTTP {resp.status_code}")
-        sys.exit(1)
+        if fail_on_error:
+            logger.error(f"❌ Probe request failed: HTTP {resp.status_code}")
+            sys.exit(1)
+        logger.warning(f"⚠️ Probe skipped (HTTP {resp.status_code}) for params {base_params.get('pullRequest', 'Main')}")
+        return 0
     except Exception as e:
-        logger.error(f"❌ Failed to reach SonarQube API at {sonar_url}: {e}")
-        sys.exit(1)
+        if fail_on_error:
+            logger.error(f"❌ Failed to reach SonarQube API at {sonar_url}: {e}")
+            sys.exit(1)
+        logger.warning(f"⚠️ Probe skipped due to error: {e}")
+        return 0
 
 
-def _paginate_direct(session, sonar_url, headers, base_params, args, total_available, csv_file, pbar):
-    page, total_count, buffer, mode = 1, 0, [], 'w'
+def _discover_open_prs(session, sonar_url, headers, project_key, args):
+    """Discover unmerged/open PRs analyzed in SonarQube/SonarCloud."""
+    if args.pr:
+        return [p.strip() for p in args.pr.split(',') if p.strip()]
+    if not args.include_open_prs:
+        return []
+
+    gh_open = None
+    try:
+        proc = subprocess.run(
+            ['gh', 'pr', 'list', '--state', 'open', '--json', 'number', '--jq', '.[].number'],
+            cwd=REPO_ROOT, capture_output=True, text=True, timeout=15
+        )
+        if proc.returncode == 0:
+            gh_open = {line.strip() for line in proc.stdout.splitlines() if line.strip()}
+    except Exception:
+        gh_open = None
+
+    pr_list_url = sonar_url.replace('/api/issues/search', '/api/project_pull_requests/list')
+    sonar_prs = []
+    try:
+        resp = session.get(pr_list_url, headers=headers, params={'project': project_key}, timeout=20)
+        if resp.status_code == 200:
+            sonar_prs = [str(pr.get('key')) for pr in resp.json().get('pullRequests', []) if pr.get('key')]
+    except Exception as e:
+        logger.warning(f"⚠️ Could not list Sonar PRs: {e}")
+
+    if gh_open is not None:
+        return [p for p in sonar_prs if p in gh_open] if sonar_prs else sorted(gh_open)
+    return sonar_prs
+
+
+def _paginate_direct(session, sonar_url, headers, base_params, args, total_available, csv_file, pbar, pull_request=None, initial_mode='w'):
+    page, total_count, buffer, mode = 1, 0, [], initial_mode
     while True:
         p = dict(base_params)
         p['p'] = page
@@ -378,7 +421,7 @@ def _paginate_direct(session, sonar_url, headers, base_params, args, total_avail
             if not raw_issues:
                 break
 
-            items = [flatten_issue(i) for i in raw_issues]
+            items = [flatten_issue(i, pull_request=pull_request) for i in raw_issues]
             buffer.extend(items)
             total_count += len(items)
 
@@ -398,11 +441,11 @@ def _paginate_direct(session, sonar_url, headers, base_params, args, total_avail
     return total_count
 
 
-def _paginate_by_date(session, sonar_url, headers, base_params, args, csv_file, pbar):
+def _paginate_by_date(session, sonar_url, headers, base_params, args, csv_file, pbar, pull_request=None, initial_mode='w'):
     start_dt = datetime.strptime(args.start_date or '2000-01-01', '%Y-%m-%d')
     end_dt = datetime.strptime(args.end_date or datetime.now().strftime('%Y-%m-%d'), '%Y-%m-%d')
     delta = timedelta(days=30)
-    curr_start, total_count, buffer, mode = start_dt, 0, [], 'w'
+    curr_start, total_count, buffer, mode = start_dt, 0, [], initial_mode
 
     while curr_start < end_dt:
         curr_end = min(curr_start + delta, end_dt)
@@ -418,7 +461,7 @@ def _paginate_by_date(session, sonar_url, headers, base_params, args, csv_file, 
                     break
                 raw = resp.json().get('issues', [])
                 if raw:
-                    items = [flatten_issue(i) for i in raw]
+                    items = [flatten_issue(i, pull_request=pull_request) for i in raw]
                     buffer.extend(items)
                     total_count += len(items)
                     if pbar:
@@ -466,10 +509,10 @@ def _apply_incremental(project_key, args):
             args.start_date = last_info['last_export_date']
 
 
-def _run_pagination(session, sonar_url, headers, base_params, args, total_available, csv_file, pbar):
+def _run_pagination(session, sonar_url, headers, base_params, args, total_available, csv_file, pbar, pull_request=None, initial_mode='w'):
     if total_available <= 10000 and not (args.start_date and args.end_date):
-        return _paginate_direct(session, sonar_url, headers, base_params, args, total_available, csv_file, pbar)
-    return _paginate_by_date(session, sonar_url, headers, base_params, args, csv_file, pbar)
+        return _paginate_direct(session, sonar_url, headers, base_params, args, total_available, csv_file, pbar, pull_request=pull_request, initial_mode=initial_mode)
+    return _paginate_by_date(session, sonar_url, headers, base_params, args, csv_file, pbar, pull_request=pull_request, initial_mode=initial_mode)
 
 
 def main():
@@ -481,6 +524,8 @@ def main():
         sys.exit(1)
 
     final_file, csv_file = _resolve_paths(args)
+    if csv_file.exists():
+        csv_file.unlink()
     headers = {
         'Authorization': f'Basic {base64.b64encode(f"{token}:".encode()).decode()}',
         'Accept': 'application/json'
@@ -490,16 +535,31 @@ def main():
     _apply_incremental(project_key, args)
 
     total_available = _probe_total_count(session, sonar_url, headers, base_params, args, project_key)
+    open_prs = _discover_open_prs(session, sonar_url, headers, project_key, args)
 
     logger.info("=" * 70)
-    logger.info(f"🚀 Starting SonarQube Open Issues Export: {project_key} ({total_available:,} issues)")
+    logger.info(f"🚀 Starting SonarQube Open Issues Export: {project_key} ({total_available:,} main issues, {len(open_prs)} open PR(s))")
     logger.info("=" * 70)
 
     pbar = tqdm(total=total_available, desc="Exporting open issues", unit=" issues") if TQDM_AVAILABLE else None
-    total_count = _run_pagination(session, sonar_url, headers, base_params, args, total_available, csv_file, pbar)
+    total_count = 0
+    if total_available > 0:
+        total_count += _run_pagination(session, sonar_url, headers, base_params, args, total_available, csv_file, pbar, pull_request=None, initial_mode='w')
 
     if pbar:
         pbar.close()
+
+    for pr_num in open_prs:
+        pr_params = dict(base_params)
+        pr_params['pullRequest'] = str(pr_num)
+        pr_total = _probe_total_count(session, sonar_url, headers, pr_params, args, project_key, fail_on_error=False)
+        if pr_total > 0:
+            logger.info(f"🔀 Exporting {pr_total:,} issues from unmerged PR #{pr_num}...")
+            mode = 'a' if csv_file.exists() else 'w'
+            pr_pbar = tqdm(total=pr_total, desc=f"PR #{pr_num}", unit=" issues") if TQDM_AVAILABLE else None
+            total_count += _run_pagination(session, sonar_url, headers, pr_params, args, pr_total, csv_file, pr_pbar, pull_request=pr_num, initial_mode=mode)
+            if pr_pbar:
+                pr_pbar.close()
 
     _finalize_export(csv_file, final_file, args, project_key, total_count)
 

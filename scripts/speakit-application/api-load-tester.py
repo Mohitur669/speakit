@@ -133,6 +133,16 @@ def redact_query_values(path: str) -> str:
     return re.sub(r"([?&][^=]+=)[^&]+", r"\1***", path)
 
 
+def _safe_project_path(raw_path: Path | str) -> Path:
+    """Canonicalize path and verify it resides inside PROJECT_ROOT (prevents path traversal)."""
+    root = Path(os.path.realpath(PROJECT_ROOT))
+    p = Path(raw_path)
+    candidate = Path(os.path.realpath(p if p.is_absolute() else (root / p)))
+    if candidate != root and not str(candidate).startswith(str(root) + os.sep):
+        raise ValueError(f"Blocked path outside project root: {candidate}")
+    return candidate
+
+
 def is_excluded_endpoint(method: str, path: str, raw_url: str) -> Tuple[bool, str]:
     m = method.upper()
     clean_path = strip_query(path)
@@ -148,10 +158,11 @@ def is_excluded_endpoint(method: str, path: str, raw_url: str) -> Tuple[bool, st
 
 def load_postman_endpoints(collection_path: Path) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """Parse speakit-postman-collection.json into included and excluded endpoint lists."""
-    if not collection_path.exists():
-        raise FileNotFoundError(f"Postman collection not found: {collection_path}")
+    safe_path = _safe_project_path(collection_path)
+    if not safe_path.exists():
+        raise FileNotFoundError(f"Postman collection not found: {safe_path}")
 
-    with open(collection_path, "r", encoding="utf-8") as f:
+    with open(safe_path, "r", encoding="utf-8") as f:
         col = json.load(f)
 
     included: List[Dict[str, Any]] = []
@@ -193,12 +204,13 @@ def load_postman_endpoints(collection_path: Path) -> Tuple[List[Dict[str, Any]],
 
 def load_iteration_data(data_path: Path) -> List[Dict[str, Any]]:
     """Load Postman Runner iteration data JSON."""
-    if not data_path.exists():
-        raise FileNotFoundError(f"Iteration data file not found: {data_path}")
-    with open(data_path, "r", encoding="utf-8") as f:
+    safe_path = _safe_project_path(data_path)
+    if not safe_path.exists():
+        raise FileNotFoundError(f"Iteration data file not found: {safe_path}")
+    with open(safe_path, "r", encoding="utf-8") as f:
         data = json.load(f)
     if not isinstance(data, list) or not data:
-        raise ValueError(f"Iteration data must be a non-empty JSON array: {data_path}")
+        raise ValueError(f"Iteration data must be a non-empty JSON array: {safe_path}")
     return data
 
 
@@ -779,9 +791,10 @@ class LoadTestRunner:
 
 
 def export_csv_reports(summary: Dict[str, Any], raw_results: List[Dict[str, Any]], output_dir: Path, stamp: str) -> Tuple[Path, Path]:
-    output_dir.mkdir(parents=True, exist_ok=True)
-    summary_csv = output_dir / f"api-load-test-summary_{stamp}.csv"
-    raw_csv = output_dir / f"api-load-test-requests_{stamp}.csv"
+    safe_dir = _safe_project_path(output_dir)
+    safe_dir.mkdir(parents=True, exist_ok=True)
+    summary_csv = _safe_project_path(safe_dir / f"api-load-test-summary_{stamp}.csv")
+    raw_csv = _safe_project_path(safe_dir / f"api-load-test-requests_{stamp}.csv")
 
     summary_fields = [
         "target_url", "folder", "endpoint_name", "method", "endpoint",
@@ -813,8 +826,9 @@ def export_excel_report(
     output_dir: Path,
     stamp: str,
 ) -> Path:
-    output_dir.mkdir(parents=True, exist_ok=True)
-    xlsx_path = output_dir / f"api-load-test-report_{stamp}.xlsx"
+    safe_dir = _safe_project_path(output_dir)
+    safe_dir.mkdir(parents=True, exist_ok=True)
+    xlsx_path = _safe_project_path(safe_dir / f"api-load-test-report_{stamp}.xlsx")
 
     wb = Workbook()
     header_fill = PatternFill(start_color="0F172A", end_color="0F172A", fill_type="solid")
