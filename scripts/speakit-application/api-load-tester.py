@@ -23,6 +23,7 @@ import json
 import logging
 import math
 import os
+import re
 import secrets
 import sys
 import threading
@@ -125,6 +126,11 @@ def normalize_postman_path(raw_url: str) -> str:
 
 def strip_query(path: str) -> str:
     return path.split("?", 1)[0]
+
+
+def redact_query_values(path: str) -> str:
+    """Redact query parameter values so PII/emails/phones are not persisted in reports."""
+    return re.sub(r"([?&][^=]+=)[^&]+", r"\1***", path)
 
 
 def is_excluded_endpoint(method: str, path: str, raw_url: str) -> Tuple[bool, str]:
@@ -261,7 +267,7 @@ class LoadTestRunner:
             "endpoint_name": endpoint_name,
             "method": method,
             "endpoint": strip_query(path),
-            "full_path": path,
+            "full_path": redact_query_values(path),
             "status_code": status_code,
             "latency_ms": round(latency_ms, 2),
             "bytes": resp_bytes,
@@ -272,9 +278,9 @@ class LoadTestRunner:
             self.results.append(row)
             self.covered_keys.add((method.upper(), strip_query(path)))
         log.info(
-            "%s %s -> %s (%.1fms) [%s]",
+            "%s [%s] -> %s (%.1fms) [%s]",
             method,
-            strip_query(path),
+            endpoint_name,
             status_code,
             latency_ms,
             outcome,
