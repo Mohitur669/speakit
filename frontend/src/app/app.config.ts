@@ -74,6 +74,11 @@ const routes = [
     canActivate: [authGuard]
   },
   {
+    path: 'audio-tools',
+    loadComponent: () => import('./features/audio-tools/audio-tools.component').then(m => m.AudioToolsComponent),
+    canActivate: [authGuard]
+  },
+  {
     path: 'settings/profile',
     loadComponent: () => import('./features/user/profile-settings/profile-settings.component').then(m => m.ProfileSettingsComponent),
     canActivate: [authGuard]

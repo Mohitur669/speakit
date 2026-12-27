@@ -1,30 +1,62 @@
 /**
- * Manages application dark/light theme state, persists
- * user preference to localStorage, syncs with system preference.
+ * Manages application theme preference ('system' | 'light' | 'dark'),
+ * persists user preference to localStorage, and syncs .dark and [data-theme].
  */
-import { Injectable, signal, effect } from '@angular/core';
+import { Injectable, signal, computed, effect } from '@angular/core';
+
+export type ThemePreference = 'system' | 'light' | 'dark';
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
-  isDarkMode = signal<boolean>(
-    localStorage.getItem('theme') === 'dark' ||
-    (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  private mediaQuery =
+    typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(prefers-color-scheme: dark)')
+      : null;
+
+  private systemPrefersDark = signal<boolean>(this.mediaQuery?.matches ?? false);
+
+  themePreference = signal<ThemePreference>(this.readInitialPreference());
+
+  isDarkMode = computed<boolean>(
+    () =>
+      this.themePreference() === 'dark' ||
+      (this.themePreference() === 'system' && this.systemPrefersDark()),
   );
 
   constructor() {
+    this.mediaQuery?.addEventListener('change', (e) => {
+      this.systemPrefersDark.set(e.matches);
+    });
+
     effect(() => {
+      const pref = this.themePreference();
       const isDark = this.isDarkMode();
-      if (isDark) {
-        document.documentElement.classList.add('dark');
-        localStorage.setItem('theme', 'dark');
+      const root = document.documentElement;
+
+      root.classList.toggle('dark', isDark);
+      root.setAttribute('data-theme', isDark ? 'dark' : 'light');
+
+      if (pref === 'system') {
+        localStorage.removeItem('theme');
       } else {
-        document.documentElement.classList.remove('dark');
-        localStorage.setItem('theme', 'light');
+        localStorage.setItem('theme', pref);
       }
     });
   }
 
+  setTheme(pref: ThemePreference): void {
+    this.themePreference.set(pref);
+  }
+
   toggleTheme(): void {
-    this.isDarkMode.update(v => !v);
+    this.themePreference.set(this.isDarkMode() ? 'light' : 'dark');
+  }
+
+  private readInitialPreference(): ThemePreference {
+    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('theme') : null;
+    if (saved === 'light' || saved === 'dark') {
+      return saved;
+    }
+    return 'system';
   }
 }

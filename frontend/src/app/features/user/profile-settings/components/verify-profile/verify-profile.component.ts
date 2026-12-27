@@ -12,28 +12,22 @@ import { subscribeOtpAction } from '../../../../../shared';
   standalone: true,
   imports: [CommonModule, FormsModule, NavbarComponent],
   template: `
-    <div class="min-h-screen bg-primary-50 dark:bg-primary-950 flex flex-col">
-      <app-navbar></app-navbar>
+    <div class="min-h-screen bg-[var(--m-sheet)] text-[var(--m-ink)] flex flex-col font-sans antialiased">
+      <app-navbar mode="studio"></app-navbar>
 
-      <div class="flex-1 flex items-center justify-center p-4">
-        <div class="w-full max-w-md bg-white dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-700 shadow-xl overflow-hidden p-8">
-          
-          <div class="text-center mb-8">
-            <div class="w-16 h-16 bg-brand-blue/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg class="w-8 h-8 text-brand-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
-              </svg>
-            </div>
-            <h2 class="text-2xl font-bold text-primary-900 dark:text-white">Verify Changes</h2>
-            <p class="text-sm text-primary-500 dark:text-primary-400 mt-2">
-              We've sent a verification code to your new email address. Please enter it below.
+      <div class="flex-1 flex items-center justify-center p-4 sm:p-8">
+        <div class="w-full max-w-[420px] bg-[var(--m-card)] rounded-[8px] border border-[var(--m-border)] p-[28px] flex flex-col gap-[18px]">
+          <div class="flex flex-col gap-1.5">
+            <h2 class="font-display text-[22px] font-bold text-[var(--m-ink)] leading-tight">Verify Changes</h2>
+            <p class="text-[13px]/[20px] text-[var(--m-muted)]">
+              Enter the 6-digit verification code sent to your new email address to confirm your profile update.
             </p>
           </div>
 
-          <form (submit)="onSubmit()" class="space-y-6">
-            <div>
-              <label for="vp-otp" class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2">
-                Verification Code <span class="text-red-500">*</span>
+          <form (submit)="onSubmit()" class="flex flex-col gap-[18px]">
+            <div class="flex flex-col gap-1.5">
+              <label for="vp-otp" class="text-[12px] font-semibold text-[var(--m-muted)]">
+                Verification Code
               </label>
               <input
                 id="vp-otp"
@@ -44,51 +38,50 @@ import { subscribeOtpAction } from '../../../../../shared';
                 autocomplete="one-time-code"
                 required
                 maxlength="6"
-                placeholder="Enter 6-digit code"
-                class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors text-center tracking-[0.5em] text-lg font-mono"
+                placeholder="000000"
+                class="w-full h-[48px] px-4 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] placeholder-[var(--m-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors text-center tracking-[0.45em] text-[18px] font-display font-semibold tabular-nums"
               />
             </div>
 
             @if (error()) {
-              <div role="alert" class="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm">
+              <div role="alert" class="p-3 rounded-[6px] bg-[var(--m-tint-danger)] border border-[var(--m-border-danger)] text-[var(--m-danger-text)] text-sm">
                 {{ error() }}
               </div>
             }
 
-            <button
-              type="submit"
-              [disabled]="loading() || otp.length !== 6"
-              class="w-full min-h-[44px] py-3 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold shadow-sm transition-colors flex justify-center items-center gap-2"
-            >
-              @if (loading()) {
-                <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                </svg>
-              }
-              Verify Code
-            </button>
-          </form>
-
-          <div class="mt-8 pt-6 border-t border-primary-100 dark:border-primary-800 text-center space-y-2">
-            <p class="text-sm text-primary-600 dark:text-primary-400">
-              Didn't receive the code?
+            <div class="flex gap-[10px]">
               <button
                 type="button"
-                (click)="onResend()"
-                [disabled]="resendCooldown() > 0 || resending()"
-                class="min-h-[44px] px-2 text-[#6366F1] dark:text-indigo-400 hover:underline font-medium disabled:opacity-50 disabled:cursor-not-allowed ml-1"
+                (click)="onCancel()"
+                class="flex-1 h-[42px] px-[18px] rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] text-[14px] font-medium text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors cursor-pointer"
               >
-                {{ resendCooldown() > 0 ? 'Resend in ' + resendCooldown() + 's' : 'Resend Code' }}
+                Discard Updates
               </button>
-            </p>
-            
+              <button
+                type="submit"
+                [disabled]="loading() || otp.length !== 6"
+                class="flex-1 h-[42px] px-[18px] rounded-[6px] bg-[#0F52BA] hover:bg-[#1967D2] disabled:opacity-50 disabled:cursor-not-allowed text-white text-[14px] font-semibold transition-colors flex justify-center items-center gap-2 cursor-pointer"
+              >
+                @if (loading()) {
+                  <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                  </svg>
+                }
+                Confirm Changes
+              </button>
+            </div>
+          </form>
+
+          <div class="pt-4 border-t border-[var(--m-border)] flex items-center justify-center text-[13px] text-[var(--m-muted)]">
+            <span>Didn't receive the code?</span>
             <button
               type="button"
-              (click)="onCancel()"
-              class="min-h-[44px] px-3 text-sm text-red-600 dark:text-red-400 hover:underline font-medium"
+              (click)="onResend()"
+              [disabled]="resendCooldown() > 0 || resending()"
+              class="px-2 text-[var(--m-cobalt-text)] hover:underline font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
-              Cancel Profile Updates
+              {{ resendCooldown() > 0 ? 'Resend in ' + resendCooldown() + 's' : 'Resend Code' }}
             </button>
           </div>
         </div>
@@ -96,29 +89,27 @@ import { subscribeOtpAction } from '../../../../../shared';
 
       <!-- Discard Confirmation Modal -->
       @if (showDiscardModal()) {
-        <div role="dialog" aria-modal="true" aria-labelledby="discard-updates-title" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary-900/50 backdrop-blur-sm motion-safe:animate-fade-in">
-          <div class="bg-white dark:bg-primary-900 rounded-2xl shadow-xl max-w-sm w-full overflow-hidden border border-primary-200 dark:border-primary-700 motion-safe:animate-slide-up">
-            <div class="p-6">
-              <h3 id="discard-updates-title" class="text-xl font-bold text-primary-900 dark:text-white mb-2">Cancel Updates?</h3>
-              <p class="text-primary-600 dark:text-primary-400 text-sm mb-6">
-                Are you sure you want to discard your profile changes? This action cannot be undone.
-              </p>
-              <div class="flex gap-3">
-                <button
-                  type="button"
-                  (click)="showDiscardModal.set(false)"
-                  class="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-primary-100 dark:bg-primary-800 text-primary-700 dark:text-primary-300 font-medium hover:bg-primary-200 dark:hover:bg-primary-700 transition-colors"
-                >
-                  Keep Editing
-                </button>
-                <button
-                  type="button"
-                  (click)="confirmCancel()"
-                  class="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-red-600 text-white font-medium hover:bg-red-700 transition-colors"
-                >
-                  Discard
-                </button>
-              </div>
+        <div role="dialog" aria-modal="true" aria-labelledby="discard-updates-title" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm motion-safe:animate-fade-in">
+          <div class="bg-[var(--m-card)] rounded-[8px] shadow-[var(--shadow-elevated)] max-w-[400px] w-full overflow-hidden border border-[var(--m-border)] p-6 motion-safe:animate-slide-up">
+            <h3 id="discard-updates-title" class="font-display text-[16px] font-bold text-[var(--m-danger-text)] mb-2">Discard Profile Updates?</h3>
+            <p class="text-[13px]/[19px] text-[var(--m-muted)] mb-5">
+              Are you sure you want to discard your profile changes? This action cannot be undone.
+            </p>
+            <div class="flex justify-end gap-2.5">
+              <button
+                type="button"
+                (click)="showDiscardModal.set(false)"
+                class="h-[36px] px-4 rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] text-[12px] text-[var(--m-ink)] font-semibold hover:bg-[var(--m-control)] transition-colors cursor-pointer"
+              >
+                Keep Editing
+              </button>
+              <button
+                type="button"
+                (click)="confirmCancel()"
+                class="h-[36px] px-4 rounded-[6px] bg-[var(--m-danger-text)] text-white text-[12px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+              >
+                Discard
+              </button>
             </div>
           </div>
         </div>

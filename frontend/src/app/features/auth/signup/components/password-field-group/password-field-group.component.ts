@@ -8,16 +8,16 @@ import { isPasswordValid, PasswordRequirementsComponent } from '../../../../../s
   standalone: true,
   imports: [FormsModule, PasswordRequirementsComponent],
   template: `
-    <div class="space-y-5">
+    <div class="space-y-4">
       <div>
-        <div class="flex items-center justify-between mb-2">
-          <label for="signup-password" class="block text-sm font-medium text-primary-700 dark:text-primary-300"
+        <div class="flex items-center justify-between mb-1.5">
+          <label for="signup-password" class="block text-xs font-semibold text-[var(--m-muted)]"
             >Password</label
           >
           <button
             type="button"
             (click)="showPolicyModal.emit(true)"
-            class="text-xs font-semibold text-[#6366F1] dark:text-indigo-400 hover:underline"
+            class="text-xs font-semibold text-[var(--m-cobalt-text)] hover:underline"
           >
             Password Policy
           </button>
@@ -33,16 +33,16 @@ import { isPasswordValid, PasswordRequirementsComponent } from '../../../../../s
             autocomplete="new-password"
             required
             placeholder="••••••••"
-            class="w-full min-h-[44px] pl-4 pr-12 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
+            class="w-full min-h-[42px] pl-3.5 pr-12 py-2.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors"
           />
           <button
             type="button"
             (click)="showPassword.update(v => !v)"
             [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
-            class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-primary-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"
+            class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-[var(--m-muted)] hover:text-[var(--m-ink)] transition-colors"
           >
             @if (!showPassword()) {
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   stroke-linecap="round"
                   stroke-linejoin="round"
@@ -58,7 +58,7 @@ import { isPasswordValid, PasswordRequirementsComponent } from '../../../../../s
               </svg>
             }
             @if (showPassword()) {
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   stroke-linecap="round"
                   stroke-linejoin="round"
@@ -72,7 +72,7 @@ import { isPasswordValid, PasswordRequirementsComponent } from '../../../../../s
       </div>
 
       <div>
-        <label for="signup-confirm-password" class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2"
+        <label for="signup-confirm-password" class="block text-xs font-semibold text-[var(--m-muted)] mb-1.5"
           >Confirm Password</label
         >
         <div class="relative">
@@ -85,16 +85,16 @@ import { isPasswordValid, PasswordRequirementsComponent } from '../../../../../s
             autocomplete="new-password"
             required
             placeholder="••••••••"
-            class="w-full min-h-[44px] pl-4 pr-12 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
+            class="w-full min-h-[42px] pl-3.5 pr-12 py-2.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors"
           />
           <button
             type="button"
             (click)="showConfirmPassword.update(v => !v)"
             [attr.aria-label]="showConfirmPassword() ? 'Hide confirm password' : 'Show confirm password'"
-            class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-primary-400 hover:text-primary-600 dark:hover:text-primary-300 transition-colors"
+            class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-[var(--m-muted)] hover:text-[var(--m-ink)] transition-colors"
           >
             @if (!showConfirmPassword()) {
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   stroke-linecap="round"
                   stroke-linejoin="round"
@@ -110,7 +110,7 @@ import { isPasswordValid, PasswordRequirementsComponent } from '../../../../../s
               </svg>
             }
             @if (showConfirmPassword()) {
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   stroke-linecap="round"
                   stroke-linejoin="round"

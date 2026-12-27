@@ -26,63 +26,42 @@ The platform coordinates three interconnected application surfaces:
 
 ```mermaid
 flowchart TD
-    subgraph Clients["Client Surfaces"]
-        Web["Angular 21 SPA (Web Browser)\nSignals, Tailwind CSS, RxJS"]
-        iOS["Native iOS App (SwiftUI / Swift 6)\nAVFoundation, Keychain, StoreKit 2"]
-        ThirdParty["External Automated Scripts / Postman"]
+    subgraph Clients["Clients"]
+        Web["Angular 21 SPA"]
+        iOS["Native iOS (SwiftUI / Swift 6)"]
+        API["Third-Party Scripts / Postman"]
     end
 
-    subgraph Edge["Edge & Reverse Proxy Layer"]
-        CF["Cloudflare Edge (WAF, SSL, CDN Caching)"]
-        Traefik["Traefik v3 / Nginx Reverse Proxy\nSSL Termination & Path Routing"]
+    subgraph Edge["Edge & Proxy"]
+        CF["Cloudflare (WAF / SSL / CDN)"]
+        Proxy["Traefik v3 / Nginx"]
     end
 
-    subgraph BackendCore["Spring Boot Application Layer (Java 25 / Spring Boot 4.x)"]
-        ReqLog["RequestLoggingFilter\nMDC Correlation Tracing (X-Request-ID)"]
-        JwtFilter["JwtAuthenticationFilter\nStateless JWT & Session Version Validation"]
-        RateAspect["RateLimitAspect (@RateLimited)\nBucket4j Composite Identity Limiter (IP + User ID)"]
-
-        subgraph Controllers["REST & WebSocket Controllers"]
-            AuthCtrl["AuthController (/api/auth)"]
-            UserCtrl["UserController (/api/v1/users)"]
-            TtsCtrl["TtsController (/api/tts)"]
-            SttCtrl["SttController (/api/stt)"]
-            HistCtrl["HistoryController (/api/history)"]
-            PayCtrl["PaymentController (/api/v1/payments)"]
-            HookCtrl["WebhookController (/api/v1/webhooks)"]
-            ParamCtrl["SystemParameterController (/api/system-parameters)"]
-            ContactCtrl["ContactController (/api/contact)"]
-            AdminCtrl["LogBackupController (/api/admin/logs)"]
-            WsHandlers["WebSocket Handlers (/ws/*)"]
-        end
+    subgraph Backend["Spring Boot 4.x / Java 25"]
+        Filters["RequestLoggingFilter → JwtAuthenticationFilter → RateLimitAspect"]
+        Controllers["REST & WebSocket Controllers<br/>Auth · Users · TTS · STT · History<br/>Payments · Webhooks · Parameters<br/>Contact · Admin · WebSocket"]
     end
 
-    subgraph Persistence["Storage & Database Layer"]
-        Postgres[(PostgreSQL 16+\nFlyway Migrations V1 & V2)]
-        CaffeineCache["Caffeine Cache (30-min TTL)\nUserSession, SystemParams, Bucket4j"]
-        R2[(Cloudflare R2 Object Storage\nAvatars, Audio, Log Backups)]
+    subgraph Storage["Persistence"]
+        DB[("PostgreSQL 16+ / Flyway")]
+        Cache["Caffeine Cache (30-min TTL)"]
+        R2[("Cloudflare R2")]
     end
 
-    subgraph Providers["External AI & Payment Infrastructure"]
-        Polly["AWS Polly (Standard & Neural TTS)"]
-        Eleven["ElevenLabs (Natural Voices, Audio Isolation, STS)"]
-        Sarvam["Sarvam AI (Bulbul TTS, Saaras STT, Translate)"]
-        Razorpay["Razorpay Gateway (Web Subscriptions)"]
-        AppleIAP["Apple App Store Server (StoreKit 2 Receipts)"]
-        SES["Amazon SES / Resend (Transactional OTPs)"]
+    subgraph Providers["External Providers"]
+        AI["AWS Polly · ElevenLabs · Sarvam AI"]
+        Payments["Razorpay · Apple StoreKit 2"]
+        Email["Amazon SES / Resend"]
     end
 
     Clients -->|HTTPS / WSS| CF
-    CF --> Traefik
-    Traefik --> ReqLog
-    ReqLog --> JwtFilter
-    JwtFilter --> RateAspect
-    RateAspect --> Controllers
-
-    Controllers --> Postgres
-    Controllers --> CaffeineCache
+    CF --> Proxy --> Filters --> Controllers
+    Controllers --> DB
+    Controllers --> Cache
     Controllers --> R2
-    Controllers --> Providers
+    Controllers --> AI
+    Controllers --> Payments
+    Controllers --> Email
 ```
 
 ---

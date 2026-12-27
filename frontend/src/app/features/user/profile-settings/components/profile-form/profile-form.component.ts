@@ -22,26 +22,34 @@ import { CountrySelectorComponent } from '../../../../../shared/components/count
     CountrySelectorComponent
   ],
   template: `
-    <section class="space-y-6">
-      <div class="flex items-center gap-2 border-b border-primary-100 dark:border-primary-800 pb-2">
-        <svg class="w-5 h-5 text-brand-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-          ></path>
-        </svg>
-        <h2 class="text-lg font-semibold text-primary-800 dark:text-primary-200">
-          Basic Information
-        </h2>
-      </div>
+    <section class="flex flex-col gap-[20px]">
+      <h2 class="font-display text-[18px] font-bold text-[var(--m-ink)]">
+        Account Details
+      </h2>
 
-      <div class="grid grid-cols-1 gap-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-[16px]">
+        <!-- Full Name -->
         <div>
-          <label for="prof-username" class="block text-sm font-semibold text-primary-700 dark:text-primary-300 mb-2"
-            >Username</label
-          >
+          <label for="prof-fullname" class="block text-[12px] font-semibold text-[var(--m-muted)] mb-[6px]">
+            Full Name
+          </label>
+          <input
+            id="prof-fullname"
+            [(ngModel)]="fullName"
+            (ngModelChange)="fullNameChange.emit($event)"
+            name="fullName"
+            type="text"
+            autocomplete="name"
+            placeholder="Your full name"
+            class="w-full h-[42px] px-[14px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-[14px] focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors"
+          />
+        </div>
+
+        <!-- Username -->
+        <div>
+          <label for="prof-username" class="block text-[12px] font-semibold text-[var(--m-muted)] mb-[6px]">
+            Username
+          </label>
           <input
             id="prof-username"
             [(ngModel)]="username"
@@ -50,18 +58,19 @@ import { CountrySelectorComponent } from '../../../../../shared/components/count
             type="text"
             autocomplete="username"
             required
-            class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
-            [ngClass]="{ 'border-red-500': usernameTaken }"
+            class="w-full h-[42px] px-[14px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-[14px] focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors"
+            [ngClass]="{ 'border-[var(--m-danger-text)]': usernameTaken }"
           />
           @if (usernameTaken) {
-            <p class="text-xs text-red-600 dark:text-red-400 mt-1">Username is already taken</p>
+            <p class="text-xs text-[var(--m-danger-text)] mt-1">Username is already taken</p>
           }
         </div>
 
+        <!-- Verified Email -->
         <div>
-          <label for="prof-email" class="block text-sm font-semibold text-primary-700 dark:text-primary-300 mb-2"
-            >Email Address</label
-          >
+          <label for="prof-email" class="block text-[12px] font-semibold text-[var(--m-muted)] mb-[6px]">
+            Verified Email
+          </label>
           <input
             id="prof-email"
             [(ngModel)]="email"
@@ -70,23 +79,19 @@ import { CountrySelectorComponent } from '../../../../../shared/components/count
             type="email"
             autocomplete="email"
             required
-            class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors lowercase"
-            [ngClass]="{ 'border-red-500': emailTaken }"
+            class="w-full h-[42px] px-[14px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-[14px] focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors lowercase"
+            [ngClass]="{ 'border-[var(--m-danger-text)]': emailTaken }"
           />
           @if (emailTaken) {
-            <p class="text-xs text-red-600 dark:text-red-400 mt-1">Email is already taken</p>
+            <p class="text-xs text-[var(--m-danger-text)] mt-1">Email is already taken</p>
           }
         </div>
 
-        <div class="md:col-span-2">
-          <div class="flex items-center justify-between mb-2">
-            <label for="prof-phone" class="block text-sm font-semibold text-primary-700 dark:text-primary-300">
-              Phone Number
-            </label>
-            <span class="text-xs text-primary-500 dark:text-primary-400 font-normal">
-              Optional
-            </span>
-          </div>
+        <!-- Phone Number (IN +91) -->
+        <div>
+          <label for="prof-phone" class="block text-[12px] font-semibold text-[var(--m-muted)] mb-[6px]">
+            Phone Number (IN +91)
+          </label>
           <div class="flex items-stretch gap-2">
             <app-country-selector
               [selectedCountry]="selectedCountry"
@@ -107,12 +112,12 @@ import { CountrySelectorComponent } from '../../../../../shared/components/count
               inputmode="numeric"
               pattern="[0-9]*"
               placeholder="9876543210"
-              class="flex-1 min-w-0 min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white text-sm placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
-              [ngClass]="{ 'border-red-500': phoneTaken }"
+              class="flex-1 min-w-0 h-[42px] px-[14px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-[14px] focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors"
+              [ngClass]="{ 'border-[var(--m-danger-text)]': phoneTaken }"
             />
           </div>
           @if (phoneTaken) {
-            <p class="text-xs text-red-600 dark:text-red-400 mt-1">Phone number is already taken</p>
+            <p class="text-xs text-[var(--m-danger-text)] mt-1">Phone number is already taken</p>
           }
         </div>
       </div>
@@ -120,6 +125,7 @@ import { CountrySelectorComponent } from '../../../../../shared/components/count
   `,
 })
 export class ProfileFormComponent {
+  @Input() fullName = '';
   @Input() username = '';
   @Input() email = '';
   @Input() phoneNumber = '';
@@ -128,6 +134,7 @@ export class ProfileFormComponent {
   @Input() emailTaken = false;
   @Input() phoneTaken = false;
 
+  @Output() fullNameChange = new EventEmitter<string>();
   @Output() usernameChange = new EventEmitter<string>();
   @Output() emailChange = new EventEmitter<string>();
   @Output() phoneNumberChange = new EventEmitter<string>();

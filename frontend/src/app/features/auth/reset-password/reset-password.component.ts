@@ -21,118 +21,136 @@ import { PasswordPolicyModalComponent } from '../../../shared/components/passwor
     PasswordRequirementsComponent
   ],
   template: `
-    <div class="min-h-screen bg-primary-50 dark:bg-primary-950">
-      <app-navbar></app-navbar>
+    <div class="min-h-screen bg-[var(--m-bg)] text-[var(--m-ink)] flex flex-col">
+      <app-navbar mode="public"></app-navbar>
 
-      <div class="flex items-center justify-center px-4 py-16">
-        <div class="w-full max-w-md motion-safe:animate-fade-in">
-          <div class="bg-white dark:bg-primary-900 rounded-2xl border border-primary-200 dark:border-primary-700 shadow-xl overflow-hidden">
-            <div class="p-8 pb-0">
-              <h1 class="text-2xl font-bold text-primary-900 dark:text-white mb-2">Reset Password</h1>
-              <p class="text-primary-600 dark:text-primary-400 text-sm">
+      <div class="flex-1 flex flex-col lg:flex-row">
+        <aside
+          class="hidden lg:flex w-[540px] shrink-0 bg-[#111318] p-[56px] flex-col justify-center items-start"
+          aria-label="Reset password context"
+        >
+          <div class="w-full flex flex-col gap-[28px]">
+            <div class="inline-flex items-center gap-[10px] w-fit">
+              <span class="w-2 h-2 rounded-full bg-[#0D9468]" aria-hidden="true"></span>
+              <span class="text-[13px] font-medium text-white">Complete password reset</span>
+            </div>
+            <div class="flex flex-col gap-[14px]">
+              <h2 class="font-display text-[34px] leading-[41px] font-bold text-white">
+                Verify your OTP and rotate credentials.
+              </h2>
+              <p class="text-[15px] leading-[23px] text-[#A3ACB9]">
+                Enter your reset code and choose a strong new password. Previous signed-in devices will be signed out automatically.
+              </p>
+            </div>
+          </div>
+        </aside>
+
+        <main class="flex-1 flex items-center justify-center px-4 sm:px-8 lg:px-16 py-8 bg-[var(--m-bg)]">
+          <div class="w-full max-w-[440px] motion-safe:animate-fade-in">
+            <div class="mb-6">
+              <h1 class="font-display text-[28px] font-bold text-[var(--m-ink)] mb-1.5">Reset Password</h1>
+              <p class="text-[var(--m-muted)] text-[15px]">
                 Enter your reset code and choose a new secure password.
               </p>
             </div>
 
-            <div class="p-8">
-              <form (submit)="onSubmit()" class="space-y-5">
-                <div>
-                  <label for="reset-email" class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2">Email Address</label>
-                  <input
-                    id="reset-email"
-                    [(ngModel)]="email"
-                    name="email"
-                    type="email"
-                    autocomplete="email"
-                    required
-                    [readonly]="isEmailPrePopulated"
-                    [class.opacity-60]="isEmailPrePopulated"
-                    [class.cursor-not-allowed]="isEmailPrePopulated"
-                    placeholder="you@example.com"
-                    class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors lowercase"
-                  />
-                </div>
-
-                <div>
-                  <span class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2">Verification Code</span>
-                  <app-otp-input
-                    [disabled]="loading()"
-                    [hasError]="!!error()"
-                    (valueChange)="otp = $event"
-                  ></app-otp-input>
-                </div>
-
-                <div>
-                  <div class="flex justify-between items-center mb-2">
-                    <label for="reset-new-password" class="block text-sm font-medium text-primary-700 dark:text-primary-300">New Password</label>
-                    <button
-                      type="button"
-                      (click)="showPolicyModal.set(true)"
-                      class="text-xs text-[#6366F1] dark:text-indigo-400 font-semibold hover:underline"
-                    >
-                      Password Policy
-                    </button>
-                  </div>
-                  <input
-                    id="reset-new-password"
-                    [(ngModel)]="newPassword"
-                    name="newPassword"
-                    type="password"
-                    autocomplete="new-password"
-                    required
-                    placeholder="••••••••"
-                    class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
-                  />
-                </div>
-
-                <div>
-                  <label for="reset-confirm-password" class="block text-sm font-medium text-primary-700 dark:text-primary-300 mb-2">Confirm New Password</label>
-                  <input
-                    id="reset-confirm-password"
-                    [(ngModel)]="confirmPassword"
-                    name="confirmPassword"
-                    type="password"
-                    autocomplete="new-password"
-                    required
-                    placeholder="••••••••"
-                    class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-primary-50 dark:bg-primary-800 border border-primary-200 dark:border-primary-700 text-primary-900 dark:text-white placeholder-primary-400 focus:outline-none focus:ring-2 focus:ring-[#6366F1]/50 focus:border-[#6366F1] transition-colors"
-                  />
-                </div>
-
-                <app-password-requirements
-                  [password]="newPassword"
-                  [confirmPassword]="confirmPassword"
-                ></app-password-requirements>
-
-                @if (error()) {
-                  <div role="alert" class="p-4 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/30">
-                    <p class="text-sm text-red-600 dark:text-red-400">{{ error() }}</p>
-                  </div>
-                }
-
-                <button
-                  type="submit"
-                  [disabled]="loading() || !email || otp.length < 6 || !newPassword || newPassword !== confirmPassword || !isPasswordValid(newPassword)"
-                  class="w-full min-h-[44px] py-3 px-6 rounded-xl font-semibold text-white bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm active:scale-[0.98] flex items-center justify-center gap-2"
-                >
-                  @if (loading()) {
-                    <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                    </svg>
-                  }
-                  Reset Password
-                </button>
-              </form>
-
-              <div class="mt-6 text-center">
-                <a routerLink="/login" class="inline-flex items-center min-h-[44px] px-3 text-sm text-[#6366F1] dark:text-indigo-400 font-semibold hover:underline transition-colors">
-                  Back to Sign in
-                </a>
+            <form (submit)="onSubmit()" class="space-y-4">
+              <div>
+                <label for="reset-email" class="block text-xs font-semibold text-[var(--m-muted)] mb-1.5">Email Address</label>
+                <input
+                  id="reset-email"
+                  [(ngModel)]="email"
+                  name="email"
+                  type="email"
+                  autocomplete="email"
+                  required
+                  [readonly]="isEmailPrePopulated"
+                  [class.opacity-60]="isEmailPrePopulated"
+                  [class.cursor-not-allowed]="isEmailPrePopulated"
+                  placeholder="you@example.com"
+                  class="w-full min-h-[42px] px-3.5 py-2.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors lowercase"
+                />
               </div>
+
+              <div>
+                <span class="block text-xs font-semibold text-[var(--m-muted)] mb-2">Verification Code</span>
+                <app-otp-input
+                  [disabled]="loading()"
+                  [hasError]="!!error()"
+                  (valueChange)="otp = $event"
+                ></app-otp-input>
+              </div>
+
+              <div>
+                <div class="flex justify-between items-center mb-1.5">
+                  <label for="reset-new-password" class="block text-xs font-semibold text-[var(--m-muted)]">New Password</label>
+                  <button
+                    type="button"
+                    (click)="showPolicyModal.set(true)"
+                    class="text-xs text-[var(--m-cobalt-text)] font-semibold hover:underline"
+                  >
+                    Password Policy
+                  </button>
+                </div>
+                <input
+                  id="reset-new-password"
+                  [(ngModel)]="newPassword"
+                  name="newPassword"
+                  type="password"
+                  autocomplete="new-password"
+                  required
+                  placeholder="••••••••"
+                  class="w-full min-h-[42px] px-3.5 py-2.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors"
+                />
+              </div>
+
+              <div>
+                <label for="reset-confirm-password" class="block text-xs font-semibold text-[var(--m-muted)] mb-1.5">Confirm New Password</label>
+                <input
+                  id="reset-confirm-password"
+                  [(ngModel)]="confirmPassword"
+                  name="confirmPassword"
+                  type="password"
+                  autocomplete="new-password"
+                  required
+                  placeholder="••••••••"
+                  class="w-full min-h-[42px] px-3.5 py-2.5 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[var(--m-ink)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors"
+                />
+              </div>
+
+              <app-password-requirements
+                [password]="newPassword"
+                [confirmPassword]="confirmPassword"
+              ></app-password-requirements>
+
+              @if (error()) {
+                <div role="alert" class="p-3.5 rounded-[6px] bg-[var(--m-tint-danger)] border border-[var(--m-border-danger)]">
+                  <p class="text-sm text-[var(--m-danger-text)]">{{ error() }}</p>
+                </div>
+              }
+
+              <button
+                type="submit"
+                [disabled]="loading() || !email || otp.length < 6 || !newPassword || newPassword !== confirmPassword || !isPasswordValid(newPassword)"
+                class="w-full min-h-[44px] py-2.5 px-6 rounded-[6px] font-semibold text-sm text-white bg-[var(--m-cobalt)] hover:bg-[var(--m-cobalt-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+              >
+                @if (loading()) {
+                  <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                  </svg>
+                }
+                Reset Password
+              </button>
+            </form>
+
+            <div class="mt-6 text-center">
+              <a routerLink="/login" class="inline-flex items-center min-h-[40px] px-3 text-sm text-[var(--m-cobalt-text)] font-semibold hover:underline transition-colors">
+                Back to Sign in
+              </a>
             </div>
           </div>
-        </div>
+        </main>
       </div>
     </div>
 

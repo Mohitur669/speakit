@@ -4,6 +4,27 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { SttResult } from '../models/stt.models';
 
+export interface LiveSessionTurnPayload {
+  speaker: string;
+  sourceLanguage: string;
+  targetLanguage: string;
+  originalText: string;
+  translatedText?: string;
+}
+
+export interface SaveLiveSessionPayload {
+  id?: string;
+  sessionId?: string;
+  sessionType: 'CONVERSATION' | 'SOLO';
+  title: string;
+  language: string;
+  mode: string;
+  durationSeconds: number;
+  transcript: string;
+  characterCount: number;
+  turns?: LiveSessionTurnPayload[];
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -81,5 +102,25 @@ export class SttService {
       sourceLanguage,
       targetLanguage
     });
+  }
+
+  /**
+   * Persists a live transcription or two-speaker translation session to history.
+   */
+  saveLiveSession(payload: SaveLiveSessionPayload): Observable<unknown> {
+    return this.http.post(`${this.apiUrl}/live/session`, payload);
+  }
+
+  /**
+   * Builds the authenticated WebSocket URL for real-time PCM streaming (/ws/live-stt).
+   */
+  buildLiveSttWebSocketUrl(ticket: string, languageCode: string, mode = 'transcribe'): string {
+    const base = environment.apiUrl.replace(/^http/i, 'ws').replace(/\/$/, '');
+    const params = new URLSearchParams({
+      ticket,
+      language_code: languageCode,
+      mode,
+    });
+    return `${base}/ws/live-stt?${params.toString()}`;
   }
 }

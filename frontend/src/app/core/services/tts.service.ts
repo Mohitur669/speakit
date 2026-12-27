@@ -29,6 +29,17 @@ export interface TtsUsage {
   dailyLimit: number;
 }
 
+export interface UsageAnalyticsDto {
+  plan?: string;
+  monthlyLimit: number;
+  charactersUsed: number;
+  charactersRemaining: number;
+  usagePercentage: number;
+  burnRatePerDay?: number;
+  projectedDaysRemaining?: number;
+  daysRemainingInMonth?: number;
+}
+
 interface CachedVoices {
   voices: Voice[];
   timestamp: number;
@@ -247,6 +258,10 @@ export class TtsService {
 
   getUsage(): Observable<TtsUsage> {
     return this.http.get<TtsUsage>(`${this.baseUrl}/usage`);
+  }
+
+  getUsageAnalytics(): Observable<UsageAnalyticsDto> {
+    return this.http.get<UsageAnalyticsDto>(`${this.baseUrl}/usage/analytics`);
   }
 
   /**

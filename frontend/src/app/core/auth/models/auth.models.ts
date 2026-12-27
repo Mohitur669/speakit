@@ -11,6 +11,19 @@ export interface AuthResponse {
   idleTimeoutMs: number;
   pendingEmail?: string;
   emailVerified: boolean;
+  fullName?: string | null;
+  avatarUrl?: string | null;
+  avatarDailyLimit?: number | null;
+  avatarChangeCount?: number | null;
+}
+
+export interface AvatarResponse {
+  avatarUrl: string | null;
+  storageKey?: string | null;
+  action?: string | null;
+  dailyLimit: number;
+  remainingChangesToday: number;
+  updatedAt?: string | null;
 }
 
 /**
