@@ -185,14 +185,8 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
               }
 
               <div
-                class="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-[var(--m-border)]"
+                class="flex flex-wrap items-center justify-end gap-4 pt-4 border-t border-[var(--m-border)]"
               >
-                <a
-                  routerLink="/settings/profile/security-verify"
-                  class="text-[13px] font-semibold text-[var(--m-cobalt-text)] hover:underline"
-                >
-                  Change Email
-                </a>
                 <div class="flex items-center gap-[10px]">
                   <a
                     routerLink="/tts"
@@ -337,14 +331,19 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
   }
 
   hasChanges(): boolean {
-    const originalFullName = this.authService.currentUserFullName() || '';
-    const originalUsername = this.authService.currentUser() || '';
-    const originalEmail = this.authService.currentUserEmail() || '';
-    const originalPhone = this.authService.currentUserPhone() || '';
+    const originalFullName = (this.authService.currentUserFullName() || '').trim();
+    const originalUsername = (this.authService.currentUser() || '').trim().toLowerCase();
+    const originalEmail = (this.authService.currentUserEmail() || '').trim().toLowerCase();
+    const originalPhone = (this.authService.currentUserPhone() || '').trim();
     const currentPhone = this.phoneNumber && this.phoneNumber.trim().length > 0
       ? (this.selectedCountry ? this.selectedCountry.code + this.phoneNumber.trim() : this.phoneNumber.trim())
       : '';
-    return this.fullName !== originalFullName || this.username !== originalUsername || this.email !== originalEmail || currentPhone !== originalPhone;
+    return (
+      this.fullName.trim() !== originalFullName ||
+      this.username.trim().toLowerCase() !== originalUsername ||
+      this.email.trim().toLowerCase() !== originalEmail ||
+      currentPhone !== originalPhone
+    );
   }
 
   ngOnInit(): void {
@@ -392,17 +391,20 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
   }
 
   onSubmit(): void {
+    if (!this.hasChanges()) {
+      return;
+    }
     this.loading.set(true);
     this.error.set('');
 
     const fullPhone = this.phoneNumber && this.phoneNumber.trim().length > 0
       ? (this.selectedCountry ? this.selectedCountry.code + this.phoneNumber.trim() : this.phoneNumber.trim())
-      : null;
+      : '';
 
     const request = {
-      fullName: this.fullName?.trim() || null,
-      username: this.username,
-      email: this.email,
+      fullName: this.fullName?.trim() || '',
+      username: this.username.trim(),
+      email: this.email.trim(),
       phoneNumber: fullPhone,
     };
 

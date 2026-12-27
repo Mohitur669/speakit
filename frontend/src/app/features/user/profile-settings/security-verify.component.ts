@@ -70,7 +70,7 @@ import { ToastService } from '../../../core/services/toast.service';
                 autocomplete="one-time-code"
                 required
                 placeholder="Enter 6-digit OTP"
-                class="w-full h-[46px] px-[14px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[16px] font-display font-semibold tracking-[0.25em] text-[var(--m-ink)] placeholder-[var(--m-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors tabular-nums"
+                class="w-full h-[42px] px-[14px] rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] text-[16px] font-display font-semibold tracking-[0.25em] text-[var(--m-ink)] placeholder:font-sans placeholder:text-[14px] placeholder:font-normal placeholder:tracking-normal placeholder-[var(--m-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--m-halo)] focus:border-[var(--m-border-cobalt)] transition-colors tabular-nums"
               />
             </div>
 

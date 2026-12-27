@@ -204,8 +204,14 @@ public class UserService {
 
         if (request.getFullName() != null) {
             String sanitizedFullName = Sanitizer.sanitize(request.getFullName()).trim();
-            user.setFullName(sanitizedFullName);
-            hasChanges = true;
+            String normalizedFullName = sanitizedFullName.isEmpty() ? null : sanitizedFullName;
+            String existingFullName = user.getFullName() != null && !user.getFullName().trim().isEmpty()
+                    ? user.getFullName().trim()
+                    : null;
+            if (!java.util.Objects.equals(normalizedFullName, existingFullName)) {
+                user.setFullName(normalizedFullName);
+                hasChanges = true;
+            }
         }
 
         if (request.getUsername() != null && !request.getUsername().equalsIgnoreCase(user.getUsername())) {
@@ -219,13 +225,15 @@ public class UserService {
             hasChanges = true;
         }
 
-        if (request.getPhoneNumber() != null && !request.getPhoneNumber().equals(user.getPhoneNumber())) {
+        if (request.getPhoneNumber() != null) {
             String sanitizedPhone = request.getPhoneNumber().isBlank() ? null : Sanitizer.sanitize(request.getPhoneNumber()).trim();
-            if (sanitizedPhone != null && userRepository.findByPhoneNumber(sanitizedPhone).isPresent()) {
-                throw new BusinessException("Phone number already taken");
+            if (!java.util.Objects.equals(sanitizedPhone, user.getPhoneNumber())) {
+                if (sanitizedPhone != null && userRepository.findByPhoneNumber(sanitizedPhone).isPresent()) {
+                    throw new BusinessException("Phone number already taken");
+                }
+                user.setPhoneNumber(sanitizedPhone);
+                hasChanges = true;
             }
-            user.setPhoneNumber(sanitizedPhone);
-            hasChanges = true;
         }
 
         if (request.getEmail() != null && !request.getEmail().equalsIgnoreCase(user.getEmail())) {
