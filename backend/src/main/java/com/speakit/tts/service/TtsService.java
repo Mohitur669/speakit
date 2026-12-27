@@ -68,8 +68,7 @@ public class TtsService {
                         .characterCount(charCount)
                         .textSnippet(snippet)
                         .fullText(text)
-                        .audioUrl(audioUrl)
-                        .storageKey(storageKey)
+                        .audioStorageKey(storageKey)
                         .build();
                 TtsHistory saved = ttsHistoryRepository.save(history);
 

@@ -20,7 +20,7 @@ struct User: Codable, Identifiable {
     let characterLimit: Int
     var charactersUsed: Int
     let phoneNumber: String?
-    let avatarUrl: String?
+    let avatarStorageKey: String?
     let dailyCount: Int
     let dailyLimit: Int
     let emailVerified: Bool
@@ -38,7 +38,7 @@ struct User: Codable, Identifiable {
         characterLimit: Int? = nil,
         charactersUsed: Int = 0,
         phoneNumber: String? = nil,
-        avatarUrl: String? = nil,
+        avatarStorageKey: String? = nil,
         dailyCount: Int = 0,
         dailyLimit: Int = 20,
         emailVerified: Bool = true
@@ -55,7 +55,7 @@ struct User: Codable, Identifiable {
         self.characterLimit = characterLimit ?? planType.monthlyQuota
         self.charactersUsed = charactersUsed
         self.phoneNumber = phoneNumber
-        self.avatarUrl = avatarUrl
+        self.avatarStorageKey = avatarStorageKey
         self.dailyCount = dailyCount
         self.dailyLimit = dailyLimit
         self.emailVerified = emailVerified
@@ -63,7 +63,7 @@ struct User: Codable, Identifiable {
     
     enum CodingKeys: String, CodingKey {
         case id, username, email, fullName, role, planType, status, subscriptionStatus, planExpiry, characterLimit, charactersUsed
-        case phoneNumber, avatarUrl, dailyCount, dailyLimit, emailVerified
+        case phoneNumber, avatarStorageKey, dailyCount, dailyLimit, emailVerified
     }
     
     init(from decoder: Decoder) throws {
@@ -109,7 +109,7 @@ struct User: Codable, Identifiable {
         self.characterLimit = limit ?? self.planType.monthlyQuota
         self.charactersUsed = (try? container.decode(Int.self, forKey: .charactersUsed)) ?? 0
         self.phoneNumber = try? container.decode(String.self, forKey: .phoneNumber)
-        self.avatarUrl = try? container.decode(String.self, forKey: .avatarUrl)
+        self.avatarStorageKey = try? container.decode(String.self, forKey: .avatarStorageKey)
         self.dailyCount = (try? container.decode(Int.self, forKey: .dailyCount)) ?? 0
         self.dailyLimit = (try? container.decode(Int.self, forKey: .dailyLimit)) ?? 20
         self.emailVerified = (try? container.decode(Bool.self, forKey: .emailVerified)) ?? true
@@ -238,7 +238,7 @@ struct User: Codable, Identifiable {
             characterLimit: self.characterLimit,
             charactersUsed: self.charactersUsed,
             phoneNumber: self.phoneNumber,
-            avatarUrl: newUrl,
+            avatarStorageKey: newUrl,
             dailyCount: self.dailyCount,
             dailyLimit: self.dailyLimit,
             emailVerified: self.emailVerified
@@ -259,7 +259,7 @@ struct User: Codable, Identifiable {
             characterLimit: self.characterLimit,
             charactersUsed: newUsed,
             phoneNumber: self.phoneNumber,
-            avatarUrl: self.avatarUrl,
+            avatarStorageKey: self.avatarStorageKey,
             dailyCount: self.dailyCount,
             dailyLimit: self.dailyLimit,
             emailVerified: self.emailVerified

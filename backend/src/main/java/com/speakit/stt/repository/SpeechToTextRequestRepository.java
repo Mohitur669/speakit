@@ -67,7 +67,7 @@ public interface SpeechToTextRequestRepository extends JpaRepository<SpeechToTex
     @Query(value = "SELECT * FROM speakit_stt.t_speech_to_text_requests WHERE user_id = :userId ORDER BY created_at DESC", nativeQuery = true)
     List<SpeechToTextRequest> findAllIncludingDeletedByUserId(@Param("userId") Long userId);
 
-    @Query(value = "SELECT storage_key AS storageKey, audio_url AS mediaUrl FROM speakit_stt.t_speech_to_text_requests WHERE user_id = :userId", nativeQuery = true)
+    @Query(value = "SELECT audio_storage_key AS storageKey, NULL AS mediaUrl FROM speakit_stt.t_speech_to_text_requests WHERE user_id = :userId", nativeQuery = true)
     List<StorageObjectProjection> findAllStorageObjectsIncludingDeletedByUserId(@Param("userId") Long userId);
 
     @Modifying

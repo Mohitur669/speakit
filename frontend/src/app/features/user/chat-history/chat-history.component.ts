@@ -36,7 +36,7 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
         </div>
 
         <!-- 4-Tab Account Subnav -->
-        <nav aria-label="Account Navigation" class="flex overflow-x-auto border-b border-[var(--m-border)] gap-[28px]">
+        <nav aria-label="Account Navigation" class="flex overflow-x-auto overflow-y-hidden border-b border-[var(--m-border)] gap-[28px]">
           <a
             routerLink="/settings/history"
             class="pb-[12px] inline-flex items-center text-[14px] font-semibold border-b-2 border-[var(--m-cobalt)] text-[var(--m-ink)] -mb-px whitespace-nowrap"

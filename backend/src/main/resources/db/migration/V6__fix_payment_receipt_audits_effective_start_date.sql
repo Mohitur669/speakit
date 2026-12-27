@@ -1,0 +1,2 @@
+ALTER TABLE speakit_acc.t_payment_receipt_audits
+    ADD COLUMN IF NOT EXISTS effective_start_date TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP;

@@ -197,7 +197,22 @@ public class UserController {
         return ResponseEntity.ok().build();
     }
 
-    // MARK: - Avatar Upload & Deletion (Cloudflare R2 Object Storage)
+    // MARK: - Avatar Upload, Private Streaming & Deletion (Cloudflare R2 Object Storage)
+    @GetMapping("/me/avatar")
+    public ResponseEntity<org.springframework.core.io.InputStreamResource> getMyAvatar(Principal principal) throws IOException {
+        if (principal == null || principal.getName() == null) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED).build();
+        }
+        UserService.AvatarStreamResult result = userService.openMyAvatarStream(principal.getName());
+        if (result == null || result.stream() == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(result.contentType()))
+                .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "private, max-age=300")
+                .body(new org.springframework.core.io.InputStreamResource(result.stream()));
+    }
+
     @RateLimited(action = RateLimitAction.PUBLIC)
     @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<AvatarResponse> uploadAvatar(

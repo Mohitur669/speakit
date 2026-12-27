@@ -199,7 +199,7 @@ struct LoginView: View {
                     let fullName: String?
                     let email: String?
                     let phoneNumber: String?
-                    let avatarUrl: String?
+                    let avatarStorageKey: String?
                     let role: String?
                     let planType: String?
                     let subscriptionStatus: String?
@@ -228,7 +228,7 @@ struct LoginView: View {
                         characterLimit: response.characterLimit,
                         charactersUsed: response.charactersUsed ?? 0,
                         phoneNumber: response.phoneNumber,
-                        avatarUrl: response.avatarUrl,
+                        avatarStorageKey: response.avatarStorageKey,
                         dailyCount: response.dailyCount ?? 0,
                         dailyLimit: response.dailyLimit ?? 20
                     )

@@ -146,7 +146,7 @@ class AccountDeletionTest {
                 .email("testuser@speakit.com")
                 .fullName("Test User")
                 .password("$2a$10$hashedPassword")
-                .avatarUrl("https://r2.speakit.local/avatars/101.png")
+                .avatarStorageKey("avatars/101.png")
                 .planType(PlanType.PRO)
                 .subscriptionStatus(SubscriptionStatus.ACTIVE)
                 .sessionVersion(1L)
@@ -191,7 +191,7 @@ class AccountDeletionTest {
         verify(userRepository, never()).delete(any());
 
         // 3. Concurrent R2 deletion across current avatar + historical avatars + TTS & STT audio
-        verify(avatarStorageService, times(1)).deleteAvatar(null, "https://r2.speakit.local/avatars/101.png");
+        verify(avatarStorageService, times(1)).deleteAvatar(null, "avatars/101.png");
         verify(avatarStorageService, times(1)).deleteAvatar("avatars/101_old.png", "https://r2.speakit.local/avatars/101_old.png");
         verify(audioStorageService, times(1)).deleteAudio("translate-audio/u_101/clip1.mp3", "https://r2.speakit.local/translate-audio/u_101/clip1.mp3");
         verify(audioStorageService, times(1)).deleteAudio("translate-audio/u_101/clip2.mp3", "https://r2.speakit.local/translate-audio/u_101/clip2.mp3");
@@ -359,7 +359,7 @@ class AccountDeletionTest {
             }
 
             verify(audioStorageService, times(1)).deleteAudio("translate-audio/u_101/clip.mp3", null);
-            verify(avatarStorageService, times(1)).deleteAvatar(null, "https://r2.speakit.local/avatars/101.png");
+            verify(avatarStorageService, times(1)).deleteAvatar(null, "avatars/101.png");
             verify(emailService, times(1)).sendAccountDeletionEmail("testuser@speakit.com", "testuser");
             verify(discordService, times(1)).sendAccountDeletionAlert(eq("testuser"), eq(101L), eq("testuser@speakit.com"), any());
             verify(userSessionCacheService, times(1)).evictSession("testuser");

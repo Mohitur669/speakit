@@ -50,7 +50,7 @@ struct SpeakITAvatarView: View {
     }
     
     private var hasCustomPhoto: Bool {
-        if let url = resolvedUser?.avatarUrl, !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if let url = resolvedUser?.avatarStorageKey, !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return true
         }
         return false
@@ -115,7 +115,7 @@ struct SpeakITAvatarView: View {
                 }
             }
         }
-        .task(id: resolvedUser?.avatarUrl) {
+        .task(id: resolvedUser?.avatarStorageKey) {
             await loadAvatarImage()
         }
         .accessibilityElement(children: .combine)
@@ -236,7 +236,7 @@ struct SpeakITAvatarView: View {
     
     // MARK: - Image Loading (Memory -> Disk -> Network)
     private func loadAvatarImage() async {
-        guard let urlString = resolvedUser?.avatarUrl,
+        guard let urlString = resolvedUser?.avatarStorageKey,
               !urlString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             if reduceMotion {
                 self.loadedImage = nil
@@ -287,7 +287,7 @@ struct SpeakITAvatarView: View {
                 )
                 
                 // 2. Update Cache & State
-                if let updatedUrl = avatarResponse.avatarUrl,
+                if let updatedUrl = avatarResponse.avatarStorageKey,
                    let newImage = UIImage(data: data) {
                     AvatarCacheManager.shared.storeImage(newImage, for: updatedUrl)
                     await MainActor.run {
@@ -297,7 +297,7 @@ struct SpeakITAvatarView: View {
                 
                 await MainActor.run {
                     if let current = appState.currentUser {
-                        let updated = current.updatingAvatarUrl(avatarResponse.avatarUrl)
+                        let updated = current.updatingAvatarUrl(avatarResponse.avatarStorageKey)
                         appState.currentUser = updated
                         onAvatarUpdated?(updated)
                     }
@@ -327,7 +327,7 @@ struct SpeakITAvatarView: View {
             do {
                 let _: AvatarResponse = try await HTTPClient.shared.request(.deleteAvatar, method: "DELETE")
                 
-                if let oldUrl = resolvedUser?.avatarUrl {
+                if let oldUrl = resolvedUser?.avatarStorageKey {
                     AvatarCacheManager.shared.clearCache(for: oldUrl)
                 }
                 

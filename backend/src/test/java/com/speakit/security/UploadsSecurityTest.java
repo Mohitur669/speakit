@@ -111,9 +111,9 @@ class UploadsSecurityTest {
     }
 
     @Test
-    void unauthenticatedRequestToAvatars_remainsPermitted() throws Exception {
+    void unauthenticatedRequestToAvatars_returnsUnauthorized() throws Exception {
         mockMvc.perform(get("/uploads/avatars/test_public_avatar.jpg"))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -135,12 +135,11 @@ class UploadsSecurityTest {
 
         TtsHistory history = TtsHistory.builder()
                 .id(10L)
-                .storageKey("translate-audio/u_42_sample.mp3")
-                .audioUrl("/uploads/translate-audio/u_42_sample.mp3")
+                .audioStorageKey("translate-audio/u_42_sample.mp3")
                 .outputFormat("mp3")
                 .build();
         when(ttsHistoryRepository.findByIdAndUserId(10L, 42L)).thenReturn(Optional.of(history));
-        when(audioStorageService.getAudioInputStream("translate-audio/u_42_sample.mp3", "/uploads/translate-audio/u_42_sample.mp3"))
+        when(audioStorageService.getAudioInputStream("translate-audio/u_42_sample.mp3", null))
                 .thenReturn(new ByteArrayInputStream("OWNER_AUDIO_BYTES".getBytes()));
 
         mockMvc.perform(get("/api/history/10/audio").header("Authorization", "Bearer " + token))

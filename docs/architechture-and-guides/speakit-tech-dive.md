@@ -758,17 +758,17 @@ The schema is strictly version-controlled to guarantee identical migration repro
 
 | Table Name | Primary Key | Key Columns | Purpose |
 | :--- | :--- | :--- | :--- |
-| `users` | `id` (BIGINT) | `email`, `username`, `password_hash`, `plan_type`, `session_version`, `role` | Core user identity, credentials, plan tier, and atomic session version. |
-| `tts_history` | `id` (BIGINT) | `user_id`, `text_snippet`, `voice_id`, `character_count`, `audio_url`, `storage_key` | Historical record of synthesized text-to-speech audio outputs. |
+| `users` | `id` (BIGINT) | `email`, `username`, `password_hash`, `avatar_storage_key`, `plan_type`, `session_version`, `role` | Core user identity, credentials, private avatar key, plan tier, and atomic session version. |
+| `tts_history` | `id` (BIGINT) | `user_id`, `text_snippet`, `voice_id`, `character_count`, `audio_storage_key` | Historical record of synthesized text-to-speech audio outputs. |
 | `subscriptions` | `id` (BIGINT) | `user_id`, `plan_type`, `status`, `razorpay_subscription_id`, `current_period_end` | Active subscription state, billing period boundaries, and auto-renewal status. |
 | `payments` | `id` (BIGINT) | `user_id`, `razorpay_order_id`, `razorpay_payment_id`, `amount`, `status`, `currency` | Immutable audit trail of completed billing transactions and invoices. |
 | `webhook_events` | `id` (BIGINT) | `event_id`, `event_type`, `payload`, `status`, `processed_at` | Idempotency log for incoming Razorpay and third-party webhook payloads. |
 | `system_parameters` | `id` (BIGINT) | `name`, `value`, `description`, `data_type`, `is_active` | Dynamic database-backed configuration for character limits, pricing, and toggles. |
 | `contact_submissions` | `id` (BIGINT) | `name`, `email`, `subject`, `message`, `status`, `ip_address` | Customer support submissions linked to Discord and email dispatch queues. |
-| `speech_to_text_requests` | `id` (BIGINT) | `user_id`, `audio_duration_seconds`, `model_used`, `transcription_text`, `audio_url` | Transcribed audio files and live recording transcriptions with R2 storage keys. |
+| `speech_to_text_requests` | `id` (BIGINT) | `user_id`, `audio_duration_seconds`, `model_used`, `transcription_text`, `audio_storage_key` | Transcribed audio files and live recording transcriptions with private R2 storage keys. |
 | `otp_verifications` | `id` (BIGINT) | `user_id`, `email`, `otp_hash`, `type`, `attempts`, `expires_at` | Short-lived security OTP hashes for password resets, email updates, and signups. |
 | `pending_registrations` | `id` (BIGINT) | `email`, `username`, `password_hash`, `otp_hash`, `expires_at` | Staged user registrations awaiting initial email confirmation. |
-| `user_avatar_history` | `id` (BIGINT) | `user_id`, `avatar_url`, `storage_key`, `file_size_bytes`, `content_type` | Audit and CDN reference history for uploaded user profile pictures. |
+| `user_avatar_history` | `id` (BIGINT) | `user_id`, `avatar_storage_key`, `action`, `file_size_bytes`, `mime_type` | Audit history for uploaded/deleted user profile pictures in private R2. |
 | `live_session_turns` | `id` (BIGINT) | `session_id`, `user_id`, `turn_index`, `speaker`, `text`, `start_time_ms` | Granular conversational dialogue turns recorded during live STT sessions. |
 | `log_backup_audits` | `id` (BIGINT) | `backup_filename`, `storage_key`, `file_size_bytes`, `sha256_hash`, `status` | Disaster recovery tracking for encrypted nightly log backups archived in R2. |
 
@@ -806,8 +806,7 @@ erDiagram
         varchar voice_id
         varchar voice_type
         integer character_count
-        varchar audio_url
-        varchar storage_key
+        varchar audio_storage_key
         varchar status
         timestamptz created_at
     }
@@ -842,8 +841,7 @@ erDiagram
         varchar language_code
         varchar model_used
         text transcription_text
-        varchar audio_url
-        varchar storage_key
+        varchar audio_storage_key
         timestamptz created_at
     }
 
@@ -862,8 +860,7 @@ erDiagram
     user_avatar_history {
         bigint id PK
         bigint user_id FK
-        varchar avatar_url
-        varchar storage_key
+        varchar avatar_storage_key
         bigint file_size_bytes
         timestamptz created_at
     }
