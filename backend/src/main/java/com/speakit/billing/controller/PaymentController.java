@@ -366,6 +366,18 @@ public class PaymentController {
         String amountFormatted = payment.getCurrency() + " " + payment.getAmount().stripTrailingZeros().toPlainString();
         String issuedDate = payment.getCreatedAt() != null ? payment.getCreatedAt().toString() : java.time.Instant.now().toString();
 
+        byte[] pdfBytes = null;
+        String pdfFilename = null;
+        if (paymentReceiptPdfService != null) {
+            try {
+                pdfBytes = paymentReceiptPdfService.generateReceiptPdf(payment, user);
+                String safeRef = (txRef != null ? txRef : String.valueOf(id)).replaceAll("[^a-zA-Z0-9._-]", "_");
+                pdfFilename = "speakit-receipt-" + safeRef + ".pdf";
+            } catch (java.io.IOException e) {
+                log.warn("Could not generate PDF attachment for receipt email (payment {}): {}", id, e.getMessage());
+            }
+        }
+
         emailService.sendPaymentReceiptEmail(
                 user.getEmail(),
                 recipientName,
@@ -375,7 +387,9 @@ public class PaymentController {
                 payment.getStatus().name(),
                 payment.getRazorpayOrderId(),
                 txRef != null ? txRef : "N/A",
-                issuedDate
+                issuedDate,
+                pdfBytes,
+                pdfFilename
         );
 
         return ResponseEntity.ok(java.util.Map.of("message", "Receipt sent to " + user.getEmail()));

@@ -1306,9 +1306,90 @@
                         },
                         "description": "Retrieves paginated history of transactions and plan subscriptions."
                     }
+                },
+                {
+                    "name": "Email Payment Receipt",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "POST",
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/payments/:id/email-receipt",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments",
+                                ":id",
+                                "email-receipt"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "1",
+                                    "description": "Payment record ID"
+                                }
+                            ]
+                        },
+                        "description": "Sends a formatted HTML payment receipt with the branded PDF receipt attached to the authenticated user's registered email address."
+                    }
+                },
+                {
+                    "name": "Download Payment Receipt PDF",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/payments/:id/receipt-pdf?inline=false",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments",
+                                ":id",
+                                "receipt-pdf"
+                            ],
+                            "query": [
+                                {
+                                    "key": "inline",
+                                    "value": "false",
+                                    "description": "Set true for inline browser preview, false for attachment download"
+                                }
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "1",
+                                    "description": "Payment record ID"
+                                }
+                            ]
+                        },
+                        "description": "Generates and streams a branded A4 PDF payment receipt for the specified payment ID after verifying ownership."
+                    }
                 }
             ],
-            "description": "# 6. Billing & Subscriptions\n\nMonetization, tier entitlements, and payment processing integration powered by Razorpay. Manages subscription plans (Free, Pro, Pro Plus, Enterprise), order creation, and payment verification.\n\n### Available Endpoints in this Folder:\n- **`POST /api/v1/payments/create-order`**: Generates a verified Razorpay order for subscription plan upgrade or renewal.\n- **`POST /api/v1/payments/verify`**: Validates cryptographic Razorpay HMAC-SHA256 payment signature and activates plan tier entitlements.\n- **`GET /api/v1/payments/history`**: Retrieves historical payment transactions, order IDs, payment amounts, currencies, and invoice statuses."
+            "description": "# 6. Billing & Subscriptions\n\nMonetization, tier entitlements, and payment processing integration powered by Razorpay. Manages subscription plans (Free, Pro, Pro Plus, Enterprise), order creation, and payment verification.\n\n### Available Endpoints in this Folder:\n- **`POST /api/v1/payments/create-order`**: Generates a verified Razorpay order for subscription plan upgrade or renewal.\n- **`POST /api/v1/payments/verify`**: Validates cryptographic Razorpay HMAC-SHA256 payment signature and activates plan tier entitlements.\n- **`GET /api/v1/payments/history`**: Retrieves historical payment transactions, order IDs, payment amounts, currencies, and invoice statuses.\n- **`POST /api/v1/payments/{id}/email-receipt`**: Emails the payment receipt with an attached branded PDF to the user's registered email address.\n- **`GET /api/v1/payments/{id}/receipt-pdf`**: Downloads or previews the branded A4 PDF payment receipt."
         },
         {
             "name": "7. Webhooks",
