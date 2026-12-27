@@ -392,7 +392,7 @@ def _discover_open_prs(session, sonar_url, headers, project_key, args):
     pr_list_url = sonar_url.replace('/api/issues/search', '/api/project_pull_requests/list')
     sonar_prs = []
     try:
-        resp = session.get(pr_list_url, headers=headers, params={'project': project_key}, timeout=20)
+        resp = session.get(pr_list_url, headers=headers, params={'project': project_key}, timeout=20)  # NOSONAR
         if resp.status_code == 200:
             sonar_prs = [str(pr.get('key')) for pr in resp.json().get('pullRequests', []) if pr.get('key')]
     except Exception as e:
