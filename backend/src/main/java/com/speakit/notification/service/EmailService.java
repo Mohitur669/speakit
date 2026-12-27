@@ -424,7 +424,7 @@ public class EmailService {
             String pdfFilename) {
         String subject = "Your SpeakIT Payment Receipt — " + escapeHtml(planName);
         String attachmentNote = (pdfAttachment != null && pdfAttachment.length > 0)
-                ? "<p style='font-size: 13px; color: #0F52BA; font-weight: 600;'>Your official branded PDF receipt is attached to this email.</p>"
+                ? "<p style='font-size: 13px; color: #0F52BA; font-weight: 600;'>Your official PDF receipt is attached to this email.</p>"
                 : "";
         String content = String.format(
                 "<html>" +
@@ -435,7 +435,7 @@ public class EmailService {
                         "  </div>" +
                         "  <div style='border: 1px solid #DCE0E6; border-top: none; padding: 22px; border-radius: 0 0 8px 8px; background: #ffffff;'>" +
                         "    <p style='margin-top: 0;'>Hello <strong>%s</strong>,</p>" +
-                        "    <p>Here is the receipt for your SpeakIT billing transaction:</p>" +
+                        "    <p>Here is the receipt details for your SpeakIT billing transaction:</p>" +
                         "    %s" +
                         "    <table style='width: 100%%; border-collapse: collapse; margin: 16px 0;'>" +
                         "      <tr><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; color: #555B66;'>Subscription Plan</td><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; font-weight: 600; text-align: right;'>%s</td></tr>" +
