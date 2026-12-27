@@ -272,14 +272,12 @@ class LoadTestRunner:
             self.results.append(row)
             self.covered_keys.add((method.upper(), strip_query(path)))
         log.info(
-            "[%s] %s %s -> %s (%.1fms) [%s] %s",
-            base_url,
+            "%s %s -> %s (%.1fms) [%s]",
             method,
-            path,
+            strip_query(path),
             status_code,
             latency_ms,
             outcome,
-            note[:80],
         )
 
     def _call(
@@ -709,7 +707,7 @@ class LoadTestRunner:
                     try:
                         fut.result()
                     except Exception as exc:
-                        log.error("Worker exception: %s", exc)
+                        log.error("Worker exception: %s", type(exc).__name__)
                     progress.advance(p_task)
 
         total_elapsed = time.perf_counter() - overall_t0
@@ -977,6 +975,7 @@ def print_summary_table(summary: Dict[str, Any]):
 
 
 def prompt_menu_config(
+    env_vars: Dict[str, str],
     default_url: str,
     max_data_users: int,
     args: argparse.Namespace,
@@ -990,19 +989,29 @@ def prompt_menu_config(
         )
     )
 
-    console.print("[bold]Select Target URL:[/bold]")
-    console.print("  [cyan]1)[/cyan] https://speakit-dev-api.mohitur.com")
-    console.print("  [cyan]2)[/cyan] https://speakit-prod-api.mohitur.com")
-    console.print("  [cyan]3)[/cyan] http://localhost:8080")
-    console.print("  [cyan]4)[/cyan] Custom URL(s) (comma-separated)")
+    dev_url = (os.getenv("API_LOAD_SCRIPT_DEV_URL") or env_vars.get("API_LOAD_SCRIPT_DEV_URL") or "").strip()
+    prod_url = (os.getenv("API_LOAD_SCRIPT_PROD_URL") or env_vars.get("API_LOAD_SCRIPT_PROD_URL") or env_vars.get("PROD_API_URL") or "").strip()
+    local_url = (os.getenv("API_LOAD_SCRIPT_LOCAL_URL") or env_vars.get("API_LOAD_SCRIPT_LOCAL_URL") or "http://localhost:8080").strip()
 
-    url_choice = Prompt.ask("Choose URL option", choices=["1", "2", "3", "4"], default="1")
-    if url_choice == "1":
-        target_urls = ["https://speakit-dev-api.mohitur.com"]
-    elif url_choice == "2":
-        target_urls = ["https://speakit-prod-api.mohitur.com"]
-    elif url_choice == "3":
-        target_urls = ["http://localhost:8080"]
+    menu_options: List[Tuple[str, str]] = []
+    if dev_url:
+        menu_options.append(("Dev (API_LOAD_SCRIPT_DEV_URL)", dev_url))
+    if prod_url:
+        menu_options.append(("Prod (API_LOAD_SCRIPT_PROD_URL)", prod_url))
+    if local_url:
+        menu_options.append(("Local (API_LOAD_SCRIPT_LOCAL_URL)", local_url))
+
+    console.print("[bold]Select Target URL:[/bold]")
+    for idx, (label, val) in enumerate(menu_options, start=1):
+        console.print(f"  [cyan]{idx})[/cyan] {label}: {val}")
+    custom_idx = len(menu_options) + 1
+    console.print(f"  [cyan]{custom_idx})[/cyan] Custom URL(s) (comma-separated)")
+
+    choices = [str(i) for i in range(1, custom_idx + 1)]
+    url_choice = Prompt.ask("Choose URL option", choices=choices, default="1")
+    choice_num = int(url_choice)
+    if choice_num <= len(menu_options):
+        target_urls = parse_urls([menu_options[choice_num - 1][1]])
     else:
         raw_input_urls = Prompt.ask("Enter target API URL(s) (comma-separated)", default=default_url)
         target_urls = parse_urls([raw_input_urls])
@@ -1024,7 +1033,13 @@ def prompt_menu_config(
 
 def main():
     env_vars = load_env_file(BACKEND_ENV_PATH)
-    default_url = os.getenv("TEST_BASE_URL") or env_vars.get("PROD_API_URL") or "https://speakit-dev-api.mohitur.com"
+    default_url = (
+        os.getenv("TEST_BASE_URL")
+        or os.getenv("API_LOAD_SCRIPT_DEV_URL")
+        or env_vars.get("API_LOAD_SCRIPT_DEV_URL")
+        or env_vars.get("PROD_API_URL")
+        or "http://localhost:8080"
+    )
 
     parser = argparse.ArgumentParser(description="SpeakIT Multithreaded Postman-Driven API Load Tester")
     parser.add_argument("--urls", "--url", nargs="+", help="Target base URL(s), space or comma-separated")
@@ -1055,7 +1070,7 @@ def main():
     else:
         while True:
             target_urls, num_users, threads, iterations, username, password, allow_destructive = prompt_menu_config(
-                default_url, len(iteration_data), args
+                env_vars, default_url, len(iteration_data), args
             )
             console.print(
                 Panel(
