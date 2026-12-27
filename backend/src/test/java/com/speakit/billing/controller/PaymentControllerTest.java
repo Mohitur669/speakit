@@ -354,4 +354,33 @@ class PaymentControllerTest {
         verify(userService, never()).getUserById(any());
         verifyNoInteractions(razorpayService);
     }
+
+    @Test
+    void receiptEndpoints_rejectOtherUsersPaymentWithForbidden() {
+        User otherUser = User.builder()
+                .id(200L)
+                .username("other_user")
+                .email("other@example.com")
+                .build();
+        Payment otherPayment = Payment.builder()
+                .id(77L)
+                .user(otherUser)
+                .razorpayOrderId("order_other_77")
+                .amount(BigDecimal.valueOf(799))
+                .currency("INR")
+                .status(PaymentStatus.SUCCESS)
+                .build();
+
+        when(httpRequest.getAttribute("userId")).thenReturn(100L);
+        when(userService.getUserById(100L)).thenReturn(testUser);
+        when(paymentRepository.findById(77L)).thenReturn(Optional.of(otherPayment));
+
+        ResponseEntity<byte[]> downloadResp = paymentController.downloadPaymentReceiptPdf(77L, false, httpRequest);
+        ResponseEntity<byte[]> viewResp = paymentController.downloadPaymentReceiptPdf(77L, true, httpRequest);
+        ResponseEntity<java.util.Map<String, String>> emailResp = paymentController.emailPaymentReceipt(77L, httpRequest);
+
+        assertEquals(HttpStatus.FORBIDDEN, downloadResp.getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, viewResp.getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, emailResp.getStatusCode());
+    }
 }

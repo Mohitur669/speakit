@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit, OnDestroy, DestroyRef } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, OnDestroy, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 
@@ -755,7 +755,14 @@ export class SttPageComponent implements OnInit, OnDestroy {
   selectedFile = signal<File | null>(null);
   selectedLanguage = 'auto';
   selectedProvider = 'SARVAM';
-  result = signal<SttResult | null>(null);
+  recordResult = signal<SttResult | null>(null);
+  uploadResult = signal<SttResult | null>(null);
+  result = computed(() => {
+    const tab = this.activeTab();
+    if (tab === 'record') return this.recordResult();
+    if (tab === 'upload') return this.uploadResult();
+    return null;
+  });
 
   selectedNarrator = signal('');
   narratorOptions = signal<DropdownOption[]>([]);
@@ -954,12 +961,12 @@ export class SttPageComponent implements OnInit, OnDestroy {
   onFileSelected(file: File) {
     this.selectedFile.set(file);
     this.error.set('');
-    this.result.set(null);
+    this.uploadResult.set(null);
   }
 
   onRecordingStarted(): void {
     this.isRecording.set(true);
-    this.result.set(null);
+    this.recordResult.set(null);
     this.error.set('');
   }
 
@@ -975,7 +982,7 @@ export class SttPageComponent implements OnInit, OnDestroy {
     }
     this.audioUrl.set(window.URL.createObjectURL(blob));
     this.error.set('');
-    this.result.set(null);
+    this.recordResult.set(null);
   }
 
   discardRecording() {
@@ -984,6 +991,7 @@ export class SttPageComponent implements OnInit, OnDestroy {
       this.audioUrl.set(null);
     }
     this.recordedBlob.set(null);
+    this.recordResult.set(null);
     this.isPlaying.set(false);
     this.currentTime.set(0);
     this.duration.set(0);
@@ -1052,15 +1060,24 @@ export class SttPageComponent implements OnInit, OnDestroy {
       onSuccess?: () => void;
     }
   ): void {
+    const targetTab = this.activeTab() === 'record' ? 'record' : 'upload';
     this.loading.set(true);
     this.startProgressSimulation();
     this.error.set('');
-    this.result.set(null);
+    if (targetTab === 'record') {
+      this.recordResult.set(null);
+    } else {
+      this.uploadResult.set(null);
+    }
 
     request$.subscribe({
       next: (res) => {
         this.stopProgressSimulation();
-        this.result.set(res);
+        if (targetTab === 'record') {
+          this.recordResult.set(res);
+        } else {
+          this.uploadResult.set(res);
+        }
         this.loading.set(false);
         options.onSuccess?.();
         this.toast.show('Transcription complete', 'success');

@@ -727,9 +727,107 @@
                         },
                         "description": "Permanently deletes user account and purges personal data in compliance with Apple Guideline 5.1.1(v) and DPDP Act 2023. Financial and billing records are detached and retained in anonymized form for statutory accounting."
                     }
+                },
+                {
+                    "name": "Get My Avatar (Private Stream)",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/users/me/avatar",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "me",
+                                "avatar"
+                            ]
+                        },
+                        "description": "Streams the authenticated user's profile avatar privately from Cloudflare R2 (`speakit-avatars`) with `Cache-Control: private, max-age=300`. Referenced via `avatarStorageKey` (`/api/v1/users/me/avatar?v=...`)."
+                    }
+                },
+                {
+                    "name": "Upload Avatar",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "POST",
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "file",
+                                    "type": "file",
+                                    "src": ""
+                                }
+                            ]
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/users/avatar",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "avatar"
+                            ]
+                        },
+                        "description": "Uploads a cropped profile photo to private R2 (`speakit-avatars`), stores the relative key in `avatar_storage_key`, and returns `avatarStorageKey` (`/api/v1/users/me/avatar?v=...`)."
+                    }
+                },
+                {
+                    "name": "Delete Avatar",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "DELETE",
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/users/avatar",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "users",
+                                "avatar"
+                            ]
+                        },
+                        "description": "Clears the authenticated user's `avatar_storage_key` and records a `DELETE` entry in `t_user_avatar_history`."
+                    }
                 }
             ],
-            "description": "# 2. User Profile Management\n\nEndpoints for user profile inspection, avatar management, contact details updates, and password rotation. Sensitive profile modifications (such as email changes) are shielded by a two-phase challenge requiring OTP verification.\n\n### Available Endpoints in this Folder:\n- **`GET /api/user/profile`**: Retrieves complete user profile details, contact information, subscription tier, and account audit metadata.\n- **`POST /api/user/profile/request-update-otp`**: Dispatches an OTP verification challenge to the user prior to committing sensitive profile updates.\n- **`PUT /api/user/profile`**: Applies profile modifications (full name, phone number) and stages pending email changes.\n- **`POST /api/user/profile/verify-email-change`**: Validates email change OTP and promotes the staged email to primary account email.\n- **`POST /api/user/profile/resend-otp`**: Resends profile modification OTP with rate limiting protection.\n- **`POST /api/user/profile/change-password`**: Securely updates account password requiring verification of existing password credentials.\n- **`POST /api/user/profile/cancel-changes`**: Discards unverified pending profile updates and purges staged change records."
+            "description": "# 2. User Profile Management\n\nEndpoints for user profile inspection, private avatar management, contact details updates, and password rotation. Sensitive profile modifications (such as email changes) are shielded by a two-phase challenge requiring OTP verification.\n\n### Available Endpoints in this Folder:\n- **`GET /api/v1/users/me`**: Retrieves complete user profile details (`avatarStorageKey`, contact info, subscription tier, and quota).\n- **`GET /api/v1/users/me/avatar`**: Streams the authenticated user's private avatar image from Cloudflare R2.\n- **`POST /api/v1/users/avatar`**: Uploads an avatar image to private R2 storage and returns `avatarStorageKey`.\n- **`DELETE /api/v1/users/avatar`**: Clears the user's active avatar.\n- **`POST /api/v1/users/profile/request-update`**: Dispatches an OTP verification challenge prior to profile updates.\n- **`PUT /api/v1/users/profile`**: Applies profile modifications after OTP verification.\n- **`POST /api/v1/users/me/verify-email-change`**: Validates email change OTP and promotes the staged email.\n- **`POST /api/v1/users/me/resend-profile-otp`**: Resends profile modification OTP.\n- **`POST /api/v1/users/password`**: Securely updates account password.\n- **`POST /api/v1/users/me/cancel-profile-changes`**: Discards pending profile updates."
         },
         {
             "name": "3. Text-to-Speech (TTS)",
@@ -1171,9 +1269,45 @@
                         },
                         "description": "Deletes all synthesis history entries for the authenticated user."
                     }
+                },
+                {
+                    "name": "Stream History Audio (Private)",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{baseUrl}}/api/history/:id/audio",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "history",
+                                ":id",
+                                "audio"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "1",
+                                    "description": "History item ID"
+                                }
+                            ]
+                        },
+                        "description": "Streams private TTS or STT audio from Cloudflare R2 (`speakit-audio`) after verifying ownership."
+                    }
                 }
             ],
-            "description": "# 5. Analytics & History\n\nHistorical ledger and audit trail of speech synthesis conversions, character consumptions, audio URLs, and timestamps. History deletions do not alter the write-forward billing accumulators.\n\n### Available Endpoints in this Folder:\n- **`GET /api/history`**: Returns paginated, indexed history of past TTS conversions with audio streaming URLs, character counts, and timestamps.\n- **`DELETE /api/history/delete`**: Selectively deletes specific generation history records by ID while preserving billing ledger integrity.\n- **`DELETE /api/history/clear`**: Purges all synthesis history records for the authenticated user without affecting monthly character usage accumulators."
+            "description": "# 5. Analytics & History\n\nHistorical ledger and audit trail of speech synthesis and speech-to-text conversions, character consumptions, private audio streaming paths, and timestamps. History deletions do not alter the write-forward billing accumulators.\n\n### Available Endpoints in this Folder:\n- **`GET /api/history`**: Returns paginated, indexed history of past TTS/STT conversions with private `/api/history/{id}/audio` URLs, character counts, and timestamps.\n- **`GET /api/history/{id}/audio`**: Streams private audio for a history item owned by the authenticated user.\n- **`DELETE /api/history/delete`**: Selectively deletes specific generation history records by ID while preserving billing ledger integrity.\n- **`DELETE /api/history/clear-all`**: Purges all synthesis history records for the authenticated user without affecting monthly character usage accumulators."
         },
         {
             "name": "6. Billing & Subscriptions",
@@ -1306,9 +1440,90 @@
                         },
                         "description": "Retrieves paginated history of transactions and plan subscriptions."
                     }
+                },
+                {
+                    "name": "Email Payment Receipt",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "POST",
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/payments/:id/email-receipt",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments",
+                                ":id",
+                                "email-receipt"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "1",
+                                    "description": "Payment record ID"
+                                }
+                            ]
+                        },
+                        "description": "Sends a formatted HTML payment receipt with the branded PDF receipt attached to the authenticated user's registered email address."
+                    }
+                },
+                {
+                    "name": "Download Payment Receipt PDF",
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/payments/:id/receipt-pdf?inline=false",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments",
+                                ":id",
+                                "receipt-pdf"
+                            ],
+                            "query": [
+                                {
+                                    "key": "inline",
+                                    "value": "false",
+                                    "description": "Set true for inline browser preview, false for attachment download"
+                                }
+                            ],
+                            "variable": [
+                                {
+                                    "key": "id",
+                                    "value": "1",
+                                    "description": "Payment record ID"
+                                }
+                            ]
+                        },
+                        "description": "Generates and streams a branded A4 PDF payment receipt for the specified payment ID after verifying ownership."
+                    }
                 }
             ],
-            "description": "# 6. Billing & Subscriptions\n\nMonetization, tier entitlements, and payment processing integration powered by Razorpay. Manages subscription plans (Free, Pro, Pro Plus, Enterprise), order creation, and payment verification.\n\n### Available Endpoints in this Folder:\n- **`POST /api/v1/payments/create-order`**: Generates a verified Razorpay order for subscription plan upgrade or renewal.\n- **`POST /api/v1/payments/verify`**: Validates cryptographic Razorpay HMAC-SHA256 payment signature and activates plan tier entitlements.\n- **`GET /api/v1/payments/history`**: Retrieves historical payment transactions, order IDs, payment amounts, currencies, and invoice statuses."
+            "description": "# 6. Billing & Subscriptions\n\nMonetization, tier entitlements, and payment processing integration powered by Razorpay. Manages subscription plans (Free, Pro, Pro Plus, Enterprise), order creation, and payment verification.\n\n### Available Endpoints in this Folder:\n- **`POST /api/v1/payments/create-order`**: Generates a verified Razorpay order for subscription plan upgrade or renewal.\n- **`POST /api/v1/payments/verify`**: Validates cryptographic Razorpay HMAC-SHA256 payment signature and activates plan tier entitlements.\n- **`GET /api/v1/payments/history`**: Retrieves historical payment transactions, order IDs, payment amounts, currencies, and invoice statuses.\n- **`POST /api/v1/payments/{id}/email-receipt`**: Emails the payment receipt with an attached branded PDF to the user's registered email address.\n- **`GET /api/v1/payments/{id}/receipt-pdf`**: Downloads or previews the branded A4 PDF payment receipt."
         },
         {
             "name": "7. Webhooks",

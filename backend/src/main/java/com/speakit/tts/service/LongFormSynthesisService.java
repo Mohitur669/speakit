@@ -211,8 +211,7 @@ public class LongFormSynthesisService {
                             .characterCount(fullText.length())
                             .textSnippet(snippet.length() > 100 ? snippet.substring(0, 97) + "..." : snippet)
                             .fullText(fullText)
-                            .audioUrl(storedAudio.url())
-                            .storageKey(storedAudio.storageKey())
+                            .audioStorageKey(storedAudio.storageKey())
                             .build();
                     ttsHistoryRepository.save(history);
                 });

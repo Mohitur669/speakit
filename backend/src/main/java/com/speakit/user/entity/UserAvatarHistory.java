@@ -34,11 +34,8 @@ public class UserAvatarHistory extends SoftDeletableEntity {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Column(name = "avatar_url", length = 512)
-    private String avatarUrl;
-
-    @Column(name = "storage_key", length = 255)
-    private String storageKey;
+    @Column(name = "avatar_storage_key", length = 512)
+    private String avatarStorageKey;
 
     @Column(name = "action", nullable = false, length = 20)
     private String action; // "UPLOAD" or "DELETE"

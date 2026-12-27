@@ -194,12 +194,11 @@ class HistoryControllerTest {
     void testGetHistoryAudio_setsPrivateCacheControlHeader() throws Exception {
         TtsHistory history = TtsHistory.builder()
                 .id(15L)
-                .storageKey("translate-audio/u_42_tts.mp3")
-                .audioUrl("/uploads/translate-audio/u_42_tts.mp3")
+                .audioStorageKey("translate-audio/u_42_tts.mp3")
                 .outputFormat("mp3")
                 .build();
         when(ttsHistoryRepository.findByIdAndUserId(15L, userId)).thenReturn(Optional.of(history));
-        when(audioStorageService.getAudioInputStream("translate-audio/u_42_tts.mp3", "/uploads/translate-audio/u_42_tts.mp3"))
+        when(audioStorageService.getAudioInputStream("translate-audio/u_42_tts.mp3", null))
                 .thenReturn(new ByteArrayInputStream("TTS_BYTES".getBytes()));
 
         ResponseEntity<?> response = historyController.getHistoryAudio(httpRequest, 15L);
@@ -213,13 +212,12 @@ class HistoryControllerTest {
     void testGetHistoryAudio_fallsBackToLocalSttAudioForOwner_andRejectsNonOwner() throws Exception {
         SpeechToTextRequest sttRecord = SpeechToTextRequest.builder()
                 .id(99L)
-                .storageKey("transcribe-audio/u_42_memo.wav")
-                .audioUrl("/uploads/transcribe-audio/u_42_memo.wav")
+                .audioStorageKey("transcribe-audio/u_42_memo.wav")
                 .originalFilename("memo.wav")
                 .build();
         when(ttsHistoryRepository.findByIdAndUserId(99L, userId)).thenReturn(Optional.empty());
         when(speechToTextRequestRepository.findByIdAndUserId(99L, userId)).thenReturn(Optional.of(sttRecord));
-        when(audioStorageService.getAudioInputStream("transcribe-audio/u_42_memo.wav", "/uploads/transcribe-audio/u_42_memo.wav"))
+        when(audioStorageService.getAudioInputStream("transcribe-audio/u_42_memo.wav", null))
                 .thenReturn(new ByteArrayInputStream("STT_WAV_BYTES".getBytes()));
 
         ResponseEntity<?> ownerResp = historyController.getHistoryAudio(httpRequest, 99L);
@@ -242,15 +240,13 @@ class HistoryControllerTest {
     void testGetHistoryAudio_streamsAuthenticatedBytesEvenWhenPublicUrlExists_neverRedirects() throws Exception {
         TtsHistory history = TtsHistory.builder()
                 .id(16L)
-                .storageKey("translate-audio/u_42_private.mp3")
-                .audioUrl("https://pub-r2.example.com/translate-audio/u_42_private.mp3")
+                .audioStorageKey("translate-audio/u_42_private.mp3")
                 .outputFormat("mp3")
                 .build();
         when(ttsHistoryRepository.findByIdAndUserId(16L, userId)).thenReturn(Optional.of(history));
         lenient().when(audioStorageService.buildPublicUrl("translate-audio/u_42_private.mp3"))
                 .thenReturn("https://pub-r2.example.com/translate-audio/u_42_private.mp3");
-        when(audioStorageService.getAudioInputStream("translate-audio/u_42_private.mp3",
-                "https://pub-r2.example.com/translate-audio/u_42_private.mp3"))
+        when(audioStorageService.getAudioInputStream("translate-audio/u_42_private.mp3", null))
                 .thenReturn(new ByteArrayInputStream("PRIVATE_BYTES".getBytes()));
 
         ResponseEntity<?> response = historyController.getHistoryAudio(httpRequest, 16L);

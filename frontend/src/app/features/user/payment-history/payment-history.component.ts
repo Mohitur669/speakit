@@ -30,7 +30,7 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
         </div>
 
         <!-- 4-Tab Account Subnav -->
-        <nav aria-label="Account Navigation" class="flex overflow-x-auto border-b border-[var(--m-border)] gap-[28px]">
+        <nav aria-label="Account Navigation" class="flex overflow-x-auto overflow-y-hidden border-b border-[var(--m-border)] gap-[28px]">
           <a
             routerLink="/settings/history"
             class="pb-[12px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
@@ -156,9 +156,10 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
                           <button
                             type="button"
                             (click)="onDownloadInvoice(item, false)"
-                            aria-label="Download receipt"
-                            title="Download receipt"
-                            class="text-[var(--m-muted)] hover:text-[var(--m-ink)] transition-colors cursor-pointer"
+                            [disabled]="downloadingReceiptId() === item.id"
+                            aria-label="Download PDF receipt"
+                            title="Download PDF receipt"
+                            class="text-[var(--m-muted)] hover:text-[var(--m-ink)] disabled:opacity-40 transition-colors cursor-pointer"
                           >
                             <svg class="w-[16px] h-[16px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
@@ -166,10 +167,11 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
                           </button>
                           <button
                             type="button"
-                            (click)="onCopyReceiptSummary(item)"
-                            aria-label="Copy receipt details"
-                            title="Copy receipt details"
-                            class="text-[var(--m-muted)] hover:text-[var(--m-ink)] transition-colors cursor-pointer"
+                            (click)="onEmailReceipt(item)"
+                            [disabled]="sendingReceiptId() === item.id"
+                            aria-label="Email receipt to registered address"
+                            title="Email receipt"
+                            class="text-[var(--m-muted)] hover:text-[var(--m-ink)] disabled:opacity-40 transition-colors cursor-pointer"
                           >
                             <svg class="w-[16px] h-[16px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -178,9 +180,10 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
                           <button
                             type="button"
                             (click)="onDownloadInvoice(item, true)"
-                            aria-label="View receipt"
-                            title="View receipt"
-                            class="text-[var(--m-cobalt-text)] hover:opacity-80 transition-opacity cursor-pointer"
+                            [disabled]="downloadingReceiptId() === item.id"
+                            aria-label="View PDF receipt"
+                            title="View PDF receipt"
+                            class="text-[var(--m-cobalt-text)] hover:opacity-80 disabled:opacity-40 transition-opacity cursor-pointer"
                           >
                             <svg class="w-[16px] h-[16px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -319,6 +322,8 @@ export class PaymentHistoryComponent implements OnInit {
 
   history = signal<PaymentHistoryDto[]>([]);
   loading = signal(false);
+  sendingReceiptId = signal<number | null>(null);
+  downloadingReceiptId = signal<number | null>(null);
 
   currentPage = signal(0);
   totalPages = signal(0);
@@ -339,67 +344,53 @@ export class PaymentHistoryComponent implements OnInit {
     return 'Upgrade';
   }
 
-  onCopyReceiptSummary(item: PaymentHistoryDto): void {
-    const txRef = item.transactionId || item.razorpayOrderId || 'N/A';
-    const summary = `SpeakIT Receipt | Plan: ${formatPlanName(item.planName)} | Amount: ${item.currency} ${item.amount} | Status: ${item.status} | Ref: ${txRef}`;
-    navigator.clipboard
-      .writeText(summary)
-      .then(() => this.toast.show('Receipt details copied to clipboard.', 'success'))
-      .catch(() => this.toast.show('Failed to copy receipt details.', 'error'));
+  onEmailReceipt(item: PaymentHistoryDto): void {
+    if (this.sendingReceiptId() !== null) return;
+    this.sendingReceiptId.set(item.id);
+    this.razorpayService.emailPaymentReceipt(item.id).subscribe({
+      next: (res) => {
+        this.sendingReceiptId.set(null);
+        this.toast.show(res?.message || 'Receipt sent to your registered email.', 'success');
+      },
+      error: (err) => {
+        this.sendingReceiptId.set(null);
+        this.toast.show(err?.error?.message || 'Failed to send receipt email.', 'error');
+      },
+    });
   }
 
   onDownloadInvoice(item: PaymentHistoryDto, viewOnly = false): void {
-    const esc = (v: unknown): string =>
-      String(v ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+    if (this.downloadingReceiptId() !== null) return;
+    this.downloadingReceiptId.set(item.id);
+    const txRef = (item.transactionId || item.razorpayOrderId || String(item.id)).replace(/[^a-zA-Z0-9._-]/g, '_');
 
-    const txRef = item.transactionId || item.razorpayOrderId || 'N/A';
-    const planLabel = formatPlanName(item.planName);
-    const issuedDate = item.createdAt ? new Date(item.createdAt).toLocaleString() : new Date().toLocaleString();
-    const customer = this.authService.currentUserEmail() || this.authService.currentUser() || 'SpeakIT Customer';
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>SpeakIT Receipt ${esc(txRef)}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
-<style>body{font-family:'Instrument Sans',system-ui,-apple-system,sans-serif;max-width:680px;margin:40px auto;padding:24px;color:#111318}
-.hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0F52BA;padding-bottom:16px;margin-bottom:24px}
-.brand{font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700;letter-spacing:-0.4px}.meta{font-size:12px;color:#555B66;text-align:right}
-table{width:100%;border-collapse:collapse;margin-top:16px}td{padding:10px 8px;border-bottom:1px solid #DCE0E6;font-size:14px}
-td:first-child{color:#555B66;width:42%}td:last-child{font-weight:600;text-align:right}
-.foot{margin-top:28px;font-size:12px;color:#555B66}</style></head><body>
-<div class="hdr"><div><div class="brand">SpeakIT Payment Receipt</div><div style="font-size:13px;color:#555B66;margin-top:4px">Billed to: ${esc(customer)}</div></div>
-<div class="meta">Issued: ${esc(issuedDate)}<br>Ref: ${esc(txRef)}</div></div>
-<table>
-<tr><td>Subscription Plan</td><td>${esc(planLabel)}</td></tr>
-<tr><td>Amount Paid</td><td>${esc(item.currency)} ${esc(item.amount)}</td></tr>
-<tr><td>Payment Method</td><td>${esc(item.paymentMethod || 'Razorpay Gateway')}</td></tr>
-<tr><td>Order ID</td><td>${esc(item.razorpayOrderId)}</td></tr>
-<tr><td>Status</td><td>${esc(item.status)}</td></tr>
-</table>
-<p class="foot">Computer-generated payment receipt from SpeakIT (speakit.mohitur.com).</p>
-</body></html>`;
-
-    if (viewOnly) {
-      const win = window.open('', '_blank', 'width=760,height=720');
-      if (win) {
-        win.document.write(html);
-        win.document.close();
-        win.focus();
-        return;
-      }
-    }
-
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `speakit-receipt-${txRef}.html`;
-    a.click();
-    URL.revokeObjectURL(url);
-    this.toast.success('Payment receipt downloaded.');
+    this.razorpayService.downloadPaymentReceiptPdf(item.id, viewOnly).subscribe({
+      next: (blob) => {
+        this.downloadingReceiptId.set(null);
+        const url = URL.createObjectURL(blob);
+        if (viewOnly) {
+          const win = window.open(url, '_blank');
+          if (!win) {
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `speakit-receipt-${txRef}.pdf`;
+            a.click();
+          }
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+          return;
+        }
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `speakit-receipt-${txRef}.pdf`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        this.toast.success('PDF payment receipt downloaded.');
+      },
+      error: () => {
+        this.downloadingReceiptId.set(null);
+        this.toast.show('Failed to generate PDF receipt.', 'error');
+      },
+    });
   }
 
   loadHistory(): void {

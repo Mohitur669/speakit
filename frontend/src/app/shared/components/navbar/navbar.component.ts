@@ -310,35 +310,15 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                     <div class="flex flex-col gap-0.5">
                       <a
                         routerLink="/settings/history"
-                        routerLinkActive="bg-[var(--m-control)] !text-[var(--m-cobalt-text)] !font-semibold"
+                        [ngClass]="
+                          isAccountInfoActive()
+                            ? 'bg-[var(--m-control)] !text-[var(--m-cobalt-text)] !font-semibold'
+                            : ''
+                        "
                         role="menuitem"
                         class="px-2.5 py-2 rounded-[5px] text-[13px] text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors"
                       >
-                        Activity History
-                      </a>
-                      <a
-                        routerLink="/settings/plan"
-                        routerLinkActive="bg-[var(--m-control)] !text-[var(--m-cobalt-text)] !font-semibold"
-                        role="menuitem"
-                        class="px-2.5 py-2 rounded-[5px] text-[13px] text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors"
-                      >
-                        Billing &amp; Plans
-                      </a>
-                      <a
-                        routerLink="/settings/payments"
-                        routerLinkActive="bg-[var(--m-control)] !text-[var(--m-cobalt-text)] !font-semibold"
-                        role="menuitem"
-                        class="px-2.5 py-2 rounded-[5px] text-[13px] text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors"
-                      >
-                        Payment History
-                      </a>
-                      <a
-                        routerLink="/settings/profile"
-                        routerLinkActive="bg-[var(--m-control)] !text-[var(--m-cobalt-text)] !font-semibold"
-                        role="menuitem"
-                        class="px-2.5 py-2 rounded-[5px] text-[13px] text-[var(--m-ink)] hover:bg-[var(--m-control)] transition-colors"
-                      >
-                        Profile Settings
+                        Account Information
                       </a>
                       <a
                         routerLink="/settings/profile/password"
@@ -581,6 +561,16 @@ export class NavbarComponent implements OnDestroy {
 
   showUserMenu = signal(false);
   showMobileMenu = signal(false);
+
+  isAccountInfoActive(): boolean {
+    const url = (this.router.url || '').split('?')[0];
+    return (
+      url === '/settings/history' ||
+      url === '/settings/plan' ||
+      url === '/settings/payments' ||
+      url === '/settings/profile'
+    );
+  }
 
   isStudioContext(): boolean {
     if (this.mode === 'studio') return true;

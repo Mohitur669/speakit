@@ -55,12 +55,20 @@ final class AvatarCacheManager {
             return diskImage
         }
         
-        // Tier 3: Network Fetch
+        // Tier 3: Network Fetch (authenticated via HTTPClient for backend /api/ avatar endpoints)
         guard let url = URL(string: cleanURLString) else { return nil }
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
-            guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode),
-                  let downloadedImage = UIImage(data: data) else {
+            let data: Data
+            if cleanURLString.contains("/api/") {
+                data = try await HTTPClient.shared.downloadBinaryFromURL(url)
+            } else {
+                let (rawData, response) = try await URLSession.shared.data(from: url)
+                guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+                    return nil
+                }
+                data = rawData
+            }
+            guard let downloadedImage = UIImage(data: data) else {
                 return nil
             }
             

@@ -82,7 +82,7 @@ describe('AuthService HttpOnly cookie session', () => {
     expect(upReq.request.method).toBe('POST');
     expect(upReq.request.withCredentials).toBe(true);
     upReq.flush({
-      avatarUrl: 'https://cdn.example.com/a.png',
+      avatarStorageKey: 'https://cdn.example.com/a.png',
       dailyLimit: 3,
       remainingChangesToday: 2,
     });
@@ -91,7 +91,7 @@ describe('AuthService HttpOnly cookie session', () => {
     service.deleteAvatar().subscribe();
     const delAvReq = httpMock.expectOne(`${environment.apiUrl}/api/v1/users/avatar`);
     expect(delAvReq.request.method).toBe('DELETE');
-    delAvReq.flush({ avatarUrl: null, dailyLimit: 3, remainingChangesToday: 1 });
+    delAvReq.flush({ avatarStorageKey: null, dailyLimit: 3, remainingChangesToday: 1 });
     expect(service.currentUserAvatarUrl()).toBeNull();
 
     service.fetchWsTicket().subscribe();

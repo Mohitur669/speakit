@@ -46,8 +46,8 @@ public class User extends SoftDeletableEntity {
     @Column(name = "phone_number", unique = true, length = 15)
     private String phoneNumber;
 
-    @Column(name = "avatar_url", length = 512)
-    private String avatarUrl;
+    @Column(name = "avatar_storage_key", length = 512)
+    private String avatarStorageKey;
 
     @Column(nullable = false)
     private String password;

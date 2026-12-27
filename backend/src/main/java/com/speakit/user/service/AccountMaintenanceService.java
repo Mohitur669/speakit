@@ -131,7 +131,7 @@ public class AccountMaintenanceService {
         log.info("ACCOUNT_DELETION_AUDIT: Initiating cascading purge for userId={}, username={}, email={}, reason='{}' in compliance with DPDP Act 2023 and Apple Guideline 5.1.1(v)",
                 userId, username, email, reason);
 
-        List<Runnable> storageDeleteTasks = collectAccountStorageDeleteTasks(userId, user.getAvatarUrl());
+        List<Runnable> storageDeleteTasks = collectAccountStorageDeleteTasks(userId, user.getAvatarStorageKey());
 
         if (paymentRepository != null) {
             paymentRepository.anonymizePaymentsByUserId(userId);

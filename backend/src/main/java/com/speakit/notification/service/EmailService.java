@@ -1,25 +1,40 @@
 package com.speakit.notification.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.ses.SesClient;
 import software.amazon.awssdk.services.ses.model.Body;
 import software.amazon.awssdk.services.ses.model.Content;
 import software.amazon.awssdk.services.ses.model.Destination;
 import software.amazon.awssdk.services.ses.model.Message;
+import software.amazon.awssdk.services.ses.model.RawMessage;
 import software.amazon.awssdk.services.ses.model.SendEmailRequest;
+import software.amazon.awssdk.services.ses.model.SendRawEmailRequest;
 
+import java.io.ByteArrayOutputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Enterprise Production-Grade Email Service for transactional email delivery.
@@ -39,8 +54,19 @@ public class EmailService {
     @Value("${app.mail.reply-to:support@example.com}")
     private String replyToEmail;
 
-    @Value("${app.email.provider:SMTP}")
+    @Value("${app.email.provider:RESEND}")
     private String emailProvider;
+
+    @Value("${resend.api-key:}")
+    private String resendApiKey;
+
+    @Value("${resend.from-address:}")
+    private String resendFromEmail;
+
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Value("${aws.ses.accessKeyId:}")
     private String sesAccessKey;
@@ -90,6 +116,10 @@ public class EmailService {
      */
     @Async
     public void sendEmail(String to, String subject, String htmlContent) {
+        if (shouldUseResend()) {
+            sendViaResendApi(to, subject, htmlContent, null, null);
+            return;
+        }
         if ("SES_API".equalsIgnoreCase(emailProvider) && sesClient != null) {
             try {
                 SendEmailRequest emailRequest = SendEmailRequest.builder()
@@ -131,6 +161,65 @@ public class EmailService {
                 log.error("Failed to send transactional email via SMTP to: {} with subject: {}. Error: {}", to, subject,
                         e.getMessage(), e);
             }
+        }
+    }
+
+    /**
+     * Sends a transactional HTML email with a binary attachment (e.g., PDF receipt) via SES raw email or SMTP.
+     */
+    @Async
+    public void sendEmailWithAttachment(
+            String to,
+            String subject,
+            String htmlContent,
+            byte[] attachmentBytes,
+            String attachmentFilename,
+            String contentType) {
+        if (attachmentBytes == null || attachmentBytes.length == 0) {
+            sendEmail(to, subject, htmlContent);
+            return;
+        }
+        String resolvedFilename = attachmentFilename != null && !attachmentFilename.isBlank()
+                ? attachmentFilename
+                : "receipt.pdf";
+        if (shouldUseResend()) {
+            sendViaResendApi(to, subject, htmlContent, attachmentBytes, resolvedFilename);
+            return;
+        }
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(
+                    message,
+                    MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
+                    StandardCharsets.UTF_8.name());
+
+            helper.setFrom(fromEmail);
+            helper.setReplyTo(replyToEmail);
+            helper.setTo(to);
+            helper.setSubject(subject);
+            helper.setText(htmlContent, true);
+            helper.addAttachment(
+                    resolvedFilename,
+                    new ByteArrayResource(attachmentBytes),
+                    contentType != null ? contentType : "application/pdf");
+
+            if ("SES_API".equalsIgnoreCase(emailProvider) && sesClient != null) {
+                ByteArrayOutputStream rawOut = new ByteArrayOutputStream();
+                message.writeTo(rawOut);
+                SendRawEmailRequest rawRequest = SendRawEmailRequest.builder()
+                        .rawMessage(RawMessage.builder()
+                                .data(SdkBytes.fromByteArray(rawOut.toByteArray()))
+                                .build())
+                        .build();
+                sesClient.sendRawEmail(rawRequest);
+                log.info("Successfully sent email with attachment via AWS SES API to: {} with subject: {}", to, subject);
+            } else {
+                mailSender.send(message);
+                log.info("Successfully sent email with attachment via SMTP to: {} with subject: {}", to, subject);
+            }
+        } catch (Exception e) {
+            log.error("Failed to send email with attachment to: {} with subject: {}. Error: {}", to, subject,
+                    e.getMessage(), e);
         }
     }
 
@@ -298,5 +387,147 @@ public class EmailService {
                         "</html>",
                 username);
         sendEmail(to, subject, content);
+    }
+
+    /**
+     * Sends a formatted HTML payment receipt to the user's registered email address.
+     */
+    public void sendPaymentReceiptEmail(
+            String to,
+            String recipientName,
+            String planName,
+            String amountFormatted,
+            String paymentMethod,
+            String status,
+            String orderId,
+            String transactionId,
+            String issuedDate) {
+        sendPaymentReceiptEmail(
+                to, recipientName, planName, amountFormatted, paymentMethod,
+                status, orderId, transactionId, issuedDate, null, null);
+    }
+
+    /**
+     * Sends a formatted HTML payment receipt with an optional attached PDF receipt.
+     */
+    public void sendPaymentReceiptEmail(
+            String to,
+            String recipientName,
+            String planName,
+            String amountFormatted,
+            String paymentMethod,
+            String status,
+            String orderId,
+            String transactionId,
+            String issuedDate,
+            byte[] pdfAttachment,
+            String pdfFilename) {
+        String subject = "Your SpeakIT Payment Receipt — " + escapeHtml(planName);
+        String attachmentNote = (pdfAttachment != null && pdfAttachment.length > 0)
+                ? "<p style='font-size: 13px; color: #0F52BA; font-weight: 600;'>Your official PDF receipt is attached to this email.</p>"
+                : "";
+        String content = String.format(
+                "<html>" +
+                        "<body style='font-family: \"Instrument Sans\", Arial, sans-serif; line-height: 1.6; color: #111318; max-width: 600px; margin: 0 auto; padding: 20px;'>" +
+                        "  <div style='background-color: #0F52BA; padding: 22px; text-align: left; border-radius: 8px 8px 0 0;'>" +
+                        "    <h1 style='color: #ffffff; margin: 0; font-size: 20px;'>SpeakIT Payment Receipt</h1>" +
+                        "    <p style='color: #dbeafe; margin: 4px 0 0; font-size: 13px;'>Issued: %s</p>" +
+                        "  </div>" +
+                        "  <div style='border: 1px solid #DCE0E6; border-top: none; padding: 22px; border-radius: 0 0 8px 8px; background: #ffffff;'>" +
+                        "    <p style='margin-top: 0;'>Hello <strong>%s</strong>,</p>" +
+                        "    <p>Here is the receipt details for your SpeakIT billing transaction:</p>" +
+                        "    %s" +
+                        "    <table style='width: 100%%; border-collapse: collapse; margin: 16px 0;'>" +
+                        "      <tr><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; color: #555B66;'>Subscription Plan</td><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; font-weight: 600; text-align: right;'>%s</td></tr>" +
+                        "      <tr><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; color: #555B66;'>Amount</td><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; font-weight: 600; text-align: right;'>%s</td></tr>" +
+                        "      <tr><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; color: #555B66;'>Payment Method</td><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; font-weight: 600; text-align: right;'>%s</td></tr>" +
+                        "      <tr><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; color: #555B66;'>Status</td><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; font-weight: 600; text-align: right;'>%s</td></tr>" +
+                        "      <tr><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; color: #555B66;'>Order ID</td><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; font-weight: 600; text-align: right;'>%s</td></tr>" +
+                        "      <tr><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; color: #555B66;'>Transaction Reference</td><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; font-weight: 600; text-align: right;'>%s</td></tr>" +
+                        "    </table>" +
+                        "    <p style='font-size: 12px; color: #555B66; margin-bottom: 0;'>Computer-generated receipt from SpeakIT (speakit.mohitur.com).</p>" +
+                        "  </div>" +
+                        "</body>" +
+                        "</html>",
+                escapeHtml(issuedDate),
+                escapeHtml(recipientName),
+                attachmentNote,
+                escapeHtml(planName),
+                escapeHtml(amountFormatted),
+                escapeHtml(paymentMethod),
+                escapeHtml(status),
+                escapeHtml(orderId),
+                escapeHtml(transactionId));
+        if (pdfAttachment != null && pdfAttachment.length > 0) {
+            sendEmailWithAttachment(to, subject, content, pdfAttachment, pdfFilename, "application/pdf");
+        } else {
+            sendEmail(to, subject, content);
+        }
+    }
+
+    private boolean shouldUseResend() {
+        return "RESEND".equalsIgnoreCase(emailProvider)
+                && resendApiKey != null
+                && !resendApiKey.isBlank();
+    }
+
+    private void sendViaResendApi(
+            String to,
+            String subject,
+            String htmlContent,
+            byte[] attachmentBytes,
+            String attachmentFilename) {
+        try {
+            String effectiveFrom = (resendFromEmail != null && !resendFromEmail.isBlank())
+                    ? resendFromEmail
+                    : fromEmail;
+
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("from", effectiveFrom);
+            payload.put("to", List.of(to));
+            if (replyToEmail != null && !replyToEmail.isBlank()) {
+                payload.put("reply_to", replyToEmail);
+            }
+            payload.put("subject", subject);
+            payload.put("html", htmlContent);
+
+            if (attachmentBytes != null && attachmentBytes.length > 0) {
+                Map<String, Object> attachment = new HashMap<>();
+                attachment.put("filename", attachmentFilename != null ? attachmentFilename : "receipt.pdf");
+                attachment.put("content", Base64.getEncoder().encodeToString(attachmentBytes));
+                payload.put("attachments", List.of(attachment));
+            }
+
+            String jsonPayload = objectMapper.writeValueAsString(payload);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.resend.com/emails"))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Authorization", "Bearer " + resendApiKey)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                log.info("Successfully sent email{} via Resend API to: {} with subject: {}",
+                        attachmentBytes != null ? " with attachment" : "", to, subject);
+            } else {
+                log.error("Failed to send email via Resend API to: {} with subject: {}. Status Code: {}, Response: {}",
+                        to, subject, response.statusCode(), response.body());
+            }
+        } catch (Exception e) {
+            log.error("Exception while sending email via Resend API to: {} with subject: {}. Error: {}",
+                    to, subject, e.getMessage(), e);
+        }
+    }
+
+    private String escapeHtml(String input) {
+        if (input == null) return "";
+        return input
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 }

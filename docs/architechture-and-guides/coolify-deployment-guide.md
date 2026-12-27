@@ -754,7 +754,7 @@ MAIL_PORT=587
 MAIL_USERNAME=your_ses_smtp_username
 MAIL_PASSWORD=your_ses_smtp_password
 MAIL_FROM=noreply@mohitur.com
-EMAIL_PROVIDER=SMTP
+EMAIL_PROVIDER=RESEND
 OTP_EXPIRY_MINUTES=10
 ```
 
@@ -783,7 +783,7 @@ OTP_EXPIRY_MINUTES=10
 | **`MAIL_USERNAME`** | `your_ses_smtp_username` | SMTP credentials generated from your AWS IAM console. |
 | **`MAIL_PASSWORD`** | `your_ses_smtp_password` | SMTP password generated from your AWS IAM console. |
 | **`MAIL_FROM`** | `noreply@mohitur.com` | The verified sender email address in your Amazon SES account. |
-| **`EMAIL_PROVIDER`** | `SMTP` | Configures the email engine strategy (SMTP or SES_API). |
+| **`EMAIL_PROVIDER`** | `RESEND` | Configures the email engine strategy (`RESEND` default, `SES_API`, or `SMTP`). |
 | **`OTP_EXPIRY_MINUTES`** | `10` | The lifespan of sign-up and password reset verification codes. |
 
 ---
@@ -813,7 +813,7 @@ MAIL_PORT=587
 MAIL_USERNAME=your_ses_smtp_username
 MAIL_PASSWORD=your_ses_smtp_password
 MAIL_FROM=noreply@mohitur.com
-EMAIL_PROVIDER=SMTP
+EMAIL_PROVIDER=RESEND
 OTP_EXPIRY_MINUTES=10
 ```
 
@@ -841,7 +841,7 @@ OTP_EXPIRY_MINUTES=10
 | **`MAIL_USERNAME`** | `your_ses_smtp_username` | SMTP username. |
 | **`MAIL_PASSWORD`** | `your_ses_smtp_password` | SMTP password. |
 | **`MAIL_FROM`** | `noreply@mohitur.com` | Email sender address. |
-| **`EMAIL_PROVIDER`** | `SMTP` | Email strategy. |
+| **`EMAIL_PROVIDER`** | `RESEND` | Email strategy (`RESEND`, `SES_API`, or `SMTP`). |
 | **`OTP_EXPIRY_MINUTES`** | `10` | Verification code lifespan. |
 
 ---

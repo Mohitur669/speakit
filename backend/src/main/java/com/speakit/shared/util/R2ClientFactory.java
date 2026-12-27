@@ -65,7 +65,16 @@ public final class R2ClientFactory {
         }
         if (url != null && !url.isBlank() && prefixes != null) {
             for (String prefix : prefixes) {
-                int idx = url.indexOf(prefix);
+                int idx = -1;
+                if (url.startsWith(prefix)) {
+                    idx = 0;
+                } else {
+                    String pathSegment = prefix.startsWith("/") ? prefix : "/" + prefix;
+                    int segIdx = url.lastIndexOf(pathSegment);
+                    if (segIdx >= 0) {
+                        idx = prefix.startsWith("/") ? segIdx : segIdx + 1;
+                    }
+                }
                 if (idx >= 0) {
                     String extracted = url.substring(idx);
                     int queryIdx = extracted.indexOf('?');

@@ -58,13 +58,12 @@ class AvatarStorageServiceTest {
 
         AvatarStorageService.StoredAvatar stored = avatarStorageService.storeAvatar(42L, validFile);
         assertNotNull(stored);
-        assertNotNull(stored.url());
-        assertTrue(stored.url().contains("u_42_"));
-        assertTrue(stored.url().endsWith(".jpg"));
-        assertNotNull(stored.storageKey());
-        assertTrue(stored.storageKey().startsWith("avatars/u_42_"));
+        assertNotNull(stored.avatarStorageKey());
+        assertTrue(stored.avatarStorageKey().contains("u_42_"));
+        assertTrue(stored.avatarStorageKey().endsWith(".jpg"));
+        assertTrue(stored.avatarStorageKey().startsWith("avatars/u_42_"));
 
         // Clean up test file
-        avatarStorageService.deleteAvatar(stored.storageKey(), stored.url());
+        avatarStorageService.deleteAvatar(stored.avatarStorageKey(), null);
     }
 }

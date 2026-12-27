@@ -33,10 +33,10 @@ public class AudioStorageService {
     @Value("${cloudflare.r2.account-id:}")
     private String accountId;
 
-    @Value("${cloudflare.r2.access-key-id:}")
+    @Value("${cloudflare.r2.audio.access-key-id:${cloudflare.r2.access-key-id:}}")
     private String accessKeyId;
 
-    @Value("${cloudflare.r2.secret-access-key:}")
+    @Value("${cloudflare.r2.audio.secret-access-key:${cloudflare.r2.secret-access-key:}}")
     private String secretAccessKey;
 
     @Value("${cloudflare.r2.audio-bucket-name:${cloudflare.r2.bucket-name:}}")
@@ -194,7 +194,7 @@ public class AudioStorageService {
                 log.info("Successfully uploaded audio to Cloudflare R2: {} ({} bytes)", key, contentLength);
 
                 return new StoredAudio(
-                        buildPublicUrl(key),
+                        key,
                         key,
                         contentLength,
                         mimeType

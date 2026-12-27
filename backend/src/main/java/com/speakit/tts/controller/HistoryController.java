@@ -132,10 +132,9 @@ public class HistoryController {
     }
 
     private TtsHistoryDto mapTtsToDto(com.speakit.tts.entity.TtsHistory history) {
-        String resolvedAudioUrl = history.getAudioUrl();
-        if (history.getStorageKey() != null) {
-            resolvedAudioUrl = audioStorageService.buildPublicUrl(history.getStorageKey());
-        }
+        String privateAudioUrl = (history.getAudioStorageKey() != null && !history.getAudioStorageKey().isBlank())
+                ? "/api/history/" + history.getId() + "/audio"
+                : null;
         return TtsHistoryDto.builder()
                 .id(history.getId())
                 .voiceId(history.getVoiceId())
@@ -145,7 +144,7 @@ public class HistoryController {
                 .characterCount(history.getCharacterCount())
                 .textSnippet(history.getTextSnippet())
                 .fullText(history.getFullText() != null ? history.getFullText() : history.getTextSnippet())
-                .audioUrl(resolvedAudioUrl)
+                .audioUrl(privateAudioUrl)
                 .createdAt(history.getCreatedAt())
                 .engineType("TTS")
                 .status("SUCCESS")
@@ -178,10 +177,9 @@ public class HistoryController {
                 ? stt.getTranscriptLength()
                 : transcript.length();
 
-        String resolvedSttUrl = stt.getAudioUrl();
-        if (resolvedSttUrl == null && stt.getStorageKey() != null) {
-            resolvedSttUrl = audioStorageService.buildPublicUrl(stt.getStorageKey());
-        }
+        String privateSttUrl = (stt.getAudioStorageKey() != null && !stt.getAudioStorageKey().isBlank())
+                ? "/api/history/" + stt.getId() + "/audio"
+                : null;
 
         return TtsHistoryDto.builder()
                 .id(stt.getId())
@@ -193,7 +191,7 @@ public class HistoryController {
                 .characterCount(charCount)
                 .textSnippet(snippet)
                 .fullText(transcript)
-                .audioUrl(resolvedSttUrl)
+                .audioUrl(privateSttUrl)
                 .createdAt(stt.getUpdatedAt() != null ? stt.getUpdatedAt() : stt.getCreatedAt())
                 .engineType(live ? "LIVE" : "STT")
                 .transliteration(stt.getTransliteration())
@@ -224,8 +222,8 @@ public class HistoryController {
         String outputFormat;
 
         if (ttsHistory != null) {
-            storageKey = ttsHistory.getStorageKey();
-            audioUrl = ttsHistory.getAudioUrl();
+            storageKey = ttsHistory.getAudioStorageKey();
+            audioUrl = null;
             outputFormat = ttsHistory.getOutputFormat();
         } else {
             var sttOpt = speechToTextRequestRepository.findByIdAndUserId(id, userId);
@@ -233,9 +231,9 @@ public class HistoryController {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
             }
             var stt = sttOpt.get();
-            storageKey = stt.getStorageKey();
-            audioUrl = stt.getAudioUrl();
-            outputFormat = inferAudioFormat(storageKey, audioUrl, stt.getOriginalFilename());
+            storageKey = stt.getAudioStorageKey();
+            audioUrl = null;
+            outputFormat = inferAudioFormat(storageKey, null, stt.getOriginalFilename());
         }
 
         // Stream private audio directly after ownership authorization (never redirect to unauthenticated CDN URLs)

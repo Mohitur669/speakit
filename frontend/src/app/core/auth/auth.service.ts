@@ -187,7 +187,7 @@ export class AuthService implements OnDestroy {
     formData.append('file', file);
     return this.http.post<AvatarResponse>(`${environment.apiUrl}/api/v1/users/avatar`, formData).pipe(
       tap((res) => {
-        this.applyAvatarUrl(res.avatarUrl ?? null);
+        this.applyAvatarUrl(res.avatarStorageKey ?? null);
         this.avatarDailyLimit.set(res.dailyLimit);
         this.avatarRemainingChanges.set(res.remainingChangesToday);
       })
@@ -197,7 +197,7 @@ export class AuthService implements OnDestroy {
   deleteAvatar(): Observable<AvatarResponse> {
     return this.http.delete<AvatarResponse>(`${environment.apiUrl}/api/v1/users/avatar`).pipe(
       tap((res) => {
-        this.applyAvatarUrl(res.avatarUrl ?? null);
+        this.applyAvatarUrl(res.avatarStorageKey ?? null);
         this.avatarDailyLimit.set(res.dailyLimit);
         this.avatarRemainingChanges.set(res.remainingChangesToday);
       })
@@ -309,7 +309,7 @@ export class AuthService implements OnDestroy {
       this.currentUserFullName.set(null);
     }
     this.applyPlanState(res);
-    this.applyAvatarUrl(res.avatarUrl ?? null);
+    this.applyAvatarUrl(res.avatarStorageKey ?? null);
     this.applyAvatarQuota(res);
     localStorage.setItem('loginTimestamp', Date.now().toString());
     localStorage.setItem('sessionVersion', String(res.sessionVersion));
@@ -408,7 +408,7 @@ export class AuthService implements OnDestroy {
         this.currentUserPhone.set(res.phoneNumber || '');
         localStorage.setItem('email', this.currentUserEmail() || '');
         this.applyPlanState(res);
-        this.applyAvatarUrl(res.avatarUrl ?? null);
+        this.applyAvatarUrl(res.avatarStorageKey ?? null);
         this.applyAvatarQuota(res);
 
         const newEffectivePlan = this.currentPlanType();

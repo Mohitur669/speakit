@@ -27,7 +27,7 @@ public interface UserAvatarHistoryRepository extends JpaRepository<UserAvatarHis
     @Query(value = "SELECT * FROM speakit_user.t_user_avatar_history WHERE user_id = :userId ORDER BY created_at DESC", nativeQuery = true)
     List<UserAvatarHistory> findAllIncludingDeletedByUserId(@Param("userId") Long userId);
 
-    @Query(value = "SELECT storage_key AS storageKey, avatar_url AS mediaUrl FROM speakit_user.t_user_avatar_history WHERE user_id = :userId", nativeQuery = true)
+    @Query(value = "SELECT avatar_storage_key AS storageKey, NULL AS mediaUrl FROM speakit_user.t_user_avatar_history WHERE user_id = :userId", nativeQuery = true)
     List<StorageObjectProjection> findAllStorageObjectsIncludingDeletedByUserId(@Param("userId") Long userId);
 
     @Modifying

@@ -76,7 +76,7 @@ struct MainTabView: View {
                 self.profileTabImage = isProfile ? (cachedSelectedAvatar ?? profileTabImage) : (cachedUnselectedAvatar ?? profileTabImage)
             }
         }
-        .task(id: "\(state.currentUser?.avatarUrl ?? "")-\(state.currentUser?.initials ?? "")") {
+        .task(id: "\(state.currentUser?.avatarStorageKey ?? "")-\(state.currentUser?.initials ?? "")") {
             await prepareProfileIcons()
         }
         .sheet(isPresented: $state.showPaywallSheet) {
@@ -87,7 +87,7 @@ struct MainTabView: View {
     private func prepareProfileIcons() async {
         let user = appState.currentUser
         let initials = user?.initials ?? "U"
-        let avatarUrl = user?.avatarUrl?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let avatarUrl = user?.avatarStorageKey?.trimmingCharacters(in: .whitespacesAndNewlines)
         
         var sourceImage: UIImage? = nil
         if let avatarUrl = avatarUrl, !avatarUrl.isEmpty {

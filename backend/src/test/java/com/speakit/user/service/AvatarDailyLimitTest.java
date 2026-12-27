@@ -79,13 +79,12 @@ class AvatarDailyLimitTest {
         when(userAvatarHistoryRepository.countByUserIdAndActionAndCreatedAtGreaterThanEqual(eq(101L), eq("UPLOAD"), any()))
                 .thenReturn(0L);
         when(avatarStorageService.storeAvatar(eq(101L), any()))
-                .thenReturn(new AvatarStorageService.StoredAvatar("https://cdn.speakit.com/avatars/u_101_1.jpg", "avatars/u_101_1.jpg", 1024L, "image/jpeg"));
+                .thenReturn(new AvatarStorageService.StoredAvatar("avatars/u_101_1.jpg", 1024L, "image/jpeg"));
 
         AvatarResponse response = userService.updateAvatar("testcoder", mockFile);
 
         assertNotNull(response);
-        assertEquals("https://cdn.speakit.com/avatars/u_101_1.jpg", response.getAvatarUrl());
-        assertEquals("avatars/u_101_1.jpg", response.getStorageKey());
+        assertTrue(response.getAvatarStorageKey().startsWith("/api/v1/users/me/avatar?v="));
         assertEquals("UPLOAD", response.getAction());
         assertEquals(2, response.getDailyLimit());
         assertEquals(1, response.getRemainingChangesToday());
@@ -93,7 +92,7 @@ class AvatarDailyLimitTest {
 
         verify(userAvatarHistoryRepository).save(any(UserAvatarHistory.class));
         verify(userRepository).save(testUser);
-        assertEquals("https://cdn.speakit.com/avatars/u_101_1.jpg", testUser.getAvatarUrl());
+        assertEquals("avatars/u_101_1.jpg", testUser.getAvatarStorageKey());
     }
 
     @Test
@@ -103,7 +102,7 @@ class AvatarDailyLimitTest {
         when(userAvatarHistoryRepository.countByUserIdAndActionAndCreatedAtGreaterThanEqual(eq(101L), eq("UPLOAD"), any()))
                 .thenReturn(1L);
         when(avatarStorageService.storeAvatar(eq(101L), any()))
-                .thenReturn(new AvatarStorageService.StoredAvatar("https://cdn.speakit.com/avatars/u_101_2.jpg", "avatars/u_101_2.jpg", 1024L, "image/jpeg"));
+                .thenReturn(new AvatarStorageService.StoredAvatar("avatars/u_101_2.jpg", 1024L, "image/jpeg"));
 
         AvatarResponse response = userService.updateAvatar("testcoder", mockFile);
 
@@ -133,7 +132,7 @@ class AvatarDailyLimitTest {
     @Test
     @DisplayName("Should log DELETE action in history and not consume upload quota")
     void shouldLogDeleteAction() {
-        testUser.setAvatarUrl("https://cdn.speakit.com/avatars/u_101_old.jpg");
+        testUser.setAvatarStorageKey("avatars/u_101_old.jpg");
         when(userRepository.findByUsername("testcoder")).thenReturn(Optional.of(testUser));
         when(userAvatarHistoryRepository.countByUserIdAndActionAndCreatedAtGreaterThanEqual(eq(101L), eq("UPLOAD"), any()))
                 .thenReturn(1L);
@@ -141,12 +140,11 @@ class AvatarDailyLimitTest {
         AvatarResponse response = userService.deleteAvatar("testcoder");
 
         assertNotNull(response);
-        assertNull(response.getAvatarUrl());
-        assertNull(response.getStorageKey());
+        assertNull(response.getAvatarStorageKey());
         assertEquals("DELETE", response.getAction());
         assertEquals(1, response.getRemainingChangesToday());
 
-        assertNull(testUser.getAvatarUrl());
+        assertNull(testUser.getAvatarStorageKey());
         verify(avatarStorageService, never()).deleteAvatar(anyString());
         verify(avatarStorageService, never()).deleteAvatar(any(), any());
         verify(userAvatarHistoryRepository).save(any(UserAvatarHistory.class));

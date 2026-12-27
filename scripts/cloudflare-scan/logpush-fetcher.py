@@ -419,7 +419,7 @@ def main():
         "--bucket",
         type=str,
         default=None,
-        help="Override R2 bucket name (default: reads R2_BUCKET_NAME or R2_LOGPUSH_BUCKET_NAME from backend/.env).",
+        help="Override R2 bucket name (default: reads R2_LOGPUSH_BUCKET_NAME or R2_BUCKET_NAME from backend/.env).",
     )
     parser.add_argument(
         "--prefix",
@@ -497,21 +497,32 @@ def main():
     env_vars = load_env_credentials(env_path)
 
     account_id = env_vars.get("R2_ACCOUNT_ID") or os.environ.get("R2_ACCOUNT_ID")
-    access_key = env_vars.get("R2_LOGPUSH_ACCESS_KEY_ID") or os.environ.get("R2_ACCESS_KEY_ID")
-    secret_key = env_vars.get("R2_LOGPUSH_SECRET_ACCESS_KEY") or os.environ.get("R2_SECRET_ACCESS_KEY")
+    access_key = (
+        env_vars.get("R2_LOGPUSH_ACCESS_KEY_ID")
+        or os.environ.get("R2_LOGPUSH_ACCESS_KEY_ID")
+        or env_vars.get("R2_ACCESS_KEY_ID")
+        or os.environ.get("R2_ACCESS_KEY_ID")
+    )
+    secret_key = (
+        env_vars.get("R2_LOGPUSH_SECRET_ACCESS_KEY")
+        or os.environ.get("R2_LOGPUSH_SECRET_ACCESS_KEY")
+        or env_vars.get("R2_SECRET_ACCESS_KEY")
+        or os.environ.get("R2_SECRET_ACCESS_KEY")
+    )
     bucket = (
         args.bucket
         or env_vars.get("R2_LOGPUSH_BUCKET_NAME")
+        or os.environ.get("R2_LOGPUSH_BUCKET_NAME")
         or env_vars.get("R2_BUCKET_NAME")
         or os.environ.get("R2_BUCKET_NAME")
     )
 
     if not account_id or not access_key or not secret_key:
-        log_error("Missing R2 credentials. Ensure R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY exist in .env.")
+        log_error("Missing R2 credentials. Ensure R2_ACCOUNT_ID, R2_LOGPUSH_ACCESS_KEY_ID, and R2_LOGPUSH_SECRET_ACCESS_KEY exist in .env.")
         sys.exit(1)
 
     if not bucket:
-        log_error("R2 bucket name not specified. Pass --bucket <name> or set R2_BUCKET_NAME in backend/.env.")
+        log_error("R2 bucket name not specified. Pass --bucket <name> or set R2_LOGPUSH_BUCKET_NAME in backend/.env.")
         sys.exit(1)
 
     output_path = Path(args.output).resolve() if args.output else DEFAULT_OUTPUT_JSONL

@@ -334,11 +334,18 @@ All protected endpoints require an HTTP header `Authorization: Bearer <jwt-token
 | `ELEVENLABS_API_KEY` | Yes | ElevenLabs API key for Natural voices and audio tools |
 | `SARVAM_API_KEY` | Yes | Sarvam AI API key for Indic TTS, Saaras STT, and translation |
 | `R2_ACCOUNT_ID` | Yes | Cloudflare account identifier |
-| `R2_ACCESS_KEY_ID` | Yes | Cloudflare R2 S3-compatible API token ID |
-| `R2_SECRET_ACCESS_KEY` | Yes | Cloudflare R2 S3-compatible API secret token |
-| `R2_BUCKET_NAME` | Yes | Cloudflare R2 bucket name for user avatars |
-| `R2_AUDIO_BUCKET_NAME` | Yes | Cloudflare R2 bucket name for TTS audio files |
-| `R2_LOG_BUCKET_NAME` | Yes | Cloudflare R2 bucket name for encrypted log backups |
+| `R2_AVATAR_BUCKET_NAME` | Yes | Private Cloudflare R2 bucket name for user avatars (`speakit-avatars`) |
+| `R2_AVATAR_ACCESS_KEY_ID` | Yes | Cloudflare R2 access key ID for `speakit-avatars` |
+| `R2_AVATAR_SECRET_ACCESS_KEY` | Yes | Cloudflare R2 secret access key for `speakit-avatars` |
+| `R2_AUDIO_BUCKET_NAME` | Yes | Private Cloudflare R2 bucket name for TTS/STT audio (`speakit-audio`) |
+| `R2_AUDIO_ACCESS_KEY_ID` | Yes | Cloudflare R2 access key ID for `speakit-audio` |
+| `R2_AUDIO_SECRET_ACCESS_KEY` | Yes | Cloudflare R2 secret access key for `speakit-audio` |
+| `R2_LOG_BUCKET_NAME` | Yes | Cloudflare R2 bucket name for encrypted log backups (`speakit-logs`) |
+| `R2_LOG_ACCESS_KEY_ID` | Yes | Cloudflare R2 access key ID for `speakit-logs` |
+| `R2_LOG_SECRET_ACCESS_KEY` | Yes | Cloudflare R2 secret access key for `speakit-logs` |
+| `R2_LOGPUSH_BUCKET_NAME` | No | Cloudflare R2 bucket name for Cloudflare Logpush |
+| `R2_LOGPUSH_ACCESS_KEY_ID` | No | Cloudflare R2 access key ID for Logpush bucket |
+| `R2_LOGPUSH_SECRET_ACCESS_KEY` | No | Cloudflare R2 secret access key for Logpush bucket |
 | `RAZORPAY_KEY_ID` | Yes | Razorpay API key ID for subscription checkouts |
 | `RAZORPAY_KEY_SECRET` | Yes | Razorpay API secret key |
 | `RAZORPAY_WEBHOOK_SECRET` | Yes | Secret used to verify incoming Razorpay webhook signatures |

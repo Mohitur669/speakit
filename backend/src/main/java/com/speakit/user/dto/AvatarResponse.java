@@ -14,8 +14,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class AvatarResponse {
-    private String avatarUrl;
-    private String storageKey;
+    private String avatarStorageKey;
     private String action; // "UPLOAD" or "DELETE"
     private int dailyLimit;
     private int remainingChangesToday;

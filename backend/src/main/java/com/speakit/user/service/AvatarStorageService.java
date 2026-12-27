@@ -39,13 +39,13 @@ public class AvatarStorageService {
     @Value("${cloudflare.r2.account-id:}")
     private String accountId;
 
-    @Value("${cloudflare.r2.access-key-id:}")
+    @Value("${cloudflare.r2.avatar.access-key-id:${cloudflare.r2.access-key-id:}}")
     private String accessKeyId;
 
-    @Value("${cloudflare.r2.secret-access-key:}")
+    @Value("${cloudflare.r2.avatar.secret-access-key:${cloudflare.r2.secret-access-key:}}")
     private String secretAccessKey;
 
-    @Value("${cloudflare.r2.bucket-name:}")
+    @Value("${cloudflare.r2.avatar.bucket-name:${cloudflare.r2.bucket-name:}}")
     private String bucketName;
 
     @Value("${cloudflare.r2.public-url:}")
@@ -80,8 +80,7 @@ public class AvatarStorageService {
     }
 
     public record StoredAvatar(
-            String url,
-            String storageKey,
+            String avatarStorageKey,
             long fileSizeBytes,
             String mimeType
     ) {}
@@ -108,7 +107,6 @@ public class AvatarStorageService {
                 log.info("Successfully uploaded avatar to Cloudflare R2: {}", key);
 
                 return new StoredAvatar(
-                        buildPublicUrl(key),
                         key,
                         file.getSize(),
                         resolvedMime
@@ -128,7 +126,6 @@ public class AvatarStorageService {
         Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
         log.info("Avatar saved to local storage: {}", targetPath);
         return new StoredAvatar(
-                "/uploads/avatars/" + fileName,
                 "avatars/" + fileName,
                 file.getSize(),
                 contentType != null ? contentType : "image/jpeg"
@@ -161,6 +158,48 @@ public class AvatarStorageService {
         } catch (Exception e) {
             log.warn("Failed to delete avatar (key: {}, url: {}): {}", key, avatarUrl, e.getMessage());
         }
+    }
+
+    /**
+     * Retrieves an InputStream for the user's avatar from private R2 or local fallback storage.
+     */
+    public java.io.InputStream getAvatarInputStream(String storageKey, String avatarUrl) throws IOException {
+        String key = R2ClientFactory.extractStorageKey(storageKey, avatarUrl, "avatars/");
+        if (r2Enabled && s3Client != null && key != null) {
+            try {
+                return s3Client.getObject(
+                        software.amazon.awssdk.services.s3.model.GetObjectRequest.builder()
+                                .bucket(bucketName)
+                                .key(key)
+                                .build()
+                );
+            } catch (Exception e) {
+                log.warn("Failed to stream avatar from R2 (key: {}): {}", key, e.getMessage());
+            }
+        }
+
+        if (key != null && key.startsWith("avatars/")) {
+            String rawFileName = key.substring("avatars/".length());
+            Path path = localFallbackDir.resolve(rawFileName).normalize().toAbsolutePath();
+            if (path.startsWith(localFallbackDir.toAbsolutePath().normalize()) && Files.exists(path)) {
+                return Files.newInputStream(path);
+            }
+        }
+        if (avatarUrl != null && avatarUrl.contains("/uploads/avatars/")) {
+            String rawFileName = avatarUrl.substring(avatarUrl.lastIndexOf('/') + 1);
+            Path path = localFallbackDir.resolve(rawFileName).normalize().toAbsolutePath();
+            if (path.startsWith(localFallbackDir.toAbsolutePath().normalize()) && Files.exists(path)) {
+                return Files.newInputStream(path);
+            }
+        }
+        return null;
+    }
+
+    public String resolveMediaType(String storageKey, String avatarUrl) {
+        String candidate = (storageKey != null ? storageKey : (avatarUrl != null ? avatarUrl : "")).toLowerCase();
+        if (candidate.endsWith(".png")) return "image/png";
+        if (candidate.endsWith(".webp")) return "image/webp";
+        return "image/jpeg";
     }
 
     private void validateFile(MultipartFile file) {

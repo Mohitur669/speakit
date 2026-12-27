@@ -3,7 +3,6 @@ import os
 import sys
 import re
 import argparse
-import subprocess
 
 # Attempt to import bcrypt; if missing, print help on installing it
 try:
@@ -12,6 +11,19 @@ except ImportError:
     print("Error: The 'bcrypt' Python library is required.")
     print("Please install it by running: pip install bcrypt")
     sys.exit(1)
+
+# Attempt to import psycopg (v3) or psycopg2 (no external psql binary required)
+try:
+    import psycopg as _pg
+    _PG_V3 = True
+except ImportError:
+    try:
+        import psycopg2 as _pg
+        _PG_V3 = False
+    except ImportError:
+        print("Error: A Python PostgreSQL driver ('psycopg[binary]' or 'psycopg2-binary') is required.")
+        print("Please install it by running: pip install \"psycopg[binary]\"")
+        sys.exit(1)
 
 def resolve_env_file(env_path: str) -> str:
     for candidate in [env_path, "../../backend/.env", ".env"]:
@@ -44,7 +56,7 @@ def parse_jdbc_url(jdbc_url):
     dbname = match.group(3).split('?')[0]  # Strip any connection parameters
     return host, port, dbname
 
-def execute_sql(env, query, params=None):
+def execute_sql(env, query, params=None, fetch=False):
     db_url = env.get('SPRING_DATASOURCE_URL')
     user = env.get('SPRING_DATASOURCE_USERNAME', 'postgres')
     password = env.get('SPRING_DATASOURCE_PASSWORD', '')
@@ -55,29 +67,21 @@ def execute_sql(env, query, params=None):
 
     host, port, dbname = parse_jdbc_url(db_url)
 
-    # Set password for psql
-    os.environ['PGPASSWORD'] = password
-
-    # Construct psql command
-    cmd = ['psql', '-h', host, '-p', port, '-U', user, '-d', dbname, '-Atc', query]
-
-    if params:
-        escaped_params = []
-        for p in params:
-            if isinstance(p, str):
-                escaped_params.append("'" + p.replace("'", "''") + "'")
-            elif p is None:
-                escaped_params.append("NULL")
-            else:
-                escaped_params.append(str(p))
-        query = query % tuple(escaped_params)
-        cmd[-1] = query
-
     try:
-        result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True)
-        return result.stdout.strip(), None
-    except subprocess.CalledProcessError as e:
-        return None, e.stderr.strip()
+        conn = _pg.connect(host=host, port=int(port), dbname=dbname, user=user, password=password)
+        try:
+            with conn.cursor() as cur:
+                cur.execute(query, params)
+                if fetch:
+                    row = cur.fetchone()
+                    conn.commit()
+                    return row, None
+                conn.commit()
+                return None, None
+        finally:
+            conn.close()
+    except Exception as e:
+        return None, str(e).strip()
 
 def hash_password(password):
     # Hash password with BCrypt (rounds=12) matching strong security parameters
@@ -86,35 +90,36 @@ def hash_password(password):
     return hashed.decode('utf-8')
 
 def find_user(env, identifier):
-    query = "SELECT id, email, username, plan_type, subscription_status, role FROM users WHERE email = %s OR username = %s LIMIT 1"
-    output, err = execute_sql(env, query, (identifier, identifier))
+    query = "SELECT id, email, username, plan_type, subscription_status, role FROM speakit_user.t_users WHERE email = %s OR username = %s LIMIT 1"
+    row, err = execute_sql(env, query, (identifier, identifier), fetch=True)
     if err:
         print(f"Error querying database: {err}")
         return None
-    if not output:
+    if not row or len(row) < 6:
         return None
 
-    parts = output.split('|')
-    if len(parts) < 6:
-         return None
     return {
-        'id': parts[0],
-        'email': parts[1],
-        'username': parts[2],
-        'plan_type': parts[3],
-        'subscription_status': parts[4],
-        'role': parts[5]
+        'id': str(row[0]),
+        'email': row[1],
+        'username': row[2],
+        'plan_type': row[3],
+        'subscription_status': row[4],
+        'role': row[5]
     }
 
 def delete_user(env, user_id):
-    # Order matters because of Foreign Key constraints
+    # Order matters because of Foreign Key constraints across segregated schemas
     queries = [
-        ("DELETE FROM otp_verifications WHERE user_id = %s", (user_id,)),
-        ("DELETE FROM speech_to_text_requests WHERE user_id = %s", (user_id,)),
-        ("DELETE FROM tts_history WHERE user_id = %s", (user_id,)),
-        ("DELETE FROM payments WHERE user_id = %s", (user_id,)),
-        ("DELETE FROM subscriptions WHERE user_id = %s", (user_id,)),
-        ("DELETE FROM users WHERE id = %s", (user_id,))
+        ("DELETE FROM speakit_acc.t_payment_receipt_audits WHERE user_id = %s", (user_id,)),
+        ("UPDATE speakit_common.t_log_backup_audits SET user_id = NULL WHERE user_id = %s", (user_id,)),
+        ("DELETE FROM speakit_user.t_user_avatar_history WHERE user_id = %s", (user_id,)),
+        ("DELETE FROM speakit_user.t_otp_verifications WHERE user_id = %s", (user_id,)),
+        ("DELETE FROM speakit_stt.t_live_session_turns WHERE request_id IN (SELECT id FROM speakit_stt.t_speech_to_text_requests WHERE user_id = %s)", (user_id,)),
+        ("DELETE FROM speakit_stt.t_speech_to_text_requests WHERE user_id = %s", (user_id,)),
+        ("DELETE FROM speakit_tts.t_tts_history WHERE user_id = %s", (user_id,)),
+        ("DELETE FROM speakit_acc.t_payments WHERE user_id = %s", (user_id,)),
+        ("DELETE FROM speakit_acc.t_subscriptions WHERE user_id = %s", (user_id,)),
+        ("DELETE FROM speakit_user.t_users WHERE id = %s", (user_id,))
     ]
     for q, p in queries:
         _, err = execute_sql(env, q, p)
@@ -124,20 +129,20 @@ def delete_user(env, user_id):
 
 def create_user(env, username, email, phone, raw_password, plan="FREE", role="USER"):
     # Generate next ID from the sequence
-    seq_query = "SELECT nextval('users_seq')"
-    seq_output, err = execute_sql(env, seq_query)
-    if err or not seq_output:
+    seq_query = "SELECT nextval('speakit_user.users_seq')"
+    seq_row, err = execute_sql(env, seq_query, fetch=True)
+    if err or not seq_row:
         return None, f"Failed to generate sequence ID: {err}"
 
-    user_id = int(seq_output)
+    user_id = int(seq_row[0])
     hashed = hash_password(raw_password)
 
     insert_query = (
-        "INSERT INTO users (id, username, email, phone_number, password, plan_type, "
+        "INSERT INTO speakit_user.t_users (id, username, email, phone_number, password, plan_type, "
         "subscription_status, role, is_active, email_verified, account_status, "
-        "consent_accepted, session_version, version, created_at, updated_at) "
+        "consent_accepted, session_version, version, effective_start_date, created_at, updated_at) "
         "VALUES (%s, %s, %s, %s, %s, %s, 'ACTIVE', %s, true, true, 'ACTIVE', true, 1, 0, "
-        "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+        "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
     )
     _, err = execute_sql(env, insert_query, (user_id, username, email, phone, hashed, plan, role))
     if err:
@@ -293,7 +298,7 @@ def main():
         hashed = hash_password(new_password)
 
         print("[*] Updating database...")
-        query = "UPDATE users SET password = %s, session_version = session_version + 1 WHERE id = %s"
+        query = "UPDATE speakit_user.t_users SET password = %s, session_version = session_version + 1 WHERE id = %s"
         _, err = execute_sql(env, query, (hashed, user_data['id']))
         if err:
             print(f"[-] Failed to update password: {err}")
@@ -316,7 +321,7 @@ def main():
                 sys.exit(1)
 
         print(f"\n[*] Updating user plan to {plan}...")
-        query = "UPDATE users SET plan_type = %s, subscription_status = 'ACTIVE', plan_expiry = NULL, session_version = session_version + 1 WHERE id = %s"
+        query = "UPDATE speakit_user.t_users SET plan_type = %s, pending_plan_type = NULL, subscription_status = 'ACTIVE', plan_expiry = NULL, session_version = session_version + 1 WHERE id = %s"
         _, err = execute_sql(env, query, (plan, user_data['id']))
         if err:
             print(f"[-] Failed to update plan: {err}")

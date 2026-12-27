@@ -29,7 +29,7 @@ import { ConfirmModalComponent } from '../../../shared/components/confirm-modal/
         </div>
 
         <!-- 4-Tab Account Subnav -->
-        <nav aria-label="Account Navigation" class="flex overflow-x-auto border-b border-[var(--m-border)] gap-[28px]">
+        <nav aria-label="Account Navigation" class="flex overflow-x-auto overflow-y-hidden border-b border-[var(--m-border)] gap-[28px]">
           <a
             routerLink="/settings/history"
             class="pb-[12px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"

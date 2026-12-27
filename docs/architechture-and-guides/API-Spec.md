@@ -238,7 +238,7 @@ All uncaught exceptions and validation failures are intercepted by `GlobalExcept
       "role": "USER",
       "planType": "PRO",
       "verified": true,
-      "avatarUrl": "https://cdn-speakit-avatar.mohitur.com/avatars/u_1042_avatar.png"
+      "avatarStorageKey": "/api/v1/users/me/avatar?v=123456"
     }
     ```
   - `401 Unauthorized`: Invalid credentials or unverified email.
@@ -364,10 +364,12 @@ All endpoints in this domain require authentication (`Authorization: Bearer <JWT
   - **Content-Type:** `multipart/form-data`
   - **Field:** `file` (JPEG, PNG, WebP; max 5MB).
   - **Quota:** Enforces `AVATAR_DAILY_LIMIT = 2` uploads per day.
-  - **Storage:** Stores image in Cloudflare R2 bucket `speakit-avatars` and logs audit entry in `user_avatar_history`.
-  - **Response (`AvatarResponse`):** `{"avatarUrl": "https://cdn-speakit-avatar.mohitur.com/avatars/u_1042_1731481234_abc.png"}`
+  - **Storage:** Stores image in private Cloudflare R2 bucket `speakit-avatars` (key in `t_users.avatar_storage_key`) and logs audit entry in `t_user_avatar_history`.
+  - **Response (`AvatarResponse`):** `{"avatarStorageKey": "/api/v1/users/me/avatar?v=123456", "action": "UPLOAD", "dailyLimit": 2, "remainingChangesToday": 1}`
+- **Get My Avatar (Private Stream):** `GET /api/v1/users/me/avatar`
+  - Streams the authenticated user's avatar from private Cloudflare R2 (`speakit-avatars`) with `Cache-Control: private, max-age=300`.
 - **Delete Avatar:** `DELETE /api/v1/users/avatar`
-  - Deletes image from Cloudflare R2 and clears profile avatar URL.
+  - Clears `avatar_storage_key` on `t_users` and logs `DELETE` in `t_user_avatar_history`.
 
 #### 7. Account Deletion
 - **Method & Path:** `DELETE /api/v1/users/me`

@@ -204,8 +204,14 @@ public class UserService {
 
         if (request.getFullName() != null) {
             String sanitizedFullName = Sanitizer.sanitize(request.getFullName()).trim();
-            user.setFullName(sanitizedFullName);
-            hasChanges = true;
+            String normalizedFullName = sanitizedFullName.isEmpty() ? null : sanitizedFullName;
+            String existingFullName = user.getFullName() != null && !user.getFullName().trim().isEmpty()
+                    ? user.getFullName().trim()
+                    : null;
+            if (!java.util.Objects.equals(normalizedFullName, existingFullName)) {
+                user.setFullName(normalizedFullName);
+                hasChanges = true;
+            }
         }
 
         if (request.getUsername() != null && !request.getUsername().equalsIgnoreCase(user.getUsername())) {
@@ -219,13 +225,15 @@ public class UserService {
             hasChanges = true;
         }
 
-        if (request.getPhoneNumber() != null && !request.getPhoneNumber().equals(user.getPhoneNumber())) {
+        if (request.getPhoneNumber() != null) {
             String sanitizedPhone = request.getPhoneNumber().isBlank() ? null : Sanitizer.sanitize(request.getPhoneNumber()).trim();
-            if (sanitizedPhone != null && userRepository.findByPhoneNumber(sanitizedPhone).isPresent()) {
-                throw new BusinessException("Phone number already taken");
+            if (!java.util.Objects.equals(sanitizedPhone, user.getPhoneNumber())) {
+                if (sanitizedPhone != null && userRepository.findByPhoneNumber(sanitizedPhone).isPresent()) {
+                    throw new BusinessException("Phone number already taken");
+                }
+                user.setPhoneNumber(sanitizedPhone);
+                hasChanges = true;
             }
-            user.setPhoneNumber(sanitizedPhone);
-            hasChanges = true;
         }
 
         if (request.getEmail() != null && !request.getEmail().equalsIgnoreCase(user.getEmail())) {
@@ -447,13 +455,12 @@ public class UserService {
 
         AvatarStorageService.StoredAvatar stored = avatarStorageService.storeAvatar(user.getId(), file);
 
-        user.setAvatarUrl(stored.url());
+        user.setAvatarStorageKey(stored.avatarStorageKey());
         userRepository.save(user);
 
         UserAvatarHistory history = UserAvatarHistory.builder()
                 .user(user)
-                .avatarUrl(stored.url())
-                .storageKey(stored.storageKey())
+                .avatarStorageKey(stored.avatarStorageKey())
                 .action("UPLOAD")
                 .fileSizeBytes(stored.fileSizeBytes())
                 .mimeType(stored.mimeType())
@@ -463,8 +470,7 @@ public class UserService {
         int remainingToday = (int) Math.max(0, avatarDailyLimit - (currentChangesToday + 1));
 
         return AvatarResponse.builder()
-                .avatarUrl(stored.url())
-                .storageKey(stored.storageKey())
+                .avatarStorageKey(resolveClientAvatarUrl(user))
                 .action("UPLOAD")
                 .dailyLimit(avatarDailyLimit)
                 .remainingChangesToday(remainingToday)
@@ -472,21 +478,51 @@ public class UserService {
                 .build();
     }
 
+    public record AvatarStreamResult(java.io.InputStream stream, String contentType) {}
+
+    public AvatarStreamResult openMyAvatarStream(String username) throws IOException {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new BusinessException("User not found"));
+        if (user.getAvatarStorageKey() == null || user.getAvatarStorageKey().isBlank()) {
+            return null;
+        }
+        java.io.InputStream stream = avatarStorageService.getAvatarInputStream(null, user.getAvatarStorageKey());
+        if (stream == null) {
+            return null;
+        }
+        return new AvatarStreamResult(stream, avatarStorageService.resolveMediaType(null, user.getAvatarStorageKey()));
+    }
+
+    private String resolveClientAvatarUrl(User user) {
+        String raw = user.getAvatarStorageKey();
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        boolean isManagedAvatar = raw.startsWith("avatars/")
+                || raw.contains("/avatars/")
+                || raw.contains("r2.cloudflarestorage.com")
+                || raw.contains("cdn-speakit-avatar")
+                || raw.startsWith("/uploads/");
+        if (!isManagedAvatar) {
+            return raw;
+        }
+        return "/api/v1/users/me/avatar?v=" + Math.abs(raw.hashCode());
+    }
+
     @Transactional
     public AvatarResponse deleteAvatar(String username) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new BusinessException("User not found"));
 
-        String oldAvatarUrl = user.getAvatarUrl();
+        String oldAvatarUrl = user.getAvatarStorageKey();
         if (oldAvatarUrl != null) {
-            user.setAvatarUrl(null);
+            user.setAvatarStorageKey(null);
             userRepository.save(user);
         }
 
         UserAvatarHistory history = UserAvatarHistory.builder()
                 .user(user)
-                .avatarUrl(null)
-                .storageKey(null)
+                .avatarStorageKey(null)
                 .action("DELETE")
                 .fileSizeBytes(0L)
                 .mimeType(null)
@@ -502,8 +538,7 @@ public class UserService {
         int remainingToday = (int) Math.max(0, avatarDailyLimit - uploadsToday);
 
         return AvatarResponse.builder()
-                .avatarUrl(null)
-                .storageKey(null)
+                .avatarStorageKey(null)
                 .action("DELETE")
                 .dailyLimit(avatarDailyLimit)
                 .remainingChangesToday(remainingToday)
@@ -577,7 +612,7 @@ public class UserService {
                 .fullName(user.getFullName())
                 .email(user.getEmail())
                 .phoneNumber(user.getPhoneNumber())
-                .avatarUrl(user.getAvatarUrl())
+                .avatarStorageKey(resolveClientAvatarUrl(user))
                 .role(user.getRole())
                 .planType(user.getPlanType().name())
                 .subscriptionStatus(user.getSubscriptionStatus() != null ? user.getSubscriptionStatus().name() : "ACTIVE")

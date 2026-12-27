@@ -6,6 +6,7 @@ import { NavbarComponent } from '../../../shared/components/navbar/navbar.compon
 import { Country } from '../../../shared/models/country.model';
 import { isPasswordValid, createAvailabilityState } from '../../../shared';
 import { ProfileFormComponent } from './components/profile-form/profile-form.component';
+import { AvatarCropModalComponent } from './components/avatar-crop-modal/avatar-crop-modal.component';
 import { PasswordFormComponent } from './components/password-form/password-form.component';
 import { PasswordPolicyModalComponent } from '../../../shared/components/password-policy-modal/password-policy-modal.component';
 import { ToastService } from '../../../core/services/toast.service';
@@ -19,6 +20,7 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
     RouterLink,
     NavbarComponent,
     ProfileFormComponent,
+    AvatarCropModalComponent,
     // PasswordFormComponent,
     // PasswordPolicyModalComponent,
   ],
@@ -38,7 +40,7 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
         </div>
 
         <!-- 4-Tab Account Subnav -->
-        <nav aria-label="Account Navigation" class="flex overflow-x-auto border-b border-[var(--m-border)] gap-[28px]">
+        <nav aria-label="Account Navigation" class="flex overflow-x-auto overflow-y-hidden border-b border-[var(--m-border)] gap-[28px]">
           <a
             routerLink="/settings/history"
             class="pb-[12px] inline-flex items-center text-[14px] font-medium text-[var(--m-muted)] hover:text-[var(--m-ink)] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors"
@@ -66,7 +68,7 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
         </nav>
 
         <!-- Two-Column Account Overview + Details Form -->
-        <div class="flex flex-col lg:flex-row gap-[28px] items-start">
+        <div class="flex flex-col lg:flex-row gap-[28px] items-stretch">
           <!-- Left Column: Identity + Password & Security + Delete Account (20px gaps) -->
           <div class="w-full lg:w-[380px] shrink-0 flex flex-col gap-[20px]">
             <!-- Profile Identity Card -->
@@ -123,22 +125,6 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
               </div>
             </div>
 
-            <!-- Password & Security Card -->
-            <div class="bg-[var(--m-card)] rounded-[10px] border border-[var(--m-border)] p-[20px] flex flex-col gap-[12px]">
-              <h2 class="text-[15px] font-semibold text-[var(--m-ink)]">Password &amp; Security</h2>
-              <p class="text-[13px] text-[var(--m-muted)] leading-normal">
-                Change your password anytime to keep your account protected.
-              </p>
-              <div>
-                <a
-                  routerLink="/settings/profile/password"
-                  class="inline-flex items-center justify-center h-[38px] px-[16px] rounded-[6px] bg-[var(--m-control)] hover:bg-[var(--m-sheet)] border border-[var(--m-border)] text-[var(--m-ink)] text-[13px] font-semibold transition-colors"
-                >
-                  Change Password
-                </a>
-              </div>
-            </div>
-
             <!-- Delete Account Permanently Card -->
             <div class="bg-[var(--m-card)] rounded-[6px] border border-[var(--m-border-danger)] p-[24px] flex flex-col gap-[12px]">
               <h2 class="font-display text-[16px] font-bold text-[var(--m-danger-text)]">Delete Account Permanently</h2>
@@ -158,8 +144,8 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
           </div>
 
           <!-- Right Account Details Card -->
-          <div class="flex-1 w-full bg-[var(--m-card)] rounded-[6px] border border-[var(--m-border)] p-[28px]">
-            <form (submit)="onSubmit()" class="flex flex-col gap-[20px]">
+          <div class="flex-1 w-full bg-[var(--m-card)] rounded-[6px] border border-[var(--m-border)] p-[28px] flex flex-col">
+            <form (submit)="onSubmit()" class="flex-1 flex flex-col justify-between gap-[20px]">
               <app-profile-form
                 [(fullName)]="fullName"
                 [(username)]="username"
@@ -188,10 +174,10 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
                 class="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-[var(--m-border)]"
               >
                 <a
-                  routerLink="/settings/profile/security-verify"
-                  class="text-[13px] font-semibold text-[var(--m-cobalt-text)] hover:underline"
+                  routerLink="/settings/profile/password"
+                  class="inline-flex items-center justify-center h-[40px] px-[16px] rounded-[6px] bg-[var(--m-control)] hover:bg-[var(--m-sheet)] border border-[var(--m-border)] text-[var(--m-ink)] text-[13px] font-semibold transition-colors"
                 >
-                  Change Email
+                  Change Password
                 </a>
                 <div class="flex items-center gap-[10px]">
                   <a
@@ -222,6 +208,14 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
         </div>
       </div>
     </div>
+
+    @if (pendingCropFile(); as cropFile) {
+      <app-avatar-crop-modal
+        [imageFile]="cropFile"
+        (cropped)="onAvatarCropped($event)"
+        (cancelled)="pendingCropFile.set(null)"
+      ></app-avatar-crop-modal>
+    }
 
     @if (showDeleteModal()) {
       <div
@@ -322,6 +316,7 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
   avatarUploading = signal(false);
   avatarQuotaText = signal('');
   avatarLoadError = signal(false);
+  pendingCropFile = signal<File | null>(null);
 
   protected readonly availability = createAvailabilityState();
   protected readonly formatPlanName = formatPlanName;
@@ -337,14 +332,19 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
   }
 
   hasChanges(): boolean {
-    const originalFullName = this.authService.currentUserFullName() || '';
-    const originalUsername = this.authService.currentUser() || '';
-    const originalEmail = this.authService.currentUserEmail() || '';
-    const originalPhone = this.authService.currentUserPhone() || '';
+    const originalFullName = (this.authService.currentUserFullName() || '').trim();
+    const originalUsername = (this.authService.currentUser() || '').trim().toLowerCase();
+    const originalEmail = (this.authService.currentUserEmail() || '').trim().toLowerCase();
+    const originalPhone = (this.authService.currentUserPhone() || '').trim();
     const currentPhone = this.phoneNumber && this.phoneNumber.trim().length > 0
       ? (this.selectedCountry ? this.selectedCountry.code + this.phoneNumber.trim() : this.phoneNumber.trim())
       : '';
-    return this.fullName !== originalFullName || this.username !== originalUsername || this.email !== originalEmail || currentPhone !== originalPhone;
+    return (
+      this.fullName.trim() !== originalFullName ||
+      this.username.trim().toLowerCase() !== originalUsername ||
+      this.email.trim().toLowerCase() !== originalEmail ||
+      currentPhone !== originalPhone
+    );
   }
 
   ngOnInit(): void {
@@ -392,17 +392,20 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
   }
 
   onSubmit(): void {
+    if (!this.hasChanges()) {
+      return;
+    }
     this.loading.set(true);
     this.error.set('');
 
     const fullPhone = this.phoneNumber && this.phoneNumber.trim().length > 0
       ? (this.selectedCountry ? this.selectedCountry.code + this.phoneNumber.trim() : this.phoneNumber.trim())
-      : null;
+      : '';
 
     const request = {
-      fullName: this.fullName?.trim() || null,
-      username: this.username,
-      email: this.email,
+      fullName: this.fullName?.trim() || '',
+      username: this.username.trim(),
+      email: this.email.trim(),
       phoneNumber: fullPhone,
     };
 
@@ -436,12 +439,21 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      this.toastService.error('Avatar image must be 5 MB or smaller.');
+    if (!file.type.startsWith('image/')) {
+      this.toastService.error('Please select a valid image file.');
       return;
     }
+    if (file.size > 10 * 1024 * 1024) {
+      this.toastService.error('Source image must be 10 MB or smaller.');
+      return;
+    }
+    this.pendingCropFile.set(file);
+  }
+
+  onAvatarCropped(croppedFile: File): void {
+    this.pendingCropFile.set(null);
     this.avatarUploading.set(true);
-    this.authService.uploadAvatar(file).subscribe({
+    this.authService.uploadAvatar(croppedFile).subscribe({
       next: (res) => {
         this.avatarUploading.set(false);
         this.avatarLoadError.set(false);
