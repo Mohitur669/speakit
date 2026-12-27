@@ -145,6 +145,12 @@ export class TtsService {
     });
   }
 
+  getHistoryAudio(id: number): Observable<Blob> {
+    return this.http.get(`${this.historyUrl}/${id}/audio`, {
+      responseType: 'blob'
+    });
+  }
+
   deleteHistoryEntries(ids: number[], type = 'ALL'): Observable<void> {
     return this.http.delete<void>(`${this.historyUrl}/delete`, {
       params: { type },

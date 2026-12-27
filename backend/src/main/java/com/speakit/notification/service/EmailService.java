@@ -299,4 +299,61 @@ public class EmailService {
                 username);
         sendEmail(to, subject, content);
     }
+
+    /**
+     * Sends a formatted HTML payment receipt to the user's registered email address.
+     */
+    public void sendPaymentReceiptEmail(
+            String to,
+            String recipientName,
+            String planName,
+            String amountFormatted,
+            String paymentMethod,
+            String status,
+            String orderId,
+            String transactionId,
+            String issuedDate) {
+        String subject = "Your SpeakIT Payment Receipt — " + escapeHtml(planName);
+        String content = String.format(
+                "<html>" +
+                        "<body style='font-family: \"Instrument Sans\", Arial, sans-serif; line-height: 1.6; color: #111318; max-width: 600px; margin: 0 auto; padding: 20px;'>" +
+                        "  <div style='background-color: #0F52BA; padding: 22px; text-align: left; border-radius: 8px 8px 0 0;'>" +
+                        "    <h1 style='color: #ffffff; margin: 0; font-size: 20px;'>SpeakIT Payment Receipt</h1>" +
+                        "    <p style='color: #dbeafe; margin: 4px 0 0; font-size: 13px;'>Issued: %s</p>" +
+                        "  </div>" +
+                        "  <div style='border: 1px solid #DCE0E6; border-top: none; padding: 22px; border-radius: 0 0 8px 8px; background: #ffffff;'>" +
+                        "    <p style='margin-top: 0;'>Hello <strong>%s</strong>,</p>" +
+                        "    <p>Here is the receipt for your SpeakIT billing transaction:</p>" +
+                        "    <table style='width: 100%%; border-collapse: collapse; margin: 16px 0;'>" +
+                        "      <tr><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; color: #555B66;'>Subscription Plan</td><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; font-weight: 600; text-align: right;'>%s</td></tr>" +
+                        "      <tr><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; color: #555B66;'>Amount</td><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; font-weight: 600; text-align: right;'>%s</td></tr>" +
+                        "      <tr><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; color: #555B66;'>Payment Method</td><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; font-weight: 600; text-align: right;'>%s</td></tr>" +
+                        "      <tr><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; color: #555B66;'>Status</td><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; font-weight: 600; text-align: right;'>%s</td></tr>" +
+                        "      <tr><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; color: #555B66;'>Order ID</td><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; font-weight: 600; text-align: right;'>%s</td></tr>" +
+                        "      <tr><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; color: #555B66;'>Transaction Reference</td><td style='padding: 10px 8px; border-bottom: 1px solid #DCE0E6; font-weight: 600; text-align: right;'>%s</td></tr>" +
+                        "    </table>" +
+                        "    <p style='font-size: 12px; color: #555B66; margin-bottom: 0;'>Computer-generated receipt from SpeakIT (speakit.mohitur.com).</p>" +
+                        "  </div>" +
+                        "</body>" +
+                        "</html>",
+                escapeHtml(issuedDate),
+                escapeHtml(recipientName),
+                escapeHtml(planName),
+                escapeHtml(amountFormatted),
+                escapeHtml(paymentMethod),
+                escapeHtml(status),
+                escapeHtml(orderId),
+                escapeHtml(transactionId));
+        sendEmail(to, subject, content);
+    }
+
+    private String escapeHtml(String input) {
+        if (input == null) return "";
+        return input
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+    }
 }

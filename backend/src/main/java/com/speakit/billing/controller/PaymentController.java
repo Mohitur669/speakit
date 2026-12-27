@@ -41,6 +41,12 @@ public class PaymentController {
     private final SubscriptionRepository subscriptionRepository;
     private final SubscriptionManagementService subscriptionManagementService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.speakit.notification.service.EmailService emailService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.speakit.billing.service.PaymentReceiptPdfService paymentReceiptPdfService;
+
     @org.springframework.beans.factory.annotation.Value("${apple.storekit.sandbox-mode-enabled:false}")
     private boolean sandboxModeEnabled;
 
@@ -307,5 +313,111 @@ public class PaymentController {
                 userId, request.getProductId(), newPlan, request.getTransactionId());
 
         return ResponseEntity.ok("Apple purchase verified and plan updated to " + newPlan.name());
+    }
+
+    @PostMapping("/{id}/email-receipt")
+    public ResponseEntity<java.util.Map<String, String>> emailPaymentReceipt(
+            @PathVariable Long id,
+            HttpServletRequest request
+    ) {
+        Long userId = requireUserId(request);
+        if (userId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        User user = userService.getUserById(userId);
+        if (user.getEmail() == null || user.getEmail().isBlank()) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", "No registered email address on account."));
+        }
+
+        Payment payment = paymentRepository.findById(id).orElse(null);
+        if (payment == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(java.util.Map.of("message", "Payment record not found."));
+        }
+        if (payment.getUser() == null || !payment.getUser().getId().equals(userId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(java.util.Map.of("message", "Access denied."));
+        }
+        if (emailService == null) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(java.util.Map.of("message", "Email service unavailable."));
+        }
+
+        PlanType resolvedPlan = payment.getPlanType();
+        if (resolvedPlan == null && payment.getSubscription() != null) {
+            resolvedPlan = payment.getSubscription().getPlanType();
+        }
+        String rawPlan = resolvedPlan != null ? resolvedPlan.name() : "N/A";
+        String normalPlan = switch (rawPlan) {
+            case "PRO" -> "Pro";
+            case "PRO_PLUS" -> "Pro Plus";
+            case "ENTERPRISE" -> "Enterprise";
+            case "FREE" -> "Free";
+            default -> rawPlan;
+        };
+        boolean isApple = "APPLE_STOREKIT".equalsIgnoreCase(payment.getPaymentProvider())
+                || (payment.getRazorpayOrderId() != null && payment.getRazorpayOrderId().startsWith("apple_"));
+        String method = isApple
+                ? "Apple StoreKit 2"
+                : (payment.getPaymentMethod() != null ? payment.getPaymentMethod() : "Razorpay Gateway");
+        String txRef = payment.getRazorpayPaymentId() != null && !payment.getRazorpayPaymentId().isBlank()
+                ? payment.getRazorpayPaymentId()
+                : payment.getRazorpayOrderId();
+        String recipientName = (user.getFullName() != null && !user.getFullName().isBlank())
+                ? user.getFullName()
+                : user.getUsername();
+        String amountFormatted = payment.getCurrency() + " " + payment.getAmount().stripTrailingZeros().toPlainString();
+        String issuedDate = payment.getCreatedAt() != null ? payment.getCreatedAt().toString() : java.time.Instant.now().toString();
+
+        emailService.sendPaymentReceiptEmail(
+                user.getEmail(),
+                recipientName,
+                normalPlan,
+                amountFormatted,
+                method,
+                payment.getStatus().name(),
+                payment.getRazorpayOrderId(),
+                txRef != null ? txRef : "N/A",
+                issuedDate
+        );
+
+        return ResponseEntity.ok(java.util.Map.of("message", "Receipt sent to " + user.getEmail()));
+    }
+
+    @GetMapping("/{id}/receipt-pdf")
+    public ResponseEntity<byte[]> downloadPaymentReceiptPdf(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "false") boolean inline,
+            HttpServletRequest request
+    ) {
+        Long userId = requireUserId(request);
+        if (userId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        Payment payment = paymentRepository.findById(id).orElse(null);
+        if (payment == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+        if (payment.getUser() == null || !payment.getUser().getId().equals(userId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        if (paymentReceiptPdfService == null) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+
+        User user = userService.getUserById(userId);
+        try {
+            byte[] pdfBytes = paymentReceiptPdfService.generateReceiptPdf(payment, user);
+            String txRef = payment.getRazorpayPaymentId() != null && !payment.getRazorpayPaymentId().isBlank()
+                    ? payment.getRazorpayPaymentId()
+                    : (payment.getRazorpayOrderId() != null ? payment.getRazorpayOrderId() : String.valueOf(id));
+            String safeRef = txRef.replaceAll("[^a-zA-Z0-9._-]", "_");
+            String disposition = (inline ? "inline" : "attachment") + "; filename=\"speakit-receipt-" + safeRef + ".pdf\"";
+
+            return ResponseEntity.ok()
+                    .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                    .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, disposition)
+                    .body(pdfBytes);
+        } catch (java.io.IOException e) {
+            log.error("Failed to generate PDF receipt for payment {} (user {}): {}", id, userId, e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 }

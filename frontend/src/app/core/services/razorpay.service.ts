@@ -196,4 +196,19 @@ export class RazorpayService {
     const apiRoot = (env?.API_URL || environment.apiUrl || 'http://localhost:8080').replace(/\/$/, '');
     return this.http.post(`${apiRoot}/api/v1/payments/cancel`, {}, { responseType: 'text' });
   }
+
+  emailPaymentReceipt(paymentId: number): Observable<{ message: string }> {
+    const env = (window as { __env?: { API_URL?: string } }).__env;
+    const apiRoot = (env?.API_URL || environment.apiUrl || 'http://localhost:8080').replace(/\/$/, '');
+    return this.http.post<{ message: string }>(`${apiRoot}/api/v1/payments/${paymentId}/email-receipt`, {});
+  }
+
+  downloadPaymentReceiptPdf(paymentId: number, inline = false): Observable<Blob> {
+    const env = (window as { __env?: { API_URL?: string } }).__env;
+    const apiRoot = (env?.API_URL || environment.apiUrl || 'http://localhost:8080').replace(/\/$/, '');
+    return this.http.get(`${apiRoot}/api/v1/payments/${paymentId}/receipt-pdf`, {
+      params: { inline: String(inline) },
+      responseType: 'blob',
+    });
+  }
 }

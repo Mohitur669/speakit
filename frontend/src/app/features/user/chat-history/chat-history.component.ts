@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, signal, computed, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -186,17 +186,22 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
                     Script or Transcript Snippet
                   </th>
                   <th
-                    class="px-3 py-[12px] w-[140px] text-[12px] font-semibold text-[var(--m-muted)] border-b border-[var(--m-border)] whitespace-nowrap"
+                    class="px-3 py-[12px] w-[140px] text-center text-[12px] font-semibold text-[var(--m-muted)] border-b border-[var(--m-border)] whitespace-nowrap"
                   >
                     Type
                   </th>
                   <th
-                    class="px-3 py-[12px] w-[100px] text-right text-[12px] font-semibold text-[var(--m-muted)] border-b border-[var(--m-border)] whitespace-nowrap"
+                    class="px-3 py-[12px] w-[100px] text-center text-[12px] font-semibold text-[var(--m-muted)] border-b border-[var(--m-border)] whitespace-nowrap"
                   >
                     Length
                   </th>
                   <th
-                    class="pl-3 pr-[20px] py-[12px] w-[210px] text-right text-[12px] font-semibold text-[var(--m-muted)] border-b border-[var(--m-border)] whitespace-nowrap"
+                    class="px-3 py-[12px] w-[130px] text-center text-[12px] font-semibold text-[var(--m-muted)] border-b border-[var(--m-border)] whitespace-nowrap"
+                  >
+                    Date & Time
+                  </th>
+                  <th
+                    class="pl-3 pr-[20px] py-[12px] w-[200px] text-center text-[12px] font-semibold text-[var(--m-muted)] border-b border-[var(--m-border)] whitespace-nowrap"
                   >
                     Audio and Export
                   </th>
@@ -262,7 +267,7 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
                           </button>
                         </div>
                       </td>
-                      <td class="px-3 py-[15px] border-b border-[var(--m-border)] whitespace-nowrap align-middle">
+                      <td class="px-3 py-[15px] border-b border-[var(--m-border)] text-center whitespace-nowrap align-middle">
                         @if (isSttItem(item)) {
                           <span class="inline-flex items-center px-[10px] py-[4px] rounded-[4px] bg-[var(--m-tint-emerald)] border border-[var(--m-border)] text-[12px] font-semibold text-[var(--m-emerald-text)]">
                             {{ item.mode || 'Live STT' }}
@@ -276,14 +281,24 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
                           </span>
                         }
                       </td>
-                      <td class="px-3 py-[15px] border-b border-[var(--m-border)] text-right whitespace-nowrap align-middle">
+                      <td class="px-3 py-[15px] border-b border-[var(--m-border)] text-center whitespace-nowrap align-middle">
                         <span class="text-[13px] font-medium text-[var(--m-muted)] tabular-nums">
                           {{ item.characterCount | number }} chars
                         </span>
                       </td>
-                      <td class="pl-3 pr-[20px] py-[15px] border-b border-[var(--m-border)] whitespace-nowrap align-middle">
+                      <td class="px-3 py-[15px] border-b border-[var(--m-border)] text-center whitespace-nowrap align-middle">
+                        <div class="flex flex-col items-center gap-[2px] tabular-nums">
+                          <span class="text-[13px] font-medium text-[var(--m-ink)]">
+                            {{ item.createdAt | date: 'MMM d, y' }}
+                          </span>
+                          <span class="text-[11px] text-[var(--m-muted)]">
+                            {{ item.createdAt | date: 'h:mm a' }}
+                          </span>
+                        </div>
+                      </td>
+                      <td class="pl-3 pr-[20px] py-[15px] border-b border-[var(--m-border)] text-center whitespace-nowrap align-middle">
                         @if (isSttItem(item)) {
-                          <div class="flex items-center justify-end gap-[8px]">
+                          <div class="flex items-center justify-center gap-[8px]">
                             <button
                               type="button"
                               (click)="copyToClipboard(item.fullText || item.textSnippet)"
@@ -293,32 +308,40 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
                             </button>
                             <button
                               type="button"
-                              (click)="exportSrt(item)"
-                              class="h-[28px] px-[10px] rounded-[4px] border border-[var(--m-border)] bg-[var(--m-card)] hover:bg-[var(--m-control)] text-[12px] font-semibold text-[var(--m-ink)] transition-colors cursor-pointer"
+                              (click)="toggleExportMenu($event, item)"
+                              [attr.aria-expanded]="exportMenu()?.item?.id === item.id"
+                              class="h-[28px] px-[10px] rounded-[4px] border border-[var(--m-border)] bg-[var(--m-card)] hover:bg-[var(--m-control)] text-[12px] font-semibold text-[var(--m-ink)] inline-flex items-center gap-1 transition-colors cursor-pointer"
                             >
-                              Export SRT
+                              <span>Export</span>
+                              <svg class="w-3 h-3 text-[var(--m-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                              </svg>
                             </button>
                           </div>
                         } @else {
-                          <div class="flex items-center justify-end gap-[10px]">
-                            @if (item.audioUrl) {
-                              <button
-                                type="button"
-                                (click)="togglePlay(item)"
-                                [attr.aria-label]="playingId() === item.id ? 'Pause audio' : 'Play audio'"
-                                class="w-[28px] h-[28px] rounded-full bg-[var(--m-ink)] text-[var(--m-bg)] flex items-center justify-center shrink-0 hover:opacity-85 transition-opacity cursor-pointer"
-                              >
-                                @if (playingId() === item.id) {
-                                  <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
-                                    <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
-                                  </svg>
-                                } @else {
-                                  <svg class="w-3 h-3 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
-                                    <path d="M8 5v14l11-7z" />
-                                  </svg>
-                                }
-                              </button>
-                            }
+                          <div class="flex items-center justify-center gap-[10px]">
+                            <button
+                              type="button"
+                              (click)="togglePlay(item)"
+                              [disabled]="loadingAudioId() === item.id"
+                              [attr.aria-label]="playingId() === item.id ? 'Pause audio' : 'Play audio'"
+                              class="w-[28px] h-[28px] rounded-full bg-[var(--m-ink)] text-[var(--m-bg)] flex items-center justify-center shrink-0 hover:opacity-85 disabled:opacity-50 transition-opacity cursor-pointer"
+                            >
+                              @if (loadingAudioId() === item.id) {
+                                <svg class="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24">
+                                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                                </svg>
+                              } @else if (playingId() === item.id) {
+                                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                                  <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                                </svg>
+                              } @else {
+                                <svg class="w-3 h-3 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                                  <path d="M8 5v14l11-7z" />
+                                </svg>
+                              }
+                            </button>
                             <div class="flex items-center gap-[2px] h-[18px]" aria-hidden="true">
                               <span class="w-[2px] h-[8px]" [ngClass]="playingId() === item.id || selectedIds().has(item.id) ? 'bg-[var(--m-cobalt)]' : 'bg-[var(--m-border)]'"></span>
                               <span class="w-[2px] h-[14px]" [ngClass]="playingId() === item.id || selectedIds().has(item.id) ? 'bg-[var(--m-cobalt)]' : 'bg-[var(--m-border)]'"></span>
@@ -328,24 +351,17 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
                               <span class="w-[2px] h-[9px] bg-[var(--m-border)]"></span>
                               <span class="w-[2px] h-[12px] bg-[var(--m-border)]"></span>
                             </div>
-                            <span class="text-[12px] font-medium text-[var(--m-muted)] tabular-nums">
-                              {{ item.createdAt | date: 'MMM d' }}
-                            </span>
-                            @if (item.audioUrl) {
-                              <a
-                                [href]="item.audioUrl"
-                                [attr.download]="'speakit-' + item.id + '.' + (item.outputFormat || 'mp3').toLowerCase()"
-                                target="_blank"
-                                rel="noopener"
-                                class="text-[12px] font-semibold text-[var(--m-cobalt-text)] hover:underline uppercase"
-                              >
-                                {{ item.outputFormat || 'MP3' }}
-                              </a>
-                            } @else {
-                              <span class="text-[12px] font-semibold text-[var(--m-cobalt-text)] uppercase">
-                                {{ item.outputFormat || 'MP3' }}
-                              </span>
-                            }
+                            <button
+                              type="button"
+                              (click)="toggleExportMenu($event, item)"
+                              [attr.aria-expanded]="exportMenu()?.item?.id === item.id"
+                              class="h-[28px] px-[10px] rounded-[4px] border border-[var(--m-border)] bg-[var(--m-card)] hover:bg-[var(--m-control)] text-[12px] font-semibold text-[var(--m-cobalt-text)] inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            >
+                              <span>Export</span>
+                              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                              </svg>
+                            </button>
                           </div>
                         }
                       </td>
@@ -354,7 +370,7 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
                   <!-- Empty State -->
                   @if (history().length === 0) {
                     <tr>
-                      <td colspan="6" class="p-16 text-center">
+                      <td colspan="7" class="p-16 text-center">
                         <div class="flex flex-col items-center gap-4">
                           <div
                             class="w-14 h-14 rounded-[6px] bg-[var(--m-control)] border border-[var(--m-border)] flex items-center justify-center text-[var(--m-muted)]"
@@ -405,13 +421,17 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
                         <div class="w-full h-4 bg-[var(--m-control)] rounded"></div>
                       </td>
                       <td class="px-3 py-4 border-b border-[var(--m-border)]">
-                        <div class="w-24 h-6 bg-[var(--m-control)] rounded-[4px]"></div>
+                        <div class="w-24 h-6 bg-[var(--m-control)] rounded-[4px] mx-auto"></div>
                       </td>
                       <td class="px-3 py-4 border-b border-[var(--m-border)]">
-                        <div class="w-16 h-4 bg-[var(--m-control)] rounded ml-auto"></div>
+                        <div class="w-16 h-4 bg-[var(--m-control)] rounded mx-auto"></div>
+                      </td>
+                      <td class="px-3 py-4 border-b border-[var(--m-border)]">
+                        <div class="w-20 h-4 bg-[var(--m-control)] rounded mx-auto mb-1"></div>
+                        <div class="w-12 h-3 bg-[var(--m-control)] rounded mx-auto"></div>
                       </td>
                       <td class="pl-3 pr-[20px] py-4 border-b border-[var(--m-border)]">
-                        <div class="w-32 h-6 bg-[var(--m-control)] rounded ml-auto"></div>
+                        <div class="w-32 h-6 bg-[var(--m-control)] rounded mx-auto"></div>
                       </td>
                     </tr>
                   }
@@ -467,6 +487,75 @@ import { formatPlanName } from '../../../shared/utils/plan.utils';
       </div>
 
       <!-- Custom Confirmation Modal -->
+      @if (exportMenu(); as menu) {
+        <div
+          (click)="$event.stopPropagation()"
+          [style.top.px]="menu.top"
+          [style.left.px]="menu.left"
+          role="menu"
+          class="fixed z-50 w-[184px] rounded-[6px] bg-[var(--m-card)] border border-[var(--m-border)] shadow-lg py-1"
+        >
+          @if (isSttItem(menu.item)) {
+            <button
+              type="button"
+              role="menuitem"
+              (click)="exportSrt(menu.item); closeExportMenu()"
+              class="w-full px-3 py-2 text-left text-[13px] font-medium text-[var(--m-ink)] hover:bg-[var(--m-control)] flex items-center justify-between cursor-pointer"
+            >
+              <span>Export SRT</span>
+              <span class="text-[11px] text-[var(--m-muted)]">.srt</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              (click)="exportTxt(menu.item); closeExportMenu()"
+              class="w-full px-3 py-2 text-left text-[13px] font-medium text-[var(--m-ink)] hover:bg-[var(--m-control)] flex items-center justify-between cursor-pointer"
+            >
+              <span>Export Text</span>
+              <span class="text-[11px] text-[var(--m-muted)]">.txt</span>
+            </button>
+            @if (menu.item.audioUrl) {
+              <button
+                type="button"
+                role="menuitem"
+                (click)="downloadAudio(menu.item); closeExportMenu()"
+                class="w-full px-3 py-2 text-left text-[13px] font-medium text-[var(--m-ink)] hover:bg-[var(--m-control)] flex items-center justify-between cursor-pointer"
+              >
+                <span>Download Audio</span>
+                <span class="text-[11px] text-[var(--m-muted)] uppercase">.{{ (menu.item.outputFormat || 'wav').toLowerCase() }}</span>
+              </button>
+            }
+          } @else {
+            <button
+              type="button"
+              role="menuitem"
+              (click)="downloadAudio(menu.item); closeExportMenu()"
+              class="w-full px-3 py-2 text-left text-[13px] font-medium text-[var(--m-ink)] hover:bg-[var(--m-control)] flex items-center justify-between cursor-pointer"
+            >
+              <span>Download Audio</span>
+              <span class="text-[11px] text-[var(--m-muted)] uppercase">.{{ (menu.item.outputFormat || 'mp3').toLowerCase() }}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              (click)="exportTxt(menu.item); closeExportMenu()"
+              class="w-full px-3 py-2 text-left text-[13px] font-medium text-[var(--m-ink)] hover:bg-[var(--m-control)] flex items-center justify-between cursor-pointer"
+            >
+              <span>Export Script</span>
+              <span class="text-[11px] text-[var(--m-muted)]">.txt</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              (click)="copyToClipboard(menu.item.fullText || menu.item.textSnippet); closeExportMenu()"
+              class="w-full px-3 py-2 text-left text-[13px] font-medium text-[var(--m-ink)] hover:bg-[var(--m-control)] flex items-center justify-between cursor-pointer"
+            >
+              <span>Copy Script</span>
+            </button>
+          }
+        </div>
+      }
+
       @if (showConfirm()) {
         <app-confirm-modal
           [title]="confirmTitle"
@@ -500,7 +589,10 @@ export class ChatHistoryComponent implements OnInit, OnDestroy {
   usage = signal<TtsUsage | null>(null);
   analytics = signal<UsageAnalyticsDto | null>(null);
   playingId = signal<number | null>(null);
+  loadingAudioId = signal<number | null>(null);
+  exportMenu = signal<{ item: TtsHistoryDto; top: number; left: number } | null>(null);
   private activeAudio: HTMLAudioElement | null = null;
+  private audioObjectUrls = new Map<number, string>();
 
   activePlan = computed(() => this.analytics()?.plan || this.usage()?.plan || this.authService.currentPlanType());
   charactersUsed = computed(() => this.analytics()?.charactersUsed ?? 0);
@@ -535,6 +627,43 @@ export class ChatHistoryComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.stopAudio();
+    for (const url of this.audioObjectUrls.values()) {
+      URL.revokeObjectURL(url);
+    }
+    this.audioObjectUrls.clear();
+  }
+
+  @HostListener('document:click')
+  onDocumentClick(): void {
+    this.closeExportMenu();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    this.closeExportMenu();
+  }
+
+  toggleExportMenu(event: MouseEvent, item: TtsHistoryDto): void {
+    event.stopPropagation();
+    const current = this.exportMenu();
+    if (current?.item.id === item.id) {
+      this.exportMenu.set(null);
+      return;
+    }
+    const target = event.currentTarget as HTMLElement;
+    const rect = target.getBoundingClientRect();
+    const menuWidth = 184;
+    const estimatedHeight = 132;
+    const openUp = rect.bottom + estimatedHeight > window.innerHeight - 12;
+    const top = openUp ? Math.max(8, rect.top - estimatedHeight) : rect.bottom + 6;
+    const left = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth));
+    this.exportMenu.set({ item, top, left });
+  }
+
+  closeExportMenu(): void {
+    if (this.exportMenu() !== null) {
+      this.exportMenu.set(null);
+    }
   }
 
   private loadQuotaSummary(): void {
@@ -563,24 +692,115 @@ export class ChatHistoryComponent implements OnInit, OnDestroy {
   }
 
   togglePlay(item: TtsHistoryDto): void {
-    if (!item.audioUrl) return;
     if (this.playingId() === item.id) {
       this.stopAudio();
       return;
     }
     this.stopAudio();
-    const audio = new Audio(item.audioUrl);
+
+    const cachedUrl = this.audioObjectUrls.get(item.id);
+    if (cachedUrl) {
+      this.playAudioSrc(item.id, cachedUrl);
+      return;
+    }
+
+    this.loadingAudioId.set(item.id);
+    this.ttsService.getHistoryAudio(item.id).subscribe({
+      next: (blob) => {
+        this.loadingAudioId.set(null);
+        if (blob && blob.size > 0) {
+          const objectUrl = URL.createObjectURL(blob);
+          this.audioObjectUrls.set(item.id, objectUrl);
+          this.playAudioSrc(item.id, objectUrl);
+        } else if (item.audioUrl && item.audioUrl.startsWith('http')) {
+          this.playAudioSrc(item.id, item.audioUrl);
+        } else {
+          this.toast.show('Audio clip is unavailable for this item.', 'error');
+        }
+      },
+      error: () => {
+        this.loadingAudioId.set(null);
+        if (item.audioUrl && item.audioUrl.startsWith('http')) {
+          this.playAudioSrc(item.id, item.audioUrl);
+          return;
+        }
+        this.toast.show('Unable to play audio clip.', 'error');
+      },
+    });
+  }
+
+  private playAudioSrc(itemId: number, src: string): void {
+    const audio = new Audio(src);
     this.activeAudio = audio;
-    this.playingId.set(item.id);
-    audio.onended = () => this.playingId.set(null);
+    this.playingId.set(itemId);
+    audio.onended = () => {
+      if (this.activeAudio === audio) {
+        this.playingId.set(null);
+        this.activeAudio = null;
+      }
+    };
     audio.onerror = () => {
-      this.playingId.set(null);
+      if (this.activeAudio === audio) {
+        this.playingId.set(null);
+        this.activeAudio = null;
+      }
       this.toast.show('Unable to play audio clip.', 'error');
     };
     audio.play().catch(() => {
-      this.playingId.set(null);
+      if (this.activeAudio === audio) {
+        this.playingId.set(null);
+        this.activeAudio = null;
+      }
       this.toast.show('Unable to play audio clip.', 'error');
     });
+  }
+
+  downloadAudio(item: TtsHistoryDto): void {
+    const ext = (item.outputFormat || (this.isSttItem(item) ? 'wav' : 'mp3')).toLowerCase();
+    const filename = `speakit-${item.id}.${ext}`;
+    const cachedUrl = this.audioObjectUrls.get(item.id);
+    if (cachedUrl) {
+      this.triggerDownload(cachedUrl, filename);
+      return;
+    }
+
+    this.ttsService.getHistoryAudio(item.id).subscribe({
+      next: (blob) => {
+        if (blob && blob.size > 0) {
+          const objectUrl = URL.createObjectURL(blob);
+          this.audioObjectUrls.set(item.id, objectUrl);
+          this.triggerDownload(objectUrl, filename);
+          this.toast.show('Audio downloaded.', 'success');
+        } else if (item.audioUrl) {
+          this.triggerDownload(item.audioUrl, filename);
+        } else {
+          this.toast.show('Audio clip is unavailable for download.', 'error');
+        }
+      },
+      error: () => {
+        if (item.audioUrl) {
+          this.triggerDownload(item.audioUrl, filename);
+          return;
+        }
+        this.toast.show('Failed to download audio.', 'error');
+      },
+    });
+  }
+
+  exportTxt(item: TtsHistoryDto): void {
+    const content = item.fullText || item.textSnippet || '';
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    this.triggerDownload(url, `speakit-${item.id}.txt`);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    this.toast.show('Text exported.', 'success');
+  }
+
+  private triggerDownload(url: string, filename: string): void {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
   }
 
   private stopAudio(): void {
