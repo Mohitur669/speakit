@@ -1,11 +1,18 @@
 {
-  "version": 1,
   "skills": {
+    "diagram-design": {
+      "commit": "987b52658a9dd4f1677a9fdd44c26c41d259bda4",
+      "computedHash": "0229583f32b0f81f2119b7d7b632cbeb2b2f790e2832fa08c439bfe8f92b7062",
+      "skillPath": "skills/diagram-design/SKILL.md",
+      "source": "cathrynlavery/diagram-design",
+      "sourceType": "github"
+    },
     "fallow": {
-      "source": "fallow-rs/fallow-skills",
-      "sourceType": "github",
+      "computedHash": "c38337702281645f2c55c0aeebc6de47d6dd8bea727bd7595a381ae965137cd4",
       "skillPath": "fallow/skills/fallow/SKILL.md",
-      "computedHash": "1629eca857064d90c37c3fecf445cc9f15feabcdfd0a841f239950259787ea9b"
+      "source": "fallow-rs/fallow-skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
