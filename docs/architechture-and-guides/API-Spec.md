@@ -26,36 +26,40 @@ The platform coordinates three interconnected application surfaces:
 
 ```mermaid
 flowchart TD
-    subgraph Clients["Clients"]
+    subgraph ClientLayer["Clients"]
         Web["Angular 21 SPA"]
         iOS["Native iOS (SwiftUI / Swift 6)"]
         API["Third-Party Scripts / Postman"]
     end
 
-    subgraph Edge["Edge & Proxy"]
+    subgraph EdgeLayer["Edge & Proxy"]
         CF["Cloudflare (WAF / SSL / CDN)"]
         Proxy["Traefik v3 / Nginx"]
     end
 
-    subgraph Backend["Spring Boot 4.x / Java 25"]
-        Filters["RequestLoggingFilter → JwtAuthenticationFilter → RateLimitAspect"]
-        Controllers["REST & WebSocket Controllers<br/>Auth · Users · TTS · STT · History<br/>Payments · Webhooks · Parameters<br/>Contact · Admin · WebSocket"]
+    subgraph BackendLayer["Spring Boot 4.x / Java 25"]
+        Filters["RequestLoggingFilter -> JwtAuthenticationFilter -> RateLimitAspect"]
+        Controllers["REST & WebSocket Controllers\nAuth, Users, TTS, STT, History\nPayments, Webhooks, Parameters, Contact, Admin"]
     end
 
-    subgraph Storage["Persistence"]
+    subgraph StorageLayer["Persistence"]
         DB[("PostgreSQL 16+ / Flyway")]
         Cache["Caffeine Cache (30-min TTL)"]
         R2[("Cloudflare R2")]
     end
 
-    subgraph Providers["External Providers"]
-        AI["AWS Polly · ElevenLabs · Sarvam AI"]
-        Payments["Razorpay · Apple StoreKit 2"]
-        Email["Amazon SES / Resend"]
+    subgraph ProviderLayer["External Providers"]
+        AI["AWS Polly, ElevenLabs, Sarvam AI"]
+        Payments["Razorpay, Apple StoreKit 2"]
+        Email["Resend / Amazon SES"]
     end
 
-    Clients -->|HTTPS / WSS| CF
-    CF --> Proxy --> Filters --> Controllers
+    Web -->|HTTPS / WSS| CF
+    iOS -->|HTTPS / WSS| CF
+    API -->|HTTPS| CF
+    CF --> Proxy
+    Proxy --> Filters
+    Filters --> Controllers
     Controllers --> DB
     Controllers --> Cache
     Controllers --> R2
