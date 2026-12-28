@@ -1287,14 +1287,14 @@ This guide provides click-by-click instructions to manually configure a secure, 
 
 ```mermaid
 graph TD
-    subgraph Inbound Emails
+    subgraph Inbound_Emails ["Inbound Emails"]
         Sender[Customer / Internet] -->|Send email to support@mohitur.com| CF[Cloudflare Email Routing]
         CF -->|Auto-forward| Gmail[yourpersonalgmail@gmail.com]
     end
 
-    subgraph Outbound Emails
-        Backend[Spring Boot Backend] -->|SMTP TLS Port 587| SES[Amazon SES ap-south-1]
-        SES -->|DKIM Signed & SPF Aligned| Customer[Customer Inbox]
+    subgraph Outbound_Emails ["Outbound Emails"]
+        Backend[Spring Boot Backend] -->|HTTPS REST API Primary| Resend[Resend Transactional Email]
+        Resend -->|DKIM Signed & SPF Aligned| Customer[Customer Inbox]
     end
 ```
 

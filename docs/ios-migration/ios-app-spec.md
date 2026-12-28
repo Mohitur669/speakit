@@ -112,14 +112,18 @@ The roadmap is structured into 6 phased milestones with effort sizing (**S**: 1â
 
 ```mermaid
 flowchart LR
-    M1["M1: Tooling & Setup<br/>(Size: S)"]
-    M2["M2: Networking & Auth<br/>(Size: M)"]
-    M3["M3: Core Audio & MVP<br/>(Size: L)"]
-    M4["M4: StoreKit 2 & IAP<br/>(Size: L)"]
-    M5["M5: Cross-Platform Bridge<br/>(Size: M)"]
-    M6["M6: App Store Launch<br/>(Size: M)"]
+    M1["M1: Tooling & Setup\n(Size: S)"]
+    M2["M2: Networking & Auth\n(Size: M)"]
+    M3["M3: Core Audio & MVP\n(Size: L)"]
+    M4["M4: StoreKit 2 & IAP\n(Size: L)"]
+    M5["M5: Cross-Platform Bridge\n(Size: M)"]
+    M6["M6: App Store Launch\n(Size: M)"]
 
-    M1 --> M2 --> M3 --> M4 --> M5 --> M6
+    M1 --> M2
+    M2 --> M3
+    M3 --> M4
+    M4 --> M5
+    M5 --> M6
 ```
 
 ---

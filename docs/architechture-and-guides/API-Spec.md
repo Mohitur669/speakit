@@ -477,14 +477,14 @@ sequenceDiagram
         Engine-->>Queue: Audio bytes
         Queue->>Queue: Update progress (currentChunk / totalChunks)
     end
-    Queue->>Storage: Upload concatenated MP3 to R2 (pdf-audio/ prefix)
-    Storage-->>Queue: Public CDN Audio URL
+    Queue->>Storage: Upload concatenated MP3 to Private R2 (pdf-audio/ prefix)
+    Storage-->>Queue: Private R2 Object Key (audioStorageKey)
     Queue->>Queue: Update status: COMPLETED
     deactivate Queue
 
     loop Poll every 2.5s
         User->>Ctrl: GET /api/tts/jobs/{jobId}
-        Ctrl-->>User: 200 OK (status, progress, audioUrl)
+        Ctrl-->>User: 200 OK (status, progress, authenticated audio stream path)
     end
 ```
 

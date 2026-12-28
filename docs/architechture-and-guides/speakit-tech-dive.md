@@ -278,7 +278,7 @@ flowchart TD
         C_Dev[Development Frontend: https://speakit-dev.mohitur.com]
     end
 
-    subgraph Cloudflare DNS [DNS Name Resolution]
+    subgraph Cloudflare_DNS ["DNS Name Resolution"]
         DNS_Prod_FE[speakit.mohitur.com] -->|CNAME| Vercel_Prod[Vercel Production servers]
         DNS_Dev_FE[speakit-dev.mohitur.com] -->|CNAME| Vercel_Dev[Vercel Preview servers]
         
@@ -303,8 +303,10 @@ flowchart TD
     C_Dev -->|Resolves to| DNS_Dev_FE
     
     %% API requests from frontend to OCI Instance
-    C_Prod -->|API Requests| DNS_Prod_BE -->|Hits port 443| Traefik
-    C_Dev -->|API Requests| DNS_Dev_BE -->|Hits port 443| Traefik
+    C_Prod -->|API Requests| DNS_Prod_BE
+    DNS_Prod_BE -->|Hits port 443| Traefik
+    C_Dev -->|API Requests| DNS_Dev_BE
+    DNS_Dev_BE -->|Hits port 443| Traefik
 
     %% Dynamic Routing inside Traefik
     Traefik -->|host = speakit-prod-api.mohitur.com| Prod_BE
@@ -1282,14 +1284,14 @@ SpeakIT manages transactional and inbound/outbound emails through a secure deliv
 
 ```mermaid
 graph TD
-    subgraph Inbound Emails
+    subgraph Inbound_Emails ["Inbound Emails"]
         Sender["Customer / Internet"] -->|Send email to support@mohitur.com| CF["Cloudflare Email Routing"]
         CF -->|Auto-forward| Destination["admin-inbox@example.com"]
     end
 
-    subgraph Outbound Emails
-        Backend["Spring Boot Backend"] -->|SMTP TLS Port 587| SES["Amazon SES ap-south-1"]
-        SES -->|DKIM Signed & SPF Aligned| Customer["Customer Inbox"]
+    subgraph Outbound_Emails ["Outbound Emails"]
+        Backend["Spring Boot Backend"] -->|HTTPS REST API Primary| Resend["Resend Transactional Email"]
+        Resend -->|DKIM Signed & SPF Aligned| Customer["Customer Inbox"]
     end
 ```
 
@@ -1502,14 +1504,14 @@ sequenceDiagram
         JobService->>JobService: Update progress (currentChunk / totalChunks)
     end
     JobService->>JobService: Concatenate Audio Byte Streams
-    JobService->>Storage: Upload Assembled Audiobook (audio/mpeg)
-    Storage-->>JobService: Public / CDN Audio URL
+    JobService->>Storage: Upload Assembled Audiobook (Private R2 audio/mpeg)
+    Storage-->>JobService: Private R2 Object Key (audioStorageKey)
     JobService->>JobService: Update Status -> COMPLETED
     deactivate JobService
 
     loop Poll every 2.5s
         Client->>Controller: GET /api/tts/jobs/{jobId}
-        Controller-->>Client: LongFormJobStatusDto (progress, status, audioUrl)
+        Controller-->>Client: LongFormJobStatusDto (progress, status, authenticated audio stream path)
     end
     Client-->>User: Synthesis Complete! Enable Playback & Download
 ```
@@ -1616,18 +1618,20 @@ flowchart TD
 ### 33.1 System Architecture
 ```mermaid
 graph TD
-    Client[Angular 21 Client - Vercel]
-    Edge[Cloudflare Edge DNS/WAF]
-    Server[Spring Boot 3.5 App - OCI]
-    Database[(Postgres Database - Supabase)]
-    PgBouncer[PgBouncer Pooler]
-    Polly[AWS Polly AI Service]
+    Client["Angular 21 SPA / Native iOS - Vercel & App Store"]
+    Edge["Cloudflare Edge DNS / WAF"]
+    Proxy["Traefik v3 Reverse Proxy - Coolify / OCI"]
+    Server["Spring Boot 4.x / Java 25 App"]
+    Database[("PostgreSQL 16+ / Flyway - HikariCP")]
+    R2[("Private Cloudflare R2 - Audio / Avatars / Logs")]
+    AI["AWS Polly / ElevenLabs / Sarvam AI"]
 
-    Client -->|HTTPS| Edge
-    Edge -->|Verified traffic| Server
-    Server --> PgBouncer
-    PgBouncer --> Database
-    Server -->|AWS SDK| Polly
+    Client -->|HTTPS / WSS| Edge
+    Edge -->|Verified traffic| Proxy
+    Proxy --> Server
+    Server --> Database
+    Server --> R2
+    Server -->|AI Engines| AI
 ```
 
 </div>

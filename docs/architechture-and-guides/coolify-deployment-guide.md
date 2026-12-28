@@ -47,7 +47,7 @@ flowchart TD
         C_Dev[Development Frontend: https://speakit-dev.mohitur.com]
     end
 
-    subgraph Cloudflare DNS [DNS Name Resolution]
+    subgraph Cloudflare_DNS ["DNS Name Resolution"]
         DNS_Prod_FE[speakit.mohitur.com] -->|CNAME| Vercel_Prod[Vercel Production servers]
         DNS_Dev_FE[speakit-dev.mohitur.com] -->|CNAME| Vercel_Dev[Vercel Preview servers]
         
@@ -72,8 +72,10 @@ flowchart TD
     C_Dev -->|Resolves to| DNS_Dev_FE
     
     %% API requests from frontend to OCI Instance
-    C_Prod -->|API Requests| DNS_Prod_BE -->|Hits port 443| Traefik
-    C_Dev -->|API Requests| DNS_Dev_BE -->|Hits port 443| Traefik
+    C_Prod -->|API Requests| DNS_Prod_BE
+    DNS_Prod_BE -->|Hits port 443| Traefik
+    C_Dev -->|API Requests| DNS_Dev_BE
+    DNS_Dev_BE -->|Hits port 443| Traefik
 
     %% Dynamic Routing inside Traefik
     Traefik -->|host = speakit-prod-api.mohitur.com| Prod_BE

@@ -911,8 +911,8 @@ flowchart TD
         WORKTREE -->|Local verification: mvn test / npm test| VERIFY["Local Test Suite"]
     end
 
-    VERIFY -->|git push branch & open PR| CLOUD
-    CLOUD -->|Automatic rescan on PR merge| RESOLVED["Alert Status Closed / Fixed in GitHub UI"]
+    VERIFY -->|git push branch & open PR| SCAN
+    SCAN -->|Automatic rescan on PR merge| RESOLVED["Alert Status Closed / Fixed in GitHub UI"]
 ```
 
 ---
